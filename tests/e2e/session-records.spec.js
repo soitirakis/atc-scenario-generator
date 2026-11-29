@@ -52,6 +52,30 @@ test('a finished session is saved, listed after a reload, re-opened with its deb
   expect(errors).toEqual([]);
 });
 
+test('the debrief lists findings, each with evidence ids shown in its timeline and clearances, and a count per competency', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await open(page, '/');
+  await endSession(page);
+  const f = page.locator('#debFindings');
+  await expect(f.locator('h4').first()).toHaveText(/^Findings \(\d+\) Training aid, not an official assessment$/);
+  const n = await f.locator('.find-item').count();
+  expect(n).toBeGreaterThan(0); // nobody worked the traffic: late assumes and transfers at least
+  const refs = (await f.locator('.find-item .refs').allTextContents()).flatMap(t => t.split(' '));
+  const shown = new Set(await page.locator('#debTimeline .eid, #debClearances .eid').allTextContents());
+  for (const id of refs.filter(id => /^[EC]/.test(id))) expect(shown.has(id), id).toBe(true);
+  await expect(f.locator('.find-comp li')).toHaveCount(7);
+  await expect(f.locator('.find-comp li').first()).toHaveText(/^Situational Awareness: \d+ finding/);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+  // the same findings when the saved session is opened from History
+  await page.locator('#debClose').click();
+  const rows = await history(page);
+  await rows.first().locator('[data-h="open"]').click();
+  await expect(page.locator('#debFindings .find-item')).toHaveCount(n);
+  expect(errors).toEqual([]);
+});
+
 test('export one and all, delete, then import them back; a bad file is refused', async ({ page }, info) => {
   await open(page, '/');
   // one clearance, so the clearance log has something in it
@@ -66,7 +90,7 @@ test('export one and all, delete, then import them back; a bad file is refused',
   expect(one.suggestedFilename()).toMatch(/^session-ro-arg-\d+-\d{4}-\d\d-\d\d-\d{4}\.json$/);
   const oneFile = info.outputPath('one.json'); await one.saveAs(oneFile);
   const rec = JSON.parse(fs.readFileSync(oneFile, 'utf8'));
-  expect(rec).toMatchObject({ kind: 'atc-session-record', schemaVersion: 2, trainee: 'Ana Pop', country: 'RO', sector: 'ARG', completed: true });
+  expect(rec).toMatchObject({ kind: 'atc-session-record', schemaVersion: 3, trainee: 'Ana Pop', country: 'RO', sector: 'ARG', completed: true });
   for (const k of ['scenario', 'stats', 'injects', 'timeline', 'clearances']) expect(rec, k).toHaveProperty(k);
   expect(rec.clearances[0]).toMatchObject({ cs, text: expect.stringMatching(/^descend FL\d{3}$/), result: 'ok' });
 
@@ -139,7 +163,7 @@ test('Download PDF from the debrief and from History; remarks and radar snapshot
   const [j] = await Promise.all([page.waitForEvent('download'), page.locator('#debExport').click()]);
   const fj = info.outputPath('record.json'); await j.saveAs(fj);
   const rec = JSON.parse(fs.readFileSync(fj, 'utf8'));
-  expect(rec).toMatchObject({ schemaVersion: 2, remarks: 'Good scan. Review the level bust.' });
+  expect(rec).toMatchObject({ schemaVersion: 3, remarks: 'Good scan. Review the level bust.' });
   expect(rec.snapshots.length).toBeGreaterThan(0);
   expect(rec.snapshots[0]).toMatchObject({ kind: expect.stringMatching(/^(inject|los)$/), image: expect.stringMatching(/^data:image\/jpeg;base64,/) });
   expect(errors).toEqual([]);

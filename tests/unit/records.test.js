@@ -26,6 +26,12 @@ function finished() {
 }
 const base = (() => { const { sim, a } = finished(); return { sim, a, rec: buildRecord(sim, { country: 'RO', trainee: '  Ana   Pop ', instructor: 'I. Ionescu', savedAt: SAVED }) }; })();
 const copy = () => structuredClone(base.rec);
+/** A record as version 2 wrote it: no ids, no alert log. */
+const v2Of = r => {
+  const strip = list => list.map(({ id, ...x }) => x);
+  const { alerts, ...rest } = r;
+  return { ...rest, schemaVersion: 2, timeline: strip(r.timeline), clearances: strip(r.clearances), injects: strip(r.injects) };
+};
 
 describe('building a session record', () => {
   it('carries the scenario file, seed, country and sector, names and the session state', () => {
@@ -39,7 +45,8 @@ describe('building a session record', () => {
     for (const k of STAT_KEYS) expect(r.stats[k], k).toEqual(d[k] ?? null);
     expect(r.injects).toHaveLength(1);
     expect(r.injects[0]).toMatchObject({ type: 'LEVEL_BUST', status: 'fired', result: { state: expect.stringMatching(/^(met|not met)$/) } });
-    expect(r.timeline).toEqual(d.timeline);
+    expect(r.timeline.map(({ id, ...e }) => e)).toEqual(d.timeline);
+    expect(r.timeline.map(e => e.id)).toEqual(d.timeline.map((e, k) => `E${k + 1}`));
     expect(debriefOf(r)).toMatchObject({ losCount: d.losCount, cmds: d.cmds, injects: r.injects, timeline: r.timeline });
   });
   it('keeps the whole clearance log with how each transmission ended (the on-screen log is trimmed)', () => {
@@ -109,7 +116,7 @@ describe('validating a record', () => {
   it('rejects what is not a record, another kind, or another schema version', () => {
     expect(validateRecord([], countries).errors).toEqual(['This is not a session record: expected a JSON object.']);
     expect(validateRecord(base.rec.scenario, countries).errors[0]).toMatch(/This is not a session record: kind is undefined/);
-    expect(validateRecord({ ...copy(), schemaVersion: 3 }, countries).errors).toEqual([`Record schema version 3 is not supported. This simulator reads schemaVersion 1 and ${SCHEMA_VERSION}.`]);
+    expect(validateRecord({ ...copy(), schemaVersion: 4 }, countries).errors).toEqual([`Record schema version 4 is not supported. This simulator reads schemaVersion 1 to ${SCHEMA_VERSION}.`]);
   });
   it('lists every problem in plain words', () => {
     const r = copy();
@@ -182,18 +189,18 @@ describe('version 2: layer band, radar snapshots and remarks', () => {
 
   it('the record keeps snapshots (at most SNAPSHOT_MAX), remarks (cut to REMARKS_MAX) and the band of a layer', () => {
     const r = buildRecord(base.sim, { country: 'RO', savedAt: SAVED, snapshots: Array.from({ length: SNAPSHOT_MAX + 3 }, (_, i) => snap({ t: i })), remarks: 'x'.repeat(REMARKS_MAX + 9) });
-    expect([r.schemaVersion, r.snapshots.length, r.remarks.length, r.sectorBand]).toEqual([2, SNAPSHOT_MAX, REMARKS_MAX, null]);
+    expect([r.schemaVersion, r.snapshots.length, r.remarks.length, r.sectorBand]).toEqual([3, SNAPSHOT_MAX, REMARKS_MAX, null]);
     expect(validateRecord(r, countries).ok).toBe(true);
     const sim = new Sim(C);
     sim.load(buildLocalScenario(C, { sector: 'KOM2', difficulty: 'foundational', duration: 20, seed: 5, objective: 'x' }));
     expect(buildRecord(sim, { country: 'RO', savedAt: SAVED })).toMatchObject({ sectorName: 'KOMAN 2', sectorBand: 'FL245-FL660', snapshots: [], remarks: '' });
   });
   it('a version 1 record still imports and opens: no band, no snapshots, no remarks', () => {
-    const v1 = copy(); v1.schemaVersion = 1; delete v1.sectorBand; delete v1.snapshots; delete v1.remarks;
+    const v1 = v2Of(copy()); v1.schemaVersion = 1; delete v1.sectorBand; delete v1.snapshots; delete v1.remarks;
     const v = validateRecord(v1, countries);
     expect(v.ok).toBe(true);
-    expect(v.record).toMatchObject({ schemaVersion: 2, sectorBand: null, snapshots: [], remarks: '' });
-    expect(readImport(bundle([v1]), countries).records[0].schemaVersion).toBe(2);
+    expect(v.record).toMatchObject({ schemaVersion: 3, sectorBand: null, snapshots: [], remarks: '', alerts: [] });
+    expect(readImport(bundle([v1]), countries).records[0].schemaVersion).toBe(3);
     expect(upgradeRecord(base.rec)).toBe(base.rec);
   });
   it('rejects a bad snapshot, too many snapshots, or remarks that are not text', () => {
@@ -206,3 +213,60 @@ describe('version 2: layer band, radar snapshots and remarks', () => {
     expect(e({ ...copy(), sectorBand: 245 })).toEqual(['sectorBand must be text or null.']);
   });
 });
+
+describe('version 3: ids and the STCA alert log', () => {
+  it('every timeline event, clearance and inject has an id, by position', () => {
+    const r = base.rec;
+    expect(r.timeline.map(e => e.id)).toEqual(r.timeline.map((e, k) => `E${k + 1}`));
+    expect(r.clearances.map(c => c.id)).toEqual(r.clearances.map((c, k) => `C${k + 1}`));
+    expect(r.injects.map(i => i.id)).toEqual(['I1']);
+    expect(Object.keys(r.clearances[0])[0]).toBe('id');
+  });
+  it('the alert log: one alert per STCA episode, with the loss of separation and the closest distance', () => {
+    const r = base.rec;
+    expect(r.alerts.length).toBeGreaterThan(0);
+    r.alerts.forEach((a, k) => {
+      expect(a.id).toBe(`S${k + 1}`);
+      expect(a.predAt === null || a.predAt >= a.t).toBe(true);
+      expect(a.end === null || a.end > a.t).toBe(true);
+      if (a.losAt !== null) { expect(a.minNM).toBeLessThan(5); expect(a.minFt).toBeLessThan(a.vminFt); }
+      else expect([a.minNM, a.minFt]).toEqual([null, null]);
+    });
+    // every loss of separation on the timeline has its alert, same pair, same second
+    for (const e of r.timeline.filter(e => /^Loss of separation /.test(e.text))) {
+      const [x, y] = e.text.replace('Loss of separation ', '').split(' / ');
+      expect(r.alerts.some(a => a.losAt === e.t && [a.a, a.b].sort().join() === [x, y].sort().join()), e.text).toBe(true);
+    }
+  });
+  it('the alert log only records: the same session with and without it has the same traffic', () => {
+    const scn = buildLocalScenario(C, { sector: 'ARG', difficulty: 'advanced', duration: 20, seed: 4127, objective: 'x' });
+    const a = new Sim(C), b = new Sim(C);
+    b.logAlerts = () => {}; // nothing kept
+    a.load(structuredClone(scn)); b.load(structuredClone(scn));
+    while (!a.ended) { a.step(); b.step(); }
+    expect(a.alerts.length).toBeGreaterThan(0);
+    expect(b.alerts).toEqual([]);
+    expect(a.ac.map(x => [x.cs, x.x, x.y, x.fl])).toEqual(b.ac.map(x => [x.cs, x.x, x.y, x.fl]));
+    expect(a.debrief()).toEqual(b.debrief());
+  });
+  it('a version 2 record opens as version 3: ids by position, no alerts', () => {
+    const v2 = v2Of(copy()), v = validateRecord(v2, countries);
+    expect(v.ok).toBe(true);
+    expect(v.record.timeline).toEqual(base.rec.timeline);
+    expect(v.record.clearances).toEqual(base.rec.clearances);
+    expect(v.record.injects).toEqual(base.rec.injects);
+    expect(v.record.alerts).toEqual([]);
+    expect(readImport({ schemaVersion: 2, kind: 'atc-session-records', records: [v2] }, countries).records).toHaveLength(1);
+  });
+  it('ids must have the list\'s prefix and be used once; alerts must have their fields', () => {
+    const r = copy();
+    r.timeline[0].id = 'C1'; r.clearances[1].id = r.clearances[0].id; r.injects[0].id = undefined; r.alerts[0].ours = 'yes';
+    expect(validateRecord(r, countries).errors).toEqual([
+      'alerts must be a list of { id, a, b, t, predAt, losAt, end, minNM, minFt, vminFt, ours }.',
+      'timeline 1: id must be E and a number, not "C1".',
+      'clearances 2: id C1 is used twice.',
+      'injects 1: id must be I and a number, not undefined.'
+    ]);
+  });
+});
+

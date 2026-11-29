@@ -19,6 +19,7 @@ import { tasToMach, machToCas } from './atmos.js';
 import { buildRecord, readImport, summary, debriefOf, bundle, recordFileName, pdfFileName, upgradeRecord, statRows, SNAPSHOT_MAX } from './records.js';
 import { buildDebriefPdf, buildBriefPdf, TRAINING_MARK } from './pdf.js';
 import { exerciseBrief, briefFileName, EXERCISE } from './exercise.js';
+import { findingsOf, competencySummary, quantity, typeWords } from './findings.js';
 import { progressOf, trainees, traineeKey, PROGRESS } from './progress.js';
 import { barsSvg, closestSvg, squaresSvg, profileSvg } from './charts.js';
 import { openRecords } from './store.js';
@@ -767,25 +768,41 @@ function debriefInjects(d) {
   const met = d.injects.filter(i => i.result && i.result.state === 'met').length, graded = d.injects.filter(i => i.result).length;
   return `<h4>Injects: ${met}/${graded} objectives met</h4><div class="deb-scroll"><table class="deb-table"><thead><tr><th>Time</th><th>Inject</th><th>Result</th><th>Measured</th><th>Reason</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
+/** Findings (src/findings.js) of a record: each with what it rests on, then the count per competency. */
+function debriefFindings(rec) {
+  if (!rec) return '';
+  const fs = findingsOf(rec), sum = competencySummary(fs, rec);
+  const items = fs.map(f => `<div class="find-item"><div class="find-h"><b>${fmtT(f.t)}</b> ${esc(f.label)} <span class="find-c">${esc(f.competency)}</span></div>`
+    + `<div>${esc(f.text)}</div><div class="find-m">measured ${esc(quantity(f.measured))} · limit ${esc(quantity(f.limit))} · evidence <span class="refs">${esc(f.refs.join(' '))}</span></div></div>`).join('');
+  const comp = sum.map(c => `<li><b>${esc(c.name)}</b>: ${c.findings} finding${c.findings === 1 ? '' : 's'}${c.findings ? ` (${esc(Object.entries(c.byType).map(([t, n]) => `${typeWords(t)} ${n}`).join(', '))})` : ''}`
+    + `${c.injectsMet + c.injectsNotMet ? `; inject objectives ${c.injectsMet} met, ${c.injectsNotMet} not met` : ''}</li>`).join('');
+  return `<h4>Findings (${fs.length}) <small class="ex-mark">${esc(TRAINING_MARK)}</small></h4>`
+    + (fs.length ? `<div class="find-list">${items}</div>` : '<p class="note">None: nothing in this record is outside the limits.</p>')
+    + `<h4>By competency</h4><ul class="find-comp">${comp}</ul>`
+    + '<p class="note">Counts from the findings and the inject grading only; no score. Evidence: ids of timeline events (E), clearances (C), injects (I) and STCA alerts (S) in the record.</p>';
+}
 function debriefTimeline(d) {
   if (!d.timeline || !d.timeline.length) return '';
-  return `<h4>Timeline</h4><div class="deb-tl">${d.timeline.map(e => `<div class="${e.cls}"><b>${fmtT(e.t)}</b> ${esc(e.text)}</div>`).join('')}</div>`;
+  return `<h4>Timeline</h4><div class="deb-tl">${d.timeline.map(e => `<div class="${e.cls}"><b>${fmtT(e.t)}</b>${e.id ? `<span class="eid">${e.id}</span>` : ''} ${esc(e.text)}</div>`).join('')}</div>`;
 }
 const statHtml = i => `<div class="stat"><div class="k">${esc(i[0])}</div><div class="v" style="color:${i[2] === 'a' ? 'var(--alert)' : i[2] === 'w' ? 'var(--warn)' : 'var(--text)'}">${esc(String(i[1]))}</div></div>`;
 function debriefClearances(list) {
   if (!list || !list.length) return '';
-  return `<h4>Clearances (${list.length})</h4><div class="deb-tl">${list.map(c => `<div class="${c.result === 'ok' ? '' : 'w'}"><b>${fmtT(c.t)}</b> ${esc(c.cs)} ${esc(c.text)}${c.result === 'ok' ? '' : ` <span class="clr-r">(${esc(c.result)})</span>`}</div>`).join('')}</div>`;
+  return `<h4>Clearances (${list.length})</h4><div class="deb-tl">${list.map(c => `<div class="${c.result === 'ok' ? '' : 'w'}"><b>${fmtT(c.t)}</b>${c.id ? `<span class="eid">${c.id}</span>` : ''} ${esc(c.cs)} ${esc(c.text)}${c.result === 'ok' ? '' : ` <span class="clr-r">(${esc(c.result)})</span>`}</div>`).join('')}</div>`;
 }
 /** The debrief of the session that just ended, or of a saved record (Replay instead of Run again). */
 function showDebrief(rec = null) {
-  const d = rec ? debriefOf(rec) : sim.debrief(), scn = rec ? rec.scenario : sim.scenario;
+  // the session that just ended: its record (saved just before) has the ids the findings point at
+  const shown = rec || (ROLE !== 'trainee' ? ui.lastRecord : null);
+  const d = shown ? debriefOf(shown) : sim.debrief(), scn = rec ? rec.scenario : sim.scenario;
   if (!d) return;
   ui.viewRecord = rec;
   $('debTitle').textContent = rec ? `Session debrief · ${fmtDate(rec.savedAt)}` : 'Session debrief';
   $('debStats').innerHTML = gradeItems(d).map(statHtml).join('');
   $('debInjects').innerHTML = debriefInjects(d);
+  $('debFindings').innerHTML = debriefFindings(shown);
   $('debTimeline').innerHTML = debriefTimeline(d);
-  $('debClearances').innerHTML = debriefClearances(rec ? rec.clearances : sim.clearances);
+  $('debClearances').innerHTML = debriefClearances(shown ? shown.clearances : sim.clearances);
   const who = rec ? [rec.trainee && `trainee ${rec.trainee}`, rec.instructor && `instructor ${rec.instructor}`].filter(Boolean).join(', ') : '';
   $('debNotes').textContent = ROLE === 'trainee' ? `Seed ${scn.seed}. Your instructor has the full scenario and the injects.`
     : `Scenario "${scn.title}"${rec ? `, ${rec.country} ${rec.sectorName}` : ''}, seed ${scn.seed}${who ? `, ${who}` : ''}. Success criteria: ${scn.criteria.join('; ')}.`;

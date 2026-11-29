@@ -4,6 +4,8 @@ import { jsPDF } from 'jspdf';
 import { statRows, summary } from './records.js';
 import { fmtT } from './geo.js';
 import { TYPES } from './sim.js';
+import { findingsOf, competencySummary, quantity, typeWords } from './findings.js';
+import { upgradeRecord } from './records.js';
 
 export const TRAINING_MARK = 'Training aid, not an official assessment';
 
@@ -29,7 +31,7 @@ const fmtSaved = iso => `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;
 
 /**
  * The debrief PDF of a record.
- * @param rec  a valid session record (schemaVersion 2)
+ * @param rec  a valid session record (schemaVersion 3)
  * @param o    { countryName, compress (default true) }
  * @returns the jsPDF document (save with doc.output('blob') or doc.output('arraybuffer'))
  */
@@ -80,6 +82,8 @@ export function buildDebriefPdf(rec, o = {}) {
     y += h + 1;
   }
 
+  const rv3 = upgradeRecord(rec); // ids (E, C, I, S) for the findings, also on older records
+
   heading('Objective');
   para(rec.scenario.objective);
   if (rec.scenario.criteria.length) {
@@ -98,9 +102,9 @@ export function buildDebriefPdf(rec, o = {}) {
   if (!rec.injects.length) para('No injects in this scenario.', 10, 'italic', MUTED);
   else {
     tableHead();
-    for (const i of rec.injects) {
+    for (const i of rv3.injects) {
       const r = i.result, state = r ? r.state : i.status === 'fired' ? 'not graded' : 'not fired';
-      const cells = [i.firedAt === null ? `${String(i.min).padStart(2, '0')}:00` : fmtT(i.firedAt), `${i.label}${i.target ? ` · ${i.target}` : ''}`, i.objective, state, r && r.t !== null ? `${r.t} s` : '—', r ? r.reason : ''];
+      const cells = [i.firedAt === null ? `${String(i.min).padStart(2, '0')}:00` : fmtT(i.firedAt), `${i.id}  ${i.label}${i.target ? ` · ${i.target}` : ''}`, i.objective, state, r && r.t !== null ? `${r.t} s` : '—', r ? r.reason : ''];
       const wrapped = cells.map((c, k) => lines(c, cols[k][1] - 2));
       const h = Math.max(...wrapped.map(w => w.length)) * lh(8.5) + 2;
       if (y + h > BOTTOM) { newPage(); tableHead(); }
@@ -113,6 +117,48 @@ export function buildDebriefPdf(rec, o = {}) {
       y += h;
       doc.setDrawColor(...LINE); doc.line(M, y - 1, W - M, y - 1);
     }
+  }
+
+  // findings (src/findings.js): what they rest on, then the count per competency; no score
+  const findings = findingsOf(rv3);
+  heading(`Findings: ${findings.length || 'none'}`);
+  para(`Each finding names the record entries it rests on: timeline events (E), clearances (C), injects (I) and STCA alerts (S).${rv3.alerts.length || rec.schemaVersion >= 3 ? '' : ' This record has no STCA alert log, so unresolved STCA alerts cannot be shown.'}`, 8.5, 'italic', MUTED);
+  const fcols = [['Time', 13], ['Finding', 70], ['Measured', 24], ['Limit', 20], ['Competency', 34], ['Evidence', 19]];
+  const fhead = () => {
+    font(8, 'bold', MUTED);
+    let x = M; for (const [t, w] of fcols) { doc.text(t.toUpperCase(), x, y + 3); x += w; }
+    doc.setDrawColor(...LINE); doc.line(M, y + 4.5, W - M, y + 4.5); y += 6;
+  };
+  if (findings.length) fhead();
+  for (const f of findings) {
+    const cells = [fmtT(f.t), `${f.label}: ${f.text}`, quantity(f.measured), quantity(f.limit), f.competency, f.refs.join(' ')];
+    const wrapped = cells.map((c, k) => lines(c, fcols[k][1] - 2)), h = Math.max(...wrapped.map(w => w.length)) * lh(8.5) + 2;
+    if (y + h > BOTTOM) { newPage(); fhead(); }
+    let x = M;
+    wrapped.forEach((w, k) => { font(8.5, k === 1 ? 'normal' : k === 5 ? 'bold' : 'normal', k === 5 ? MUTED : INK); doc.text(w, x, y + 3); x += fcols[k][1]; });
+    y += h;
+    doc.setDrawColor(...LINE); doc.line(M, y - 1, W - M, y - 1);
+  }
+  y += 2; para('By competency', 10, 'bold');
+  const ccols = [['Competency', 62], ['Findings', 82], ['Inject objectives', 36]];
+  room(8); font(8, 'bold', MUTED); { let x = M; for (const [t, w] of ccols) { doc.text(t.toUpperCase(), x, y + 3); x += w; } } y += 5.5;
+  for (const c of competencySummary(findings, rv3)) {
+    const cells = [c.name, c.findings ? `${c.findings} (${Object.entries(c.byType).map(([t, n]) => `${typeWords(t)} ${n}`).join(', ')})` : '0', c.injectsMet + c.injectsNotMet ? `${c.injectsMet} met, ${c.injectsNotMet} not met` : '—'];
+    const wrapped = cells.map((t, k) => lines(t, ccols[k][1] - 2)), h = Math.max(...wrapped.map(w => w.length)) * lh(8.5) + 1;
+    room(h);
+    let x = M; wrapped.forEach((w, k) => { font(8.5); doc.text(w, x, y + 3); x += ccols[k][1]; });
+    y += h;
+  }
+  para('Counts from the findings and the inject grading only; no score.', 8, 'italic', MUTED);
+
+  // the clearances and STCA alerts the findings cite (timeline events and injects carry their ids where they are listed)
+  const cited = new Set(findings.flatMap(f => f.refs));
+  const cClr = rv3.clearances.filter(c => cited.has(c.id)), cAl = rv3.alerts.filter(a => cited.has(a.id));
+  if (cClr.length || cAl.length) {
+    y += 2; para('Cited clearances and STCA alerts', 10, 'bold');
+    const at = t => (t === null ? '—' : fmtT(t));
+    for (const c of cClr) para(`${c.id}  ${fmtT(c.t)}  ${c.cs} ${c.text} (${c.result})`, 8.5, 'normal', INK, M + 2, CW - 2);
+    for (const a of cAl) para(`${a.id}  ${a.a} / ${a.b}: predicted ${at(a.predAt)}, separation lost ${at(a.losAt)}, ended ${a.end === null ? 'after the session' : at(a.end)}${a.minNM === null ? '' : `, closest ${a.minNM} NM / ${a.minFt} ft`}${a.ours ? '' : ', not our traffic'}`, 8.5, 'normal', INK, M + 2, CW - 2);
   }
 
   heading('Debrief statistics');
@@ -128,13 +174,14 @@ export function buildDebriefPdf(rec, o = {}) {
   }
 
   heading('Event timeline');
-  if (!rec.timeline.length) para('No events.', 10, 'italic', MUTED);
-  for (const e of rec.timeline) {
+  if (!rv3.timeline.length) para('No events.', 10, 'italic', MUTED);
+  for (const e of rv3.timeline) {
     const color = e.cls === 'a' ? ALERT : e.cls === 'w' ? WARN : e.cls === 'ok' ? OK : INK;
-    const w = lines(e.text, CW - 16);
+    const w = lines(e.text, CW - 28);
     room(w.length * lh(8.5));
     font(8.5, 'bold', MUTED); doc.text(fmtT(e.t), M, y + 3);
-    font(8.5, 'normal', color); doc.text(w, M + 16, y + 3);
+    font(8, 'normal', MUTED); doc.text(e.id, M + 14, y + 3);
+    font(8.5, 'normal', color); doc.text(w, M + 28, y + 3);
     y += w.length * lh(8.5);
   }
 

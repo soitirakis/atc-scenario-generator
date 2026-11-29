@@ -217,11 +217,16 @@ Every session that runs to its end is saved as a record, in the solo or instruct
 - names;
 - per-inject results;
 - timeline and statistics;
-- the full clearance log;
+- the full clearance log and the STCA alerts;
 - radar snapshots at each inject and loss of separation;
 - instructor remarks typed in the debrief.
 
-![Debrief at the end of a session: statistics, inject results, timeline](img/guide-debrief.png)
+![Debrief at the end of a session: statistics, inject results, findings](img/guide-debrief.png)
+
+**Findings.** Below the inject results, the debrief lists the findings: each late assume, late transfer, wrong exit level, loss of separation, STCA alert not resolved (on your traffic, shown over 2 minutes or ending in a loss), late response, inject objective not met, and clearance given on a busy frequency.
+- Each one shows the time, the competency, the measured value against the limit, and its **evidence**: the ids of the timeline events (E), clearances (C), injects (I) and STCA alerts (S) it rests on. The timeline and clearance lists show those ids.
+- **By competency** counts the findings and the inject objectives met and not met for each competency. There is no score.
+- Sessions saved before this version have no STCA alert log, so they show no unresolved STCA alerts.
 
 ![History tab: saved sessions with Open, Download PDF, Export, Delete](img/guide-history.png)
 
@@ -240,7 +245,8 @@ Records are kept in this browser only (IndexedDB). In a private window, or with 
 - header;
 - objective and criteria;
 - inject results with measured times and reasons;
-- statistics and timeline;
+- findings, the count per competency, and the clearances and STCA alerts they cite;
+- statistics and timeline (with event ids);
 - radar snapshots;
 - remarks;
 - signature lines.

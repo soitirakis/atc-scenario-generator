@@ -119,6 +119,7 @@ export class Sim {
   reset() {
     this.t = 0; this.ac = []; this.nextId = 1; this.stca = []; this.los = new Map();
     this.logs = []; this.wx = []; this.tsa = []; this.ended = false; this.csUsed = new Set(); this.timeline = []; this.clearances = [];
+    this.alerts = []; this.alertOpen = new Map(); // STCA alert log for the session record (stcaScan), never read by the simulation
     this.nets = { clam: new Map(), apw: new Map(), ram: new Map(), mtcd: [] };
     this.freq = { busyUntil: 0, cs: null }; this.radio = []; this.radioActs = []; this._tx = null; this.tx = [];
     this.txSeq = this.txSeq || 0; // keeps counting across sessions, so a transmission id is never reused
@@ -623,6 +624,32 @@ export class Sim {
     }
     for (const k of [...this.los.keys()]) if (!now.has(k)) this.los.delete(k);
     this.stca = res;
+    this.logAlerts(res);
+  }
+
+  /**
+   * STCA alert log for the session record: one entry per alert, from the scan that first shows it
+   * (prediction or loss) to the one that no longer does. It records the loss of separation if there
+   * is one, the closest lateral distance while separation was lost, and whether either aircraft was
+   * on our frequency. Only records: nothing in the simulation reads it, and it never calls this.rng.
+   */
+  logAlerts(res) {
+    const seen = new Set();
+    for (const c of res) {
+      seen.add(c.key);
+      let e = this.alertOpen.get(c.key);
+      if (!e) {
+        e = { a: c.a.cs, b: c.b.cs, t: this.t, predAt: null, losAt: null, end: null, minNM: null, minFt: null, vminFt: vMin(c.a, c.b), ours: false };
+        this.alertOpen.set(c.key, e); this.alerts.push(e);
+      }
+      if (c.level === 'pred' && e.predAt === null) e.predAt = this.t;
+      if (c.level === 'los') {
+        if (e.losAt === null) e.losAt = this.t;
+        if (e.minNM === null || c.dh < e.minNM) { e.minNM = c.dh; e.minFt = c.dv; }
+      }
+      if (this.onFreq(c.a) || this.onFreq(c.b)) e.ours = true;
+    }
+    for (const [k, e] of this.alertOpen) if (!seen.has(k)) { e.end = this.t; this.alertOpen.delete(k); }
   }
 
   /**

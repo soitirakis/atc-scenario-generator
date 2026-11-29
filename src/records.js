@@ -5,9 +5,11 @@ import { TYPES } from './sim.js';
 import { bandText } from './country.js';
 import { fmtT } from './geo.js';
 
-// Version 2 adds sectorBand, snapshots and remarks. Version 1 records still import and open
-// (upgradeRecord fills those in), so files exported before version 2 keep working.
-export const SCHEMA_VERSION = 2;
+// Version 2 adds sectorBand, snapshots and remarks. Version 3 adds an id to every timeline event
+// (E1, E2, ...), clearance (C1, ...) and inject (I1, ...), and the STCA alert log (alerts, S1, ...),
+// so findings (src/findings.js) can point at what they rest on. Older records still import and open:
+// upgradeRecord fills those in (ids by position, no alerts: they were not recorded).
+export const SCHEMA_VERSION = 3;
 export const KIND = 'atc-session-record';
 export const BUNDLE_KIND = 'atc-session-records';
 export const NAME_MAX = 60;
@@ -20,6 +22,10 @@ export const STAT_KEYS = ['losCount', 'losSec', 'minSep', 'reqs', 'reqAnswered',
 const NULLABLE = new Set(['minSep', 'avgResponse', 'emgAckT']);
 export const CLEARANCE_RESULTS = ['ok', 'blocked', 'no reply', 'unable', 'say again'];
 const RESULT_STATES = ['pending', 'met', 'not met'];
+/** Id prefixes of the record's lists: timeline events, clearances, injects, STCA alerts. */
+export const ID_PREFIX = { timeline: 'E', clearances: 'C', injects: 'I', alerts: 'S' };
+const withIds = (list, p) => list.map((x, k) => ({ id: `${p}${k + 1}`, ...x }));
+const r2 = v => (v === null ? null : Math.round(v * 100) / 100);
 
 const name = s => String(s || '').trim().replace(/\s+/g, ' ').slice(0, NAME_MAX);
 
@@ -41,16 +47,30 @@ export function buildRecord(sim, o) {
     completed: !!sim.ended, elapsedS: sim.t,
     scenario: exportScenario(scn, o.country),
     stats: Object.fromEntries(STAT_KEYS.map(k => [k, d[k] ?? null])),
-    injects,
-    timeline: d.timeline.map(e => ({ t: e.t, text: e.text, cls: e.cls || '' })),
-    clearances: sim.clearances.map(c => ({ t: c.t, cs: c.cs, text: c.text, result: c.result })),
+    injects: withIds(injects, ID_PREFIX.injects),
+    timeline: withIds(d.timeline.map(e => ({ t: e.t, text: e.text, cls: e.cls || '' })), ID_PREFIX.timeline),
+    clearances: withIds(sim.clearances.map(c => ({ t: c.t, cs: c.cs, text: c.text, result: c.result })), ID_PREFIX.clearances),
+    // an alert still open when the session ends gets end null
+    alerts: withIds(sim.alerts.map(a => ({ a: a.a, b: a.b, t: a.t, predAt: a.predAt, losAt: a.losAt, end: a.end, minNM: r2(a.minNM), minFt: a.minFt === null ? null : Math.round(a.minFt), vminFt: a.vminFt, ours: a.ours })), ID_PREFIX.alerts),
     snapshots: (o.snapshots || []).slice(0, SNAPSHOT_MAX).map(s => ({ t: s.t, kind: s.kind, label: s.label, image: s.image, w: s.w, h: s.h })),
     remarks: String(o.remarks || '').slice(0, REMARKS_MAX)
   };
 }
 
-/** A version 1 record as version 2: no layer band, no snapshots, no remarks. Others are returned as they are. */
-export const upgradeRecord = j => (j && j.kind === KIND && j.schemaVersion === 1 ? { ...j, schemaVersion: 2, sectorBand: null, snapshots: [], remarks: '' } : j);
+/**
+ * An older record as the current version. Version 1 gets no layer band, no snapshots and no remarks;
+ * version 2 gets ids by position and an empty alert log (STCA alerts were not recorded). Others are
+ * returned as they are.
+ */
+export function upgradeRecord(j) {
+  if (!j || j.kind !== KIND) return j;
+  if (j.schemaVersion === 1) j = { ...j, schemaVersion: 2, sectorBand: null, snapshots: [], remarks: '' };
+  if (j.schemaVersion === 2) {
+    const ids = (list, p) => (Array.isArray(list) ? withIds(list, p) : list);
+    j = { ...j, schemaVersion: 3, timeline: ids(j.timeline, ID_PREFIX.timeline), clearances: ids(j.clearances, ID_PREFIX.clearances), injects: ids(j.injects, ID_PREFIX.injects), alerts: [] };
+  }
+  return j;
+}
 
 /** Debrief statistics as [label, value, level]: level 'a' (alert), 'w' (warning) or ''. Shared by the debrief and the PDF. */
 export function statRows(d) {
@@ -87,6 +107,8 @@ export const debriefOf = r => ({ ...r.stats, injects: r.injects, timeline: r.tim
 
 /** Several records in one file (Export all). */
 export const bundle = records => ({ schemaVersion: SCHEMA_VERSION, kind: BUNDLE_KIND, records });
+/** Bundle versions Import reads: its records are checked one by one, and upgraded. */
+const BUNDLE_VERSIONS = [2, 3];
 
 const isNum = v => typeof v === 'number' && Number.isFinite(v);
 const isStr = v => typeof v === 'string';
@@ -99,7 +121,7 @@ export function validateRecord(j, countries) {
   if (!j || typeof j !== 'object' || Array.isArray(j)) return { ok: false, errors: ['This is not a session record: expected a JSON object.'] };
   if (j.kind !== KIND) return { ok: false, errors: [`This is not a session record: kind is ${JSON.stringify(j.kind)}, expected "${KIND}".`] };
   j = upgradeRecord(j);
-  if (j.schemaVersion !== SCHEMA_VERSION) return { ok: false, errors: [`Record schema version ${JSON.stringify(j.schemaVersion)} is not supported. This simulator reads schemaVersion 1 and ${SCHEMA_VERSION}.`] };
+  if (j.schemaVersion !== SCHEMA_VERSION) return { ok: false, errors: [`Record schema version ${JSON.stringify(j.schemaVersion)} is not supported. This simulator reads schemaVersion 1 to ${SCHEMA_VERSION}.`] };
   const errors = [];
   if (!isStr(j.id) || !j.id) errors.push('id must be a non-empty string.');
   if (!isStr(j.savedAt) || Number.isNaN(Date.parse(j.savedAt))) errors.push(`savedAt must be a date and time, not ${JSON.stringify(j.savedAt)}.`);
@@ -126,8 +148,18 @@ export function validateRecord(j, countries) {
     const r = i.result;
     if (r !== null && (!r || !RESULT_STATES.includes(r.state) || !(r.t === null || isNum(r.t)) || !isStr(r.reason))) errors.push(`${n}: result must be null or { state: ${RESULT_STATES.join(' | ')}, t, reason }.`);
   });
-  if (!Array.isArray(j.timeline) || j.timeline.some(e => !e || !isNum(e.t) || !isStr(e.text) || !isStr(e.cls))) errors.push('timeline must be a list of { t, text, cls }.');
-  if (!Array.isArray(j.clearances) || j.clearances.some(c => !c || !isNum(c.t) || !isStr(c.cs) || !isStr(c.text) || !CLEARANCE_RESULTS.includes(c.result))) errors.push(`clearances must be a list of { t, cs, text, result: ${CLEARANCE_RESULTS.join(' | ')} }.`);
+  if (!Array.isArray(j.timeline) || j.timeline.some(e => !e || !isNum(e.t) || !isStr(e.text) || !isStr(e.cls))) errors.push('timeline must be a list of { id, t, text, cls }.');
+  if (!Array.isArray(j.clearances) || j.clearances.some(c => !c || !isNum(c.t) || !isStr(c.cs) || !isStr(c.text) || !CLEARANCE_RESULTS.includes(c.result))) errors.push(`clearances must be a list of { id, t, cs, text, result: ${CLEARANCE_RESULTS.join(' | ')} }.`);
+  const num = v => v === null || isNum(v);
+  if (!Array.isArray(j.alerts) || j.alerts.some(a => !a || !isStr(a.a) || !isStr(a.b) || !isNum(a.t) || ![a.predAt, a.losAt, a.end, a.minNM, a.minFt].every(num) || !isNum(a.vminFt) || typeof a.ours !== 'boolean')) errors.push('alerts must be a list of { id, a, b, t, predAt, losAt, end, minNM, minFt, vminFt, ours }.');
+  // every id: its list's prefix and a number, used once in the record
+  const used = new Set();
+  for (const [list, p] of Object.entries(ID_PREFIX)) if (Array.isArray(j[list])) j[list].forEach((x, k) => {
+    const id = x && x.id;
+    if (!isStr(id) || !new RegExp(`^${p}[1-9]\\d*$`).test(id)) errors.push(`${list} ${k + 1}: id must be ${p} and a number, not ${JSON.stringify(id)}.`);
+    else if (used.has(id)) errors.push(`${list} ${k + 1}: id ${id} is used twice.`);
+    else used.add(id);
+  });
   if (!(j.sectorBand === null || isStr(j.sectorBand))) errors.push('sectorBand must be text or null.');
   if (!isStr(j.remarks) || j.remarks.length > REMARKS_MAX) errors.push(`remarks must be text of at most ${REMARKS_MAX} characters.`);
   if (!Array.isArray(j.snapshots) || j.snapshots.length > SNAPSHOT_MAX) errors.push(`snapshots must be a list of at most ${SNAPSHOT_MAX}.`);
@@ -145,7 +177,7 @@ export function validateRecord(j, countries) {
  */
 export function readImport(j, countries) {
   if (j && j.kind === BUNDLE_KIND) {
-    if (j.schemaVersion !== SCHEMA_VERSION || !Array.isArray(j.records)) return { records: [], errors: [`This records file is not supported: expected schemaVersion ${SCHEMA_VERSION} and a list of records.`] };
+    if (!BUNDLE_VERSIONS.includes(j.schemaVersion) || !Array.isArray(j.records)) return { records: [], errors: [`This records file is not supported: expected schemaVersion ${BUNDLE_VERSIONS.join(' or ')} and a list of records.`] };
     const records = [], errors = [];
     j.records.forEach((r, k) => {
       const v = validateRecord(r, countries);
