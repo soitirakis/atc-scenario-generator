@@ -1,11 +1,15 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import fs from 'node:fs';
 import RO from '../../data/RO/index.js';
 import { loadCountry } from '../../src/country.js';
 import { TYPES, DIFF } from '../../src/sim.js';
 import { validateScenarioFile, DURATIONS } from '../../src/scenario.js';
 import { mulberry32 } from '../../src/geo.js';
+import { upgradeRecord } from '../../src/records.js';
 import { suggestScenario, sessionRate, difficultyStep, sectorNotRecent, overlapStats, placeInjects, RECOMMEND } from '../../src/recommend.js';
+
+// upgradeRecord as it is, watched, to check recommend.js reads every record through it
+vi.mock('../../src/records.js', async orig => { const m = await orig(); return { ...m, upgradeRecord: vi.fn(m.upgradeRecord) }; });
 
 const C = loadCountry(RO), countries = { RO: C };
 const fixture = JSON.parse(fs.readFileSync(new URL('../fixtures/progress-records.json', import.meta.url), 'utf8'));
@@ -170,3 +174,26 @@ describe('never suggests an invalid scenario', () => {
     }
   });
 });
+
+/** The same record as version 1, 2 and 3 files hold it. */
+const asV2 = r => {
+  const u = upgradeRecord(r), strip = list => list.map(({ id, ...x }) => x);
+  const { alerts, ...rest } = u;
+  return { ...rest, schemaVersion: 2, timeline: strip(u.timeline), clearances: strip(u.clearances), injects: strip(u.injects) };
+};
+const asV1 = r => { const { sectorBand, snapshots, remarks, ...rest } = asV2(r); return { ...rest, schemaVersion: 1 }; };
+
+describe('records of every version', () => {
+  it('recommend.js reads each record through upgradeRecord', () => {
+    upgradeRecord.mockClear();
+    suggestScenario(fixture, 'Ana Pop', countries);
+    expect(upgradeRecord.mock.calls.length).toBeGreaterThanOrEqual(fixture.length);
+    for (const r of fixture) expect(upgradeRecord.mock.calls.some(c => c[0] === r), r.id).toBe(true);
+  });
+  it('version 1, 2 and 3 records, and a mix of them, give the same suggestion', () => {
+    const v3 = fixture.map(upgradeRecord), s = suggestScenario(v3, 'Ana Pop', countries);
+    expect(v3.every(r => r.schemaVersion === 3)).toBe(true);
+    for (const list of [fixture.map(asV2), fixture.map(asV1), fixture.map((r, k) => [asV1, asV2, upgradeRecord][k % 3](r))]) expect(suggestScenario(list, 'Ana Pop', countries)).toEqual(s);
+  });
+});
+

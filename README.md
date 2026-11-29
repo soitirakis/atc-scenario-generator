@@ -182,13 +182,15 @@ In the instructor window, **Instructor → Exercise brief → Check exercise** d
 
 Every session that runs to its end is saved as a **session record** in the solo or instructor window. The trainee window keeps none, because it has no simulator. Trainee and instructor names are optional and are asked on the start overlay.
 
-A record (`schemaVersion: 2`, defined and checked in `src/records.js`; version 1 files still import) holds:
+A record (`schemaVersion: 3`, defined and checked in `src/records.js`; version 1 and 2 files still import) holds:
 - the scenario file, which includes the seed, country and sector, plus the band of a sector layer;
 - the trainee and instructor names;
 - the per-inject grading results;
 - the timeline;
 - the debrief statistics;
 - the full clearance log: every transmission, assume, transfer and answer, with how it ended (`ok`, `blocked` on a busy frequency, `no reply`, `unable`, `say again`);
+- the **STCA alert log** (version 3): each alert from its first prediction to its end, with the time separation was lost, the closest distance while it was lost, and whether either aircraft was on our frequency. The Sim only records it (`Sim.logAlerts`); nothing in the simulation reads it;
+- an **id** on every timeline event (`E1`, `E2`, ...), clearance (`C1`, ...), inject (`I1`, ...) and STCA alert (`S1`, ...), so findings can point at them (version 3; older records get ids by position and no alert log);
 - **radar snapshots** taken during the session at each inject and each loss of separation: the radar as drawn at that moment, at most 800 px wide as JPEG, up to 24 per session;
 - **instructor remarks**, typed in the debrief and saved as you type.
 
@@ -205,9 +207,18 @@ If the browser gives the page no storage (a private window, blocked site data), 
 - a header with the scenario title, country, sector and layer, date (UTC), seed, trainee and instructor;
 - the objective and success criteria;
 - a table of every inject with its objective, met or not met, measured time and reason;
-- the debrief statistics and the event timeline;
+- the **findings** and the count per competency, the clearances they cite, and every STCA alert on our traffic with its response time (see below);
+- the debrief statistics and the event timeline, with the event ids;
 - the radar snapshots;
 - the instructor remarks, and signature lines for trainee and instructor.
+
+**Findings.** The debrief (and its PDF) lists what the record shows the trainee did outside the limits, built by `src/findings.js` (no DOM) from the record alone:
+- **Types:** late assume, late transfer, wrong exit level, loss of separation, STCA alert not resolved (on our traffic: no clearance to either aircraft within 60 s of the alert's start while it still shows, or a loss of separation whatever the response; an alert that ends on its own before 60 s is not one), late response (an inject graded on a response time, answered after the limit or not at all), inject objective not met (any other reason), and a clearance given on a busy frequency (the pilot's "say again"; the pseudo-pilot's own "say again" is not counted).
+- **Each finding** has an id, a time, the ids of the record entries it rests on, the aircraft, the measured value against the limit (from `GRADING`, `ROUTINE`, `SEPARATION` or `CIVMIL`; none where the record holds no number), and one competency. `validateFindings` checks that every id exists in the record and that each entry names the finding's aircraft.
+- **STCA response time:** for each STCA alert on our traffic, the time from the alert's start to the first clearance to either aircraft that went through and moves an aircraft (not an assume, a transfer or an acknowledgement). It is in the finding, and the PDF lists every alert on our traffic with its response time, also those within the limit.
+- **Competencies** use the ICAO ATCO competency names (see Exercise brief); a finding's competency comes from `FINDINGS.competency`, or for an inject from `FINDINGS.injectCompetency`, always one of the competencies that inject type exercises.
+- **Per competency:** the same ten names, in the same order, as the exercise brief (`src/competencies.js`): the number of findings by type, and the inject objectives of the session for every competency their inject type exercises (met, not met, not graded). *Teamwork* and *Self-Management & Continuous Development* are "not observed by the simulator"; a competency with no findings and no inject objectives is "not exercised in this session". Counts only: no score is computed. Settings are `FINDINGS`.
+- No AI is involved.
 
 **Progress.** The **Progress** view on the History tab is built from the stored sessions of one trainee. Names are matched regardless of case and spacing, and the newest spelling is shown. It has:
 - **per inject type:** sessions seen, met rate, median measured time, and the trend over the last 5 sessions, with each of those sessions shown as a square (met, partly met, not met);
@@ -265,6 +276,8 @@ src/
   charts.js           small inline SVG charts for the Progress view and the exercise brief, as strings (no DOM)
   exercise.js         exercise brief: a headless run of a scenario, its traffic, conflicts, injects, warnings and hints (no DOM)
   recommend.js        suggest the next scenario from a trainee's records, with reasons (no DOM)
+  findings.js         findings from a session record, each with the record ids it rests on, and the count per competency (no DOM)
+  competencies.js     the ICAO ATCO competency names and the competencies each inject type exercises
   phraseology.js      pilot transmissions as spoken ICAO phraseology (no DOM)
   voice.js            speaks them with the browser's speech synthesis, in their radio slots, at 1× only
   vendor/             stand-in for jsPDF's optional dependencies, which the build leaves out

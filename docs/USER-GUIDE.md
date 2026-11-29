@@ -217,11 +217,17 @@ Every session that runs to its end is saved as a record, in the solo or instruct
 - names;
 - per-inject results;
 - timeline and statistics;
-- the full clearance log;
+- the full clearance log and the STCA alerts;
 - radar snapshots at each inject and loss of separation;
 - instructor remarks typed in the debrief.
 
-![Debrief at the end of a session: statistics, inject results, timeline](img/guide-debrief.png)
+![Debrief at the end of a session: statistics, inject results, findings](img/guide-debrief.png)
+
+**Findings.** Below the inject results, the debrief lists the findings: each late assume, late transfer, wrong exit level, loss of separation, STCA alert not resolved (on your traffic: no clearance to either aircraft within 60 s while the alert still shows, or a loss of separation), late response, inject objective not met, and clearance given on a busy frequency.
+- Each one shows the time, the competency, the measured value against the limit, and its **evidence**: the ids of the timeline events (E), clearances (C), injects (I) and STCA alerts (S) it rests on. The timeline and clearance lists show those ids.
+- **STCA response time:** from the start of each alert on your traffic to your first clearance to either aircraft. The finding shows it; the PDF lists every alert on your traffic with its response time, also when it was within the limit.
+- **By competency** lists the same ten competencies as the exercise brief, with the findings and the inject objectives met and not met for each. *Teamwork* and *Self-Management & Continuous Development* are not observed by the simulator; a competency with neither findings nor inject objectives is *not exercised in this session*. There is no score.
+- Sessions saved before this version have no STCA alert log, so they show no unresolved STCA alerts.
 
 ![History tab: saved sessions with Open, Download PDF, Export, Delete](img/guide-history.png)
 
@@ -240,7 +246,8 @@ Records are kept in this browser only (IndexedDB). In a private window, or with 
 - header;
 - objective and criteria;
 - inject results with measured times and reasons;
-- statistics and timeline;
+- findings, the count per competency, and the clearances and STCA alerts they cite;
+- statistics and timeline (with event ids);
 - radar snapshots;
 - remarks;
 - signature lines.

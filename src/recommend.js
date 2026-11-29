@@ -4,6 +4,7 @@
 import { TYPES, DIFF } from './sim.js';
 import { buildLocalScenario, exportScenario, validateScenarioFile, DURATIONS, INJECT_TEXT } from './scenario.js';
 import { progressOf, traineeKey } from './progress.js';
+import { upgradeRecord } from './records.js';
 
 export const RECOMMEND = {
   upRate: 0.8, upSessions: 3,      // step up after 3 sessions meeting at least 80% of their objectives
@@ -111,7 +112,7 @@ const hashSeed = s => { let h = 2166136261; for (const ch of s) { h ^= ch.codePo
  * @returns { ok: true, file (a scenario file), reasons: [{ rule, text }] } or { ok: false, reasons } with no country
  */
 export function suggestScenario(records, trainee, countries) {
-  const key = traineeKey(trainee), rs = records.filter(r => traineeKey(r.trainee) === key).sort((a, b) => a.savedAt.localeCompare(b.savedAt) || a.id.localeCompare(b.id));
+  const key = traineeKey(trainee), rs = records.map(upgradeRecord).filter(r => traineeKey(r.trainee) === key).sort((a, b) => a.savedAt.localeCompare(b.savedAt) || a.id.localeCompare(b.id));
   const reasons = [], last = rs[rs.length - 1];
   const code = last && countries[last.country] ? last.country : Object.keys(countries)[0];
   if (!code) return { ok: false, reasons: [{ rule: 'country', text: 'No country module is available.' }] };

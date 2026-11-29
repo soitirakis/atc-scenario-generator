@@ -1,0 +1,485 @@
+{
+ "schemaVersion": 3,
+ "kind": "atc-session-record",
+ "id": "2026-11-12T09:15:00.000Z-4127",
+ "savedAt": "2026-11-12T09:15:00.000Z",
+ "trainee": "Ana Pop",
+ "instructor": "I. Ionescu",
+ "country": "RO",
+ "sector": "ARG",
+ "sectorName": "ARGES",
+ "seed": 4127,
+ "sectorBand": null,
+ "completed": true,
+ "elapsedS": 1200,
+ "scenario": {
+  "schemaVersion": 1,
+  "title": "ARGES: weather deviations with intermediate traffic",
+  "country": "RO",
+  "sector": "ARG",
+  "difficulty": "intermediate",
+  "duration": 20,
+  "seed": 4127,
+  "objective": "Trainee loses the picture when a level bust and weather deviations happen close together in a busy sector.",
+  "conflicts": 2,
+  "challenges": [
+   "2 built-in crossing conflicts inside ARGES that must be solved before STCA triggers",
+   "CB cell and deviations while normal traffic keeps calling",
+   "Level bust overlapping with the first event"
+  ],
+  "criteria": [
+   "No loss of separation (5 NM / 1000 ft)",
+   "Every request answered within 60 s",
+   "Correct priority order: emergencies and STCA before routine requests",
+   "Every flight assumed before it enters and transferred at its agreed exit level"
+  ],
+  "wind": [
+   {
+    "fl": 50,
+    "dir": 211,
+    "kt": 17
+   },
+   {
+    "fl": 180,
+    "dir": 231,
+    "kt": 48
+   },
+   {
+    "fl": 340,
+    "dir": 241,
+    "kt": 95
+   },
+   {
+    "fl": 420,
+    "dir": 251,
+    "kt": 76
+   }
+  ],
+  "injects": [
+   {
+    "min": 3,
+    "type": "WEATHER_CELL",
+    "text": "Fixture inject.",
+    "objective": "Every deviation request answered before the aircraft deviates on its own (10 min)"
+   },
+   {
+    "min": 10,
+    "type": "LEVEL_BUST",
+    "text": "Fixture inject.",
+    "objective": "Level re-cleared within 60 s"
+   },
+   {
+    "min": 11,
+    "type": "EMERGENCY_DESCENT",
+    "text": "Fixture inject.",
+    "objective": "Acknowledged within 30 s, and no STCA with it in the descent to FL100"
+   },
+   {
+    "min": 17,
+    "type": "CLIMB_REQUEST",
+    "text": "Fixture inject.",
+    "objective": "Answered within 60 s"
+   },
+   {
+    "min": 18,
+    "type": "COORD_REQUEST",
+    "text": "Fixture inject.",
+    "objective": "Answered within 60 s, and the aircraft leaves at the agreed level"
+   },
+   {
+    "min": 19,
+    "type": "MILITARY_TSA",
+    "text": "Fixture inject.",
+    "objective": "None of your aircraft inside the active military area within its vertical limits (10 min after activation)"
+   }
+  ]
+ },
+ "stats": {
+  "losCount": 1,
+  "losSec": 163,
+  "minSep": 0.08,
+  "reqs": 3,
+  "reqAnswered": 2,
+  "reqMissed": 1,
+  "avgResponse": 57,
+  "selfDev": 0,
+  "tsaInf": 0,
+  "emgAckT": 20,
+  "lateAssume": 2,
+  "lateXfer": 1,
+  "wrongXfl": 2,
+  "cmds": 7,
+  "injectsFired": 6,
+  "injectsTotal": 6
+ },
+ "injects": [
+  {
+   "id": "I1",
+   "min": 3,
+   "type": "WEATHER_CELL",
+   "label": "CB cell and deviations",
+   "target": "THY2605",
+   "status": "fired",
+   "firedAt": 180,
+   "objective": "Every deviation request answered before the aircraft deviates on its own (10 min)",
+   "result": {
+    "state": "not met",
+    "t": 122,
+    "reason": "ROT344 deviation request not answered, 05:02"
+   }
+  },
+  {
+   "id": "I2",
+   "min": 10,
+   "type": "LEVEL_BUST",
+   "label": "Level bust",
+   "target": "UAE1839",
+   "status": "fired",
+   "firedAt": 600,
+   "objective": "Level re-cleared within 60 s",
+   "result": {
+    "state": "not met",
+    "t": null,
+    "reason": "not re-cleared within 60 s"
+   }
+  },
+  {
+   "id": "I3",
+   "min": 11,
+   "type": "EMERGENCY_DESCENT",
+   "label": "Emergency descent (7700)",
+   "target": "ROT344",
+   "status": "fired",
+   "firedAt": 660,
+   "objective": "Acknowledged within 30 s, and no STCA with it in the descent to FL100",
+   "result": {
+    "state": "not met",
+    "t": 20,
+    "reason": "STCA with WZZ605 at FL250, 12:30"
+   }
+  },
+  {
+   "id": "I4",
+   "min": 17,
+   "type": "CLIMB_REQUEST",
+   "label": "Level request",
+   "target": "THY2536",
+   "status": "fired",
+   "firedAt": 1020,
+   "objective": "Answered within 60 s",
+   "result": {
+    "state": "met",
+    "t": 30,
+    "reason": "answered after 30 s"
+   }
+  },
+  {
+   "id": "I5",
+   "min": 18,
+   "type": "COORD_REQUEST",
+   "label": "Exit level coordination",
+   "target": "WZZ605",
+   "status": "fired",
+   "firedAt": 1080,
+   "objective": "Answered within 60 s, and the aircraft leaves at the agreed level",
+   "result": {
+    "state": "not met",
+    "t": 85,
+    "reason": "answered after 85 s, limit 60 s"
+   }
+  },
+  {
+   "id": "I6",
+   "min": 19,
+   "type": "MILITARY_TSA",
+   "label": "Military area activation",
+   "target": "LRTRA104T",
+   "status": "fired",
+   "firedAt": 1140,
+   "objective": "None of your aircraft inside the active military area within its vertical limits (10 min after activation)",
+   "result": {
+    "state": "pending",
+    "t": null,
+    "reason": "None of your aircraft inside the active military area within its vertical limits (10 min after activation)"
+   }
+  }
+ ],
+ "timeline": [
+  {
+   "id": "E1",
+   "t": 61,
+   "text": "Late assume THY2799",
+   "cls": "w"
+  },
+  {
+   "id": "E2",
+   "t": 94,
+   "text": "Late assume WZZ206",
+   "cls": "w"
+  },
+  {
+   "id": "E3",
+   "t": 180,
+   "text": "CB cell and deviations · THY2605 fired",
+   "cls": ""
+  },
+  {
+   "id": "E4",
+   "t": 181,
+   "text": "Loss of separation ROT344 / UAE1839",
+   "cls": "a"
+  },
+  {
+   "id": "E5",
+   "t": 192,
+   "text": "Late transfer THY2605",
+   "cls": "w"
+  },
+  {
+   "id": "E6",
+   "t": 192,
+   "text": "Wrong exit level THY2605: FL340, agreed FL110",
+   "cls": "w"
+  },
+  {
+   "id": "E7",
+   "t": 302,
+   "text": "CB cell and deviations · THY2605: not met (ROT344 deviation request not answered, 05:02)",
+   "cls": "w"
+  },
+  {
+   "id": "E8",
+   "t": 400,
+   "text": "Wrong exit level THY1146: FL240, agreed FL350",
+   "cls": "w"
+  },
+  {
+   "id": "E9",
+   "t": 600,
+   "text": "Level bust · UAE1839 fired",
+   "cls": ""
+  },
+  {
+   "id": "E10",
+   "t": 660,
+   "text": "Emergency descent (7700) · ROT344 fired",
+   "cls": ""
+  },
+  {
+   "id": "E11",
+   "t": 661,
+   "text": "Level bust · UAE1839: not met (not re-cleared within 60 s)",
+   "cls": "w"
+  },
+  {
+   "id": "E12",
+   "t": 680,
+   "text": "Emergency acknowledged ROT344",
+   "cls": ""
+  },
+  {
+   "id": "E13",
+   "t": 750,
+   "text": "Emergency descent (7700) · ROT344: not met (STCA with WZZ605 at FL250, 12:30)",
+   "cls": "w"
+  },
+  {
+   "id": "E14",
+   "t": 1020,
+   "text": "Level request · THY2536 fired",
+   "cls": ""
+  },
+  {
+   "id": "E15",
+   "t": 1050,
+   "text": "Level request · THY2536: met (answered after 30 s)",
+   "cls": "ok"
+  },
+  {
+   "id": "E16",
+   "t": 1080,
+   "text": "Exit level coordination · WZZ605 fired",
+   "cls": ""
+  },
+  {
+   "id": "E17",
+   "t": 1140,
+   "text": "Military area activation · LRTRA104T fired",
+   "cls": ""
+  },
+  {
+   "id": "E18",
+   "t": 1165,
+   "text": "Exit level coordination · WZZ605: not met (answered after 85 s, limit 60 s)",
+   "cls": "w"
+  }
+ ],
+ "clearances": [
+  {
+   "id": "C1",
+   "t": 70,
+   "cs": "THY2799",
+   "text": "assume",
+   "result": "ok"
+  },
+  {
+   "id": "C2",
+   "t": 75,
+   "cs": "THY2799",
+   "text": "climb FL360",
+   "result": "blocked"
+  },
+  {
+   "id": "C3",
+   "t": 90,
+   "cs": "THY2799",
+   "text": "climb FL360",
+   "result": "ok"
+  },
+  {
+   "id": "C4",
+   "t": 100,
+   "cs": "UAE1839",
+   "text": "descend FL300",
+   "result": "ok"
+  },
+  {
+   "id": "C5",
+   "t": 300,
+   "cs": "ROT344",
+   "text": "turn heading 120",
+   "result": "say again"
+  },
+  {
+   "id": "C6",
+   "t": 400,
+   "cs": "THY1146",
+   "text": "transfer at FL240",
+   "result": "ok"
+  },
+  {
+   "id": "C7",
+   "t": 510,
+   "cs": "THY2536",
+   "text": "climb FL370",
+   "result": "ok"
+  },
+  {
+   "id": "C8",
+   "t": 680,
+   "cs": "ROT344",
+   "text": "emergency acknowledged",
+   "result": "ok"
+  },
+  {
+   "id": "C9",
+   "t": 1050,
+   "cs": "THY2536",
+   "text": "approved: requests climb FL380 (ride report)",
+   "result": "ok"
+  },
+  {
+   "id": "C10",
+   "t": 1130,
+   "cs": "SWR20",
+   "text": "turn heading 200",
+   "result": "ok"
+  },
+  {
+   "id": "C11",
+   "t": 1165,
+   "cs": "WZZ605",
+   "text": "approved: next sector requests exit FL330 instead of FL350",
+   "result": "ok"
+  },
+  {
+   "id": "C12",
+   "t": 1190,
+   "cs": "WZZ605",
+   "text": "descend FL330",
+   "result": "unable"
+  }
+ ],
+ "snapshots": [],
+ "remarks": "",
+ "alerts": [
+  {
+   "id": "S1",
+   "a": "ROT344",
+   "b": "UAE1839",
+   "t": 60,
+   "predAt": 60,
+   "losAt": 181,
+   "end": 344,
+   "minNM": 0.08,
+   "minFt": 300,
+   "vminFt": 1000,
+   "ours": true
+  },
+  {
+   "id": "S2",
+   "a": "KLM5",
+   "b": "AUA7",
+   "t": 300,
+   "predAt": 300,
+   "losAt": null,
+   "end": 330,
+   "minNM": null,
+   "minFt": null,
+   "vminFt": 1000,
+   "ours": true
+  },
+  {
+   "id": "S3",
+   "a": "THY2536",
+   "b": "WZZ605",
+   "t": 500,
+   "predAt": 500,
+   "losAt": null,
+   "end": 620,
+   "minNM": null,
+   "minFt": null,
+   "vminFt": 1000,
+   "ours": true
+  },
+  {
+   "id": "S4",
+   "a": "AFR1",
+   "b": "KLM2",
+   "t": 800,
+   "predAt": 800,
+   "losAt": null,
+   "end": 1000,
+   "minNM": null,
+   "minFt": null,
+   "vminFt": 1000,
+   "ours": false
+  },
+  {
+   "id": "S5",
+   "a": "DLH65",
+   "b": "LOT688",
+   "t": 900,
+   "predAt": 900,
+   "losAt": null,
+   "end": 1030,
+   "minNM": null,
+   "minFt": null,
+   "vminFt": 1000,
+   "ours": true
+  },
+  {
+   "id": "S6",
+   "a": "BAW10",
+   "b": "SWR20",
+   "t": 1060,
+   "predAt": 1060,
+   "losAt": null,
+   "end": null,
+   "minNM": null,
+   "minFt": null,
+   "vminFt": 1000,
+   "ours": true
+  }
+ ]
+}

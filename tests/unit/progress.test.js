@@ -1,8 +1,11 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import fs from 'node:fs';
 import RO from '../../data/RO/index.js';
 import { loadCountry } from '../../src/country.js';
-import { validateRecord } from '../../src/records.js';
+import { validateRecord, upgradeRecord } from '../../src/records.js';
+
+// upgradeRecord as it is, watched, to check progress.js reads every record through it
+vi.mock('../../src/records.js', async orig => { const m = await orig(); return { ...m, upgradeRecord: vi.fn(m.upgradeRecord) }; });
 import { progressOf, trainees, traineeKey, trendOf, median, weakest, PROGRESS, STANDING } from '../../src/progress.js';
 
 // Eight records derived from the session fixture, with outcomes chosen so the expected numbers can
@@ -114,3 +117,32 @@ describe('building blocks', () => {
     expect(q.injects).toEqual([expect.objectContaining({ type: 'WEATHER_CELL', seen: 1, graded: 0, met: 0, rate: null, medianS: null, last: [], trend: null })]);
   });
 });
+
+/** The same record as version 1, 2 and 3 files hold it. */
+const asV2 = r => {
+  const u = upgradeRecord(r), strip = list => list.map(({ id, ...x }) => x);
+  const { alerts, ...rest } = u;
+  return { ...rest, schemaVersion: 2, timeline: strip(u.timeline), clearances: strip(u.clearances), injects: strip(u.injects) };
+};
+const asV1 = r => { const { sectorBand, snapshots, remarks, ...rest } = asV2(r); return { ...rest, schemaVersion: 1 }; };
+
+describe('records of every version', () => {
+  it('progress.js reads each record through upgradeRecord', () => {
+    upgradeRecord.mockClear();
+    progressOf(records, 'Ana Pop');
+    expect(upgradeRecord).toHaveBeenCalledTimes(records.length);
+    upgradeRecord.mockClear();
+    trainees(records);
+    expect(upgradeRecord).toHaveBeenCalledTimes(records.length);
+  });
+  it('version 1, 2 and 3 records, and a mix of them, give the same progress and trainees', () => {
+    const v3 = records.map(upgradeRecord), v2 = records.map(asV2), v1 = records.map(asV1), mixed = records.map((r, k) => [asV1, asV2, upgradeRecord][k % 3](r));
+    expect(v3[0].schemaVersion).toBe(3);
+    const p = progressOf(v3, 'Ana Pop');
+    for (const list of [v2, v1, mixed]) {
+      expect(progressOf(list, 'Ana Pop')).toEqual(p);
+      expect(trainees(list)).toEqual(trainees(v3));
+    }
+  });
+});
+
