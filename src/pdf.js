@@ -3,6 +3,7 @@
 import { jsPDF } from 'jspdf';
 import { statRows, summary } from './records.js';
 import { fmtT } from './geo.js';
+import { TYPES } from './sim.js';
 
 export const TRAINING_MARK = 'Training aid, not an official assessment';
 
@@ -318,10 +319,14 @@ export function buildBriefPdf(b, o = {}) {
     y += 2; para('Inject objectives', 10, 'bold');
     for (const ob of b.objectives) para(`•  ${ob.label}${ob.injects > 1 ? ` (x${ob.injects})` : ''}: ${ob.text}`, 10, 'normal', INK, M + 2, CW - 2);
   }
-  if (b.competencies.length) {
-    y += 2; para('Competencies exercised', 10, 'bold');
-    for (const c of b.competencies) para(`•  ${c.name}: ${c.types.map(t => b.objectives.find(ob => ob.type === t).label).join(', ')}`, 10, 'normal', INK, M + 2, CW - 2);
-  }
+
+  heading(`Hints: ${b.hints.length || 'none'}`);
+  para('Words in the objective or criteria that suggest an inject the scenario does not have (a keyword match).', 8.5, 'italic', MUTED);
+  for (const h of b.hints) para(`•  "${h.word}" in "${h.in}": no ${h.types.map(t => TYPES[t]).join(' or ')} inject.`, 10, 'normal', INK, M + 2, CW - 2);
+
+  heading('Competencies');
+  for (const c of b.competencies) para(`•  ${c.name}: ${!c.observed ? 'not observed by the simulator' : c.types.length ? c.types.map(t => TYPES[t]).join(', ') : 'no inject in this scenario'}`, 10, 'normal', c.observed && c.types.length ? INK : MUTED, M + 2, CW - 2);
+  para('ICAO ATCO competency framework (PANS-TRG, Doc 9868), names only, as in 2016/2017; the 2022 edition may differ. Which injects exercise which competency is this simulator\'s mapping.', 8.5, 'italic', MUTED);
 
   // traffic profile: a bar a minute, climbing/descending at the bottom, the load limit dashed
   heading('Traffic profile');
@@ -341,7 +346,7 @@ export function buildBriefPdf(b, o = {}) {
   for (const i of b.injects) { const x = M + (i.min + 0.5) * slot; doc.triangle(x, base + 4.5, x - 1.2, base + 6.6, x + 1.2, base + 6.6, 'F'); }
   y = base + 9;
   font(7, 'normal', MUTED);
-  doc.text(pdfText(`Flights in the sector per minute. Dark: climbing or descending; light: level. Dashed line: load limit ${b.settings.loadLimit}. Amber marks: injects. Minutes along the axis.`), M, y + 2);
+  doc.text(pdfText(`Flights in the sector per minute. Dark: expected vertical movements (from requested and exit levels); light: level. Dashed line: load limit ${b.settings.loadLimit}. Amber marks: injects. Minutes along the axis.`), M, y + 2);
   y += 6;
 
   heading('Events timeline');

@@ -54,7 +54,7 @@ export function squaresSvg(last) {
 
 /**
  * Exercise brief: flights in the sector per minute (src/exercise.js), one bar per minute, the part
- * climbing or descending at the bottom of each bar. One measure (flights), so one axis; the load
+ * with an expected vertical movement (from requested and exit levels) at the bottom of each bar. One measure (flights), so one axis; the load
  * limit is a dashed line (its value in the caller's legend), the peak carries its value, and each inject is a tick under its minute.
  * @param traffic [{ min, count, vertical }]
  * @param o { limit, peak: { min, count }, injects: [{ min, label }] }
@@ -64,8 +64,8 @@ export function profileSvg(traffic, o = {}) {
   const iw = W - PAD.l - PAD.r, ih = PH - PAD.t - PB, slot = iw / n, bw = Math.max(1, slot - 2), base = PAD.t + ih, y = v => base - (v / max) * ih;
   const bars = traffic.map((m, k) => {
     const x = PAD.l + slot * k + (slot - bw) / 2, lv = m.count - m.vertical;
-    const title = `${String(m.min).padStart(2, '0')}:00 ${m.count} flight${m.count === 1 ? '' : 's'}, ${m.vertical} climbing or descending`;
-    // climbing/descending from the baseline, level flights above, a 1-unit gap between the two
+    const title = `${String(m.min).padStart(2, '0')}:00 ${m.count} flight${m.count === 1 ? '' : 's'}, ${m.vertical} expected vertical movement${m.vertical === 1 ? '' : 's'}`;
+    // expected vertical movements from the baseline, level flights above, a 1-unit gap between the two
     const vh = (m.vertical / max) * ih, lh = (lv / max) * ih;
     return `<g><title>${esc(title)}</title><rect class="ch-hit" x="${(PAD.l + slot * k).toFixed(1)}" y="${PAD.t}" width="${slot.toFixed(1)}" height="${ih}"/>`
       + (m.vertical ? `<rect class="ch-vert" x="${x.toFixed(1)}" y="${(base - vh).toFixed(1)}" width="${bw.toFixed(1)}" height="${vh.toFixed(1)}"/>` : '')

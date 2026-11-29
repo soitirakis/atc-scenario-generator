@@ -261,6 +261,7 @@ g:hover > .ch-hit { fill: color-mix(in srgb, var(--text) 6%, transparent); }
 .ex .meta { display: flex; flex-wrap: wrap; gap: 4px; }
 .ex-mark { color: var(--alert); font-weight: 600; font-size: 12px; letter-spacing: 0.5px; }
 .ex-warn li { color: var(--warn); }
+.ex-hint b, .ex-comp b { font-weight: 600; }
 .ex-chart { margin: 0; }
 .ex-chart figcaption { font-size: 12px; color: var(--muted); margin-top: 2px; }
 .ex-leg { white-space: nowrap; margin-right: 10px; }

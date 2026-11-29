@@ -1,7 +1,8 @@
 // Exercise brief: check and document a scenario file before it is run. DOM-free.
-// runExercise plays the session headless, with no controller input, and records a trace;
-// briefOf turns a trace into the brief (traffic per minute, conflicts, injects, objectives,
-// competencies, warnings). exerciseBrief does both from a scenario file.
+// runExercise plays the session headless and records a trace. Its only controller input is the
+// assume, given as each flight is transferred to the sector (no clearances, so the traffic flies as
+// planned). briefOf turns a trace into the brief (traffic per minute, conflicts, injects, objectives,
+// competencies, warnings, hints). exerciseBrief does both from a scenario file.
 import { Sim, TYPES, GRADING, DIFF } from './sim.js';
 import { validateScenarioFile } from './scenario.js';
 import { bandText } from './country.js';
@@ -10,30 +11,59 @@ import { bandText } from './country.js';
  * loadLimit: flights in the training sector in one minute above which the minute is flagged.
  * peakWindowMin: an inject within this many minutes of the traffic peak is "near the peak".
  * injectGapMin: two injects this many minutes apart or closer are flagged.
+ * objectiveWords: words in the scenario's objective or criteria that suggest an inject type, with
+ * the types that answer them. A match with none of those types among the injects gives a hint
+ * (a keyword match, so not a warning).
  */
-export const EXERCISE = { loadLimit: 12, peakWindowMin: 5, injectGapMin: 2 };
+export const EXERCISE = {
+  loadLimit: 12, peakWindowMin: 5, injectGapMin: 2,
+  objectiveWords: [
+    { re: /level bust/i, what: 'a level bust', types: ['LEVEL_BUST'] },
+    { re: /weather|\bCB\b|deviat/i, what: 'weather deviations', types: ['WEATHER_CELL'] },
+    { re: /radio failure|7600/i, what: 'a radio failure', types: ['RADIO_FAILURE'] },
+    { re: /emergenc|7700|mayday/i, what: 'an emergency', types: ['EMERGENCY_DESCENT'] },
+    { re: /military area|\bTSA\b|\bTRA\b/i, what: 'a military area', types: ['MILITARY_TSA', 'TSA_EXTENSION'] },
+    { re: /short.?notice|extension|extended/i, what: 'a short-notice area extension', types: ['TSA_EXTENSION'] },
+    { re: /unplanned|pop.?up|not coordinated|without (prior )?coordination/i, what: 'unplanned traffic', types: ['POPUP_TRAFFIC'] },
+    { re: /(climb|level) request|higher (cruising )?level|requested cruising level/i, what: 'a level request', types: ['CLIMB_REQUEST'] },
+    { re: /coordination (is )?answered|exit level change|next sector (asks|requests)/i, what: 'a coordination', types: ['COORD_REQUEST', 'COMLOSS', 'OAT_FORMATION'] },
+    { re: /without transfer|late transfer|not transferred/i, what: 'a late transfer', types: ['LATE_TRANSFER'] },
+    { re: /read.?back|hear.?back/i, what: 'a readback error', types: ['READBACK_ERROR'] },
+    { re: /similar call.?sign|call.?sign confusion/i, what: 'similar callsigns', types: ['SIMILAR_CALLSIGN'] },
+    { re: /comloss|\bQRA\b|scramble/i, what: 'COMLOSS and QRA', types: ['COMLOSS'] },
+    { re: /\bOAT\b|formation|non.?RVSM/i, what: 'an OAT formation', types: ['OAT_FORMATION'] }
+  ]
+};
 
 /**
- * Competencies each inject type exercises. This simulator's own grouping, in plain words; it is not
- * taken from the ICAO or EASA competency frameworks.
+ * The ten ATCO competencies, names only: ICAO PANS-TRG (Doc 9868), Ch. 2 App. 2, ATCO competency
+ * framework, as listed in EUROCONTROL's "Competency-based training for Air Traffic Controllers"
+ * presentation on icao.int. They follow the 2016/2017 framework; the current Doc 10056 (2nd edition,
+ * 2022) may differ. No observable-behaviour text is copied (Doc 10056 is © ICAO, all rights reserved).
+ * The simulator does not observe the last two (NOT_OBSERVED); no inject type maps to them.
  */
-export const COMPETENCY_NAMES = ['Situation awareness', 'Separation and conflict resolution', 'Communication', 'Coordination', 'Non-routine situations', 'Workload management'];
-const [SA, SEP, COM, CRD, NRS, WLM] = COMPETENCY_NAMES;
+export const COMPETENCY_NAMES = [
+  'Situational Awareness', 'Traffic & Capacity Management', 'Separation & Conflict Resolution', 'Communication', 'Coordination',
+  'Management of Non-routine Situations', 'Problem Solving & Decision Making', 'Workload Management', 'Teamwork', 'Self-Management & Continuous Development'
+];
+const [SA, TCM, SEP, COM, CRD, NRS, PSD, WLM, TEAM, SELF] = COMPETENCY_NAMES;
+export const NOT_OBSERVED = [TEAM, SELF];
+/** Competencies each inject type exercises: this simulator's mapping, not ICAO's. */
 export const COMPETENCIES = {
-  CLIMB_REQUEST: [SEP, WLM],
+  CLIMB_REQUEST: [TCM, SEP, WLM],
   LEVEL_BUST: [SA, SEP],
-  WEATHER_CELL: [SEP, WLM, NRS],
-  RADIO_FAILURE: [NRS, SEP, COM],
-  EMERGENCY_DESCENT: [NRS, SEP],
-  MILITARY_TSA: [CRD, SA, SEP],
+  WEATHER_CELL: [SEP, NRS, PSD, WLM],
+  RADIO_FAILURE: [SEP, COM, NRS],
+  EMERGENCY_DESCENT: [SEP, NRS, PSD],
+  MILITARY_TSA: [SA, TCM, SEP, CRD],
   POPUP_TRAFFIC: [SA, SEP],
-  COORD_REQUEST: [CRD],
-  LATE_TRANSFER: [CRD, SA],
+  COORD_REQUEST: [TCM, CRD],
+  LATE_TRANSFER: [SA, CRD],
   READBACK_ERROR: [COM],
-  SIMILAR_CALLSIGN: [COM, SA],
-  COMLOSS: [NRS, CRD, SEP],
-  OAT_FORMATION: [CRD, SEP],
-  TSA_EXTENSION: [CRD, SA, SEP]
+  SIMILAR_CALLSIGN: [SA, COM],
+  COMLOSS: [SEP, CRD, NRS, PSD],
+  OAT_FORMATION: [SEP, CRD],
+  TSA_EXTENSION: [SA, SEP, CRD, PSD]
 };
 
 /** What the controller is expected to do for each inject; GRADING[type].text is how it is measured. */
@@ -55,37 +85,20 @@ export const ACTIONS = {
 };
 
 /**
- * Words in the scenario's objective or criteria that ask for an inject type, with the types that
- * answer them. A match with none of those types among the injects is an objective with no inject.
- */
-export const OBJECTIVE_WORDS = [
-  { re: /level bust/i, what: 'a level bust', types: ['LEVEL_BUST'] },
-  { re: /weather|\bCB\b|deviat/i, what: 'weather deviations', types: ['WEATHER_CELL'] },
-  { re: /radio failure|7600/i, what: 'a radio failure', types: ['RADIO_FAILURE'] },
-  { re: /emergenc|7700|mayday/i, what: 'an emergency', types: ['EMERGENCY_DESCENT'] },
-  { re: /military area|\bTSA\b|\bTRA\b/i, what: 'a military area', types: ['MILITARY_TSA', 'TSA_EXTENSION'] },
-  { re: /short.?notice|extension|extended/i, what: 'a short-notice area extension', types: ['TSA_EXTENSION'] },
-  { re: /unplanned|pop.?up|not coordinated|without (prior )?coordination/i, what: 'unplanned traffic', types: ['POPUP_TRAFFIC'] },
-  { re: /(climb|level) request|higher (cruising )?level|requested cruising level/i, what: 'a level request', types: ['CLIMB_REQUEST'] },
-  { re: /coordination (is )?answered|exit level change|next sector (asks|requests)/i, what: 'a coordination', types: ['COORD_REQUEST', 'COMLOSS', 'OAT_FORMATION'] },
-  { re: /without transfer|late transfer|not transferred/i, what: 'a late transfer', types: ['LATE_TRANSFER'] },
-  { re: /read.?back|hear.?back/i, what: 'a readback error', types: ['READBACK_ERROR'] },
-  { re: /similar call.?sign|call.?sign confusion/i, what: 'similar callsigns', types: ['SIMILAR_CALLSIGN'] },
-  { re: /comloss|\bQRA\b|scramble/i, what: 'COMLOSS and QRA', types: ['COMLOSS'] },
-  { re: /\bOAT\b|formation|non.?RVSM/i, what: 'an OAT formation', types: ['OAT_FORMATION'] }
-];
-
-/**
- * Climbing or descending in a minute: changing level during it, or a flight a controller would
- * climb or descend in the sector (a departure below its requested level, an arrival above its exit
- * level). The headless run gives no clearances, so its own level changes are only the scripted ones.
+ * Expected vertical movement in a minute (from requested and exit levels): a departure below its
+ * requested level, an arrival above its exit level (a controller would climb or descend them in the
+ * sector), or a flight changing level. The run gives no clearances, so the only level changes it
+ * flies are the scripted ones (built-in conflicts, injects).
  */
 const vertical = a => Math.abs(a.sfl - a.fl) > 0.05 || (a.cat === 'dep' && a.fl < a.rfl - 0.5) || (a.cat === 'arr' && a.xfl !== null && a.fl > a.xfl + 0.5);
 
 /**
- * Play a scenario (as validateScenarioFile returns it) headless to the end, with no controller input.
+ * Play a scenario (as validateScenarioFile returns it) headless to the end. The only controller input
+ * is the assume: a flight transferred to the sector is assumed at once, a flight that arrives without
+ * transfer as it calls inside the sector. That changes no trajectory, and injects that pick an assumed
+ * flight (exit level coordination, similar callsigns) find one as in a session.
  * Returns the trace: per minute, the callsigns of the civil flights in the training sector and those
- * climbing or descending; STCA per pair (first prediction and first loss of separation, in seconds,
+ * with an expected vertical movement; STCA per pair (first prediction and first loss of separation, in seconds,
  * and whether it is a built-in conflict); each inject as fired.
  */
 export function runExercise(C, scenario) {
@@ -97,6 +110,7 @@ export function runExercise(C, scenario) {
   const minutes = Array.from({ length: scenario.duration }, () => ({ in: new Set(), vertical: new Set() }));
   const stca = new Map();
   while (!sim.ended) {
+    assumeAll(sim);
     sim.step();
     const m = minutes[Math.min(scenario.duration - 1, Math.floor((sim.t - 1) / 60))];
     for (const a of sim.ac) if (a.lastIn && !a.oat) { m.in.add(a.cs); if (vertical(a)) m.vertical.add(a.cs); }
@@ -115,7 +129,17 @@ export function runExercise(C, scenario) {
     injects: sim.scenario.injects.map(i => ({ min: i.min, type: i.type, at: i.firedAt, target: i.target, found: !!i.g }))
   };
 }
+/** The check run's only controller input: assume each flight transferred to us, and each one that calls inside without transfer. */
+export function assumeAll(sim) {
+  for (const a of sim.ac) if (a.ctl === 'pend' || (a.noXfer && a.lastIn)) sim.assume(a.id);
+}
 const pairKey = (a, b) => (a.id < b.id ? `${a.id}-${b.id}` : `${b.id}-${a.id}`);
+/** The match widened to whole words: "emergenc" in "Emergency acknowledged" -> "Emergency". */
+function wordAt(text, from, to) {
+  while (from > 0 && /[\w-]/.test(text[from - 1])) from--;
+  while (to < text.length && /[\w-]/.test(text[to])) to++;
+  return text.slice(from, to);
+}
 const uniq = xs => [...new Set(xs)];
 const mmss = min => `${String(min).padStart(2, '0')}:00`;
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -138,7 +162,8 @@ export function briefOf(scenario, trace, meta = {}, o = {}) {
 
   const types = uniq(injects.map(i => i.type));
   const objectives = types.map(t => ({ type: t, label: TYPES[t], text: GRADING[t].text, injects: injects.filter(i => i.type === t).length }));
-  const competencies = COMPETENCY_NAMES.map(name => ({ name, types: types.filter(t => COMPETENCIES[t].includes(name)) })).filter(c => c.types.length);
+  // every competency, the ones no inject exercises with no types, the two the simulator cannot observe marked
+  const competencies = COMPETENCY_NAMES.map(name => ({ name, types: types.filter(t => COMPETENCIES[t].includes(name)), observed: !NOT_OBSERVED.includes(name) }));
 
   const warnings = [];
   for (const i of injects) if (!i.target) warnings.push({ code: 'no-aircraft', text: `${mmss(i.min)} ${i.label}: found nothing to act on in the run, so it is not graded.` });
@@ -148,8 +173,12 @@ export function briefOf(scenario, trace, meta = {}, o = {}) {
   }
   const over = traffic.filter(m => m.count > cfg.loadLimit);
   if (over.length) warnings.push({ code: 'load', text: `${plural(over.length, 'minute')} over the load limit of ${cfg.loadLimit} flights (peak ${peak.count} at ${mmss(peak.min)}): ${over.map(m => mmss(m.min)).join(', ')}.` });
-  for (const text of [scenario.objective, ...scenario.criteria]) for (const w of OBJECTIVE_WORDS) {
-    if (w.re.test(text) && !w.types.some(t => types.includes(t))) warnings.push({ code: 'objective-no-inject', text: `"${text}" asks for ${w.what}, but no inject gives one (${w.types.map(t => TYPES[t]).join(' or ')}).` });
+  const hints = [];
+  for (const text of [scenario.objective, ...scenario.criteria]) for (const w of cfg.objectiveWords) {
+    const m = text.match(w.re);
+    if (!m || w.types.some(t => types.includes(t))) continue;
+    const word = wordAt(text, m.index, m.index + m[0].length);
+    hints.push({ word, in: text, types: w.types, text: `"${word}" in "${text}" suggests ${w.what}, but no inject gives one (${w.types.map(t => TYPES[t]).join(' or ')}).` });
   }
 
   const events = [
@@ -166,10 +195,10 @@ export function briefOf(scenario, trace, meta = {}, o = {}) {
     sector: scenario.sector, sectorName: meta.sectorName || scenario.sector, band: meta.band || null,
     difficulty: scenario.difficulty, difficultyLabel: DIFF[scenario.difficulty].label, duration: scenario.duration, seed: scenario.seed,
     objective: scenario.objective, criteria: scenario.criteria.slice(),
-    settings: cfg,
+    settings: { loadLimit: cfg.loadLimit, peakWindowMin: cfg.peakWindowMin, injectGapMin: cfg.injectGapMin },
     traffic, peak, flights,
     conflicts: { planned: scenario.conflicts, placed: trace.builtIn, stca },
-    injects, objectives, competencies, events, warnings
+    injects, objectives, competencies, events, warnings, hints
   };
 }
 

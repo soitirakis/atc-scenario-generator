@@ -22,10 +22,15 @@ test('the instructor checks the exercise, reads the brief and exports it as PDF'
   await expect(brief.locator('.ex-mark')).toHaveText('Training aid, not an official assessment');
   await expect(brief.locator('h3')).toHaveText('NERDI: coordination and transfer of control');
   await expect(brief.locator('.meta')).toContainText('seed 4412');
-  for (const h of ['Warnings', 'Objective', 'Inject objectives', 'Competencies exercised', 'Traffic profile', 'Events timeline', 'Expected controller actions', 'Assessment criteria']) await expect(brief.locator('h4').filter({ hasText: new RegExp(`^${h}$`) })).toHaveCount(1);
+  for (const h of ['Warnings', 'Objective', 'Inject objectives', 'Hints', 'Competencies', 'Traffic profile', 'Events timeline', 'Expected controller actions', 'Assessment criteria']) await expect(brief.locator('h4').filter({ hasText: new RegExp(`^${h}$`) })).toHaveCount(1);
   await expect(brief.locator('svg.ch')).toHaveCount(1);
   await expect(brief.locator('svg.ch g title')).toHaveCount(30 + 5); // a bar per minute, a mark per inject
   await expect(brief.locator('.ex-act')).toHaveCount(5);
+  await expect(brief.locator('.ex-none')).toHaveCount(0); // every inject finds a flight: the check run assumes them
+  await expect(brief.locator('.ex-comp li')).toHaveCount(10);
+  await expect(brief.locator('.ex-comp li', { hasText: 'not observed by the simulator' })).toHaveText(['Teamwork: not observed by the simulator', 'Self-Management & Continuous Development: not observed by the simulator']);
+  await expect(brief.locator('figcaption')).toContainText('expected vertical movements (from requested and exit levels)');
+  await expect(page.locator('#exState')).toHaveText('checked, no warnings');
   await expect(page.locator('#exState')).toHaveText(/^checked, /);
   // the live session is not touched
   expect(await page.evaluate(() => ({ t: window.__sim.t, ac: window.__sim.ac.map(a => [a.cs, a.x, a.y]) }))).toEqual(before);

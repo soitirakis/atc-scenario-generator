@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Scenarios, records and progress
-- Exercise brief in the instructor window: a headless run of the scenario with no controller input, its traffic per minute and peak, built-in conflicts and STCA, injects near the peak, objectives, competencies, expected controller actions and warnings, with a PDF export.
+- Exercise brief in the instructor window: a headless run of the scenario (flights assumed, no clearances), its traffic per minute with expected vertical movements and the peak, built-in conflicts and STCA, injects near the peak, objectives, the ten ICAO ATCO competency names, expected controller actions, warnings and keyword hints, with a PDF export.
 
 ## 1.0.0 (2026-11-14)
 
