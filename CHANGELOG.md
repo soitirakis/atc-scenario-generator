@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Scenarios, records and progress
+- Exercise brief in the instructor window: a headless run of the scenario with no controller input, its traffic per minute and peak, built-in conflicts and STCA, injects near the peak, objectives, competencies, expected controller actions and warnings, with a PDF export.
+
 ## 1.0.0 (2026-11-14)
 
 The first release: pull requests #1 to #40. #12 and #14 were closed unmerged and replaced by #15 and #16.

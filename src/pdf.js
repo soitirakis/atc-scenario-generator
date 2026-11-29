@@ -248,13 +248,132 @@ export function buildDebriefPdf(rec, o = {}) {
 
   if (o.progress && o.progress.sessions) progressPages(o.progress);
 
-  // every page: the training mark and the page number
+  return markPages(doc);
+}
+
+/** Every page: the training mark and the page number. */
+function markPages(doc) {
   const n = doc.getNumberOfPages();
   for (let p = 1; p <= n; p++) {
     doc.setPage(p);
     doc.setDrawColor(...LINE); doc.setLineWidth(0.2); doc.line(M, H - 12, W - M, H - 12);
-    font(7.5, 'bold', ALERT); doc.text(TRAINING_MARK, M, H - 8);
-    font(7.5, 'normal', MUTED); doc.text(`ATC Scenario Generator · page ${p} of ${n}`, W - M, H - 8, { align: 'right' });
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.setTextColor(...ALERT); doc.text(TRAINING_MARK, M, H - 8);
+    doc.setFont('helvetica', 'normal'); doc.setTextColor(...MUTED); doc.text(`ATC Scenario Generator · page ${p} of ${n}`, W - M, H - 8, { align: 'right' });
   }
   return doc;
+}
+
+/**
+ * The exercise brief (src/exercise.js) as a PDF: the same sections as the brief view.
+ * @param b  a brief from exerciseBrief
+ * @param o  { compress (default true) }
+ */
+export function buildBriefPdf(b, o = {}) {
+  const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: o.compress !== false });
+  doc.setProperties({ title: pdfText(`Exercise brief: ${b.title}`), subject: TRAINING_MARK, creator: 'ATC Scenario Generator' });
+  let y = M;
+  const font = (size, style = 'normal', color = INK) => { doc.setFont('helvetica', style); doc.setFontSize(size); doc.setTextColor(...color); };
+  const lh = size => size * 0.3528 * 1.3;
+  const room = h => { if (y + h > BOTTOM) { doc.addPage(); y = M; } };
+  const lines = (text, width) => doc.splitTextToSize(pdfText(text), width);
+  const para = (text, size = 10, style = 'normal', color = INK, x = M, width = CW) => {
+    font(size, style, color);
+    for (const l of lines(text, width)) { room(lh(size)); doc.text(l, x, y + lh(size) * 0.75); y += lh(size); }
+  };
+  const heading = text => {
+    room(14); y += 3; font(12, 'bold'); doc.text(pdfText(text), M, y + 4.5);
+    doc.setDrawColor(...LINE); doc.setLineWidth(0.3); doc.line(M, y + 6.5, W - M, y + 6.5); y += 9;
+  };
+  const mmss = min => `${String(min).padStart(2, '0')}:00`;
+
+  font(18, 'bold'); doc.text('Exercise brief', M, y + 6);
+  font(10, 'bold', ALERT); doc.text(TRAINING_MARK, W - M, y + 6, { align: 'right' });
+  y += 11;
+  para(b.title, 13, 'bold');
+  y += 1.5;
+  const facts = [
+    ['Country', b.countryName ? `${b.countryName} (${b.country})` : b.country || '—'], ['Sector', `${b.sectorName} (${b.sector})`],
+    ['Band', b.band || 'all levels'], ['Seed', String(b.seed)],
+    ['Session', `${b.duration} min, ${b.difficulty} traffic`], ['Traffic', `${b.flights} flights in the sector, peak ${b.peak.count} at ${mmss(b.peak.min)}`]
+  ];
+  for (let i = 0; i < facts.length; i += 2) {
+    const row = facts.slice(i, i + 2), h = Math.max(...row.map(([, v]) => lines(v, CW / 2 - 26).length)) * lh(9.5);
+    room(h + 1);
+    row.forEach(([k, v], c) => {
+      const x = M + c * (CW / 2);
+      font(8, 'bold', MUTED); doc.text(k.toUpperCase(), x, y + 3.2);
+      font(9.5); doc.text(lines(v, CW / 2 - 26), x + 24, y + 3.2);
+    });
+    y += h + 1;
+  }
+  para(`Built from a run of the session with no controller input: conflicts are not solved and no clearances are given. Load limit ${b.settings.loadLimit} flights a minute; near the peak: within ${b.settings.peakWindowMin} min.`, 8.5, 'italic', MUTED);
+
+  heading(`Warnings: ${b.warnings.length || 'none'}`);
+  if (!b.warnings.length) para('None.', 10, 'italic', MUTED);
+  for (const w of b.warnings) para(`•  ${w.text}`, 10, 'normal', WARN, M + 2, CW - 2);
+
+  heading('Objective');
+  para(b.objective);
+  if (b.objectives.length) {
+    y += 2; para('Inject objectives', 10, 'bold');
+    for (const ob of b.objectives) para(`•  ${ob.label}${ob.injects > 1 ? ` (x${ob.injects})` : ''}: ${ob.text}`, 10, 'normal', INK, M + 2, CW - 2);
+  }
+  if (b.competencies.length) {
+    y += 2; para('Competencies exercised', 10, 'bold');
+    for (const c of b.competencies) para(`•  ${c.name}: ${c.types.map(t => b.objectives.find(ob => ob.type === t).label).join(', ')}`, 10, 'normal', INK, M + 2, CW - 2);
+  }
+
+  // traffic profile: a bar a minute, climbing/descending at the bottom, the load limit dashed
+  heading('Traffic profile');
+  const ch = 34, top = 6, n = b.traffic.length, max = Math.max(1, b.settings.loadLimit, ...b.traffic.map(m => m.count));
+  room(ch + top + 18);
+  const base = y + top + ch, slot = CW / n, bw = Math.max(0.6, slot - 0.8), py = v => base - (v / max) * ch;
+  doc.setDrawColor(...LINE); doc.setLineWidth(0.2); doc.line(M, base, W - M, base);
+  b.traffic.forEach((m, k) => {
+    const x = M + k * slot + (slot - bw) / 2, vh = (m.vertical / max) * ch, th = (m.count / max) * ch;
+    if (m.vertical) { doc.setFillColor(...INK); doc.rect(x, base - vh, bw, vh, 'F'); }
+    if (m.count > m.vertical) { doc.setFillColor(...LINE); doc.rect(x, base - th, bw, th - vh - (m.vertical ? 0.3 : 0), 'F'); }
+    if (m.min % 5 === 0) { font(6.5, 'normal', MUTED); doc.text(String(m.min), x + bw / 2, base + 3, { align: 'center' }); }
+  });
+  doc.setDrawColor(...MUTED); doc.setLineDashPattern([1, 1], 0); doc.line(M, py(b.settings.loadLimit), W - M, py(b.settings.loadLimit)); doc.setLineDashPattern([], 0);
+  font(7, 'bold'); doc.text(String(b.peak.count), M + (b.peak.min + 0.5) * slot, py(b.peak.count) - 1, { align: 'center' });
+  doc.setFillColor(...WARN);
+  for (const i of b.injects) { const x = M + (i.min + 0.5) * slot; doc.triangle(x, base + 4.5, x - 1.2, base + 6.6, x + 1.2, base + 6.6, 'F'); }
+  y = base + 9;
+  font(7, 'normal', MUTED);
+  doc.text(pdfText(`Flights in the sector per minute. Dark: climbing or descending; light: level. Dashed line: load limit ${b.settings.loadLimit}. Amber marks: injects. Minutes along the axis.`), M, y + 2);
+  y += 6;
+
+  heading('Events timeline');
+  for (const e of b.events) {
+    const w = lines(e.text, CW - 16), color = e.kind === 'los' ? ALERT : e.kind === 'stca' || e.kind === 'inject' ? WARN : INK;
+    room(w.length * lh(8.5));
+    font(8.5, 'bold', MUTED); doc.text(fmtT(e.t), M, y + 3);
+    font(8.5, 'normal', color); doc.text(w, M + 16, y + 3);
+    y += w.length * lh(8.5);
+  }
+
+  heading('Expected controller actions');
+  if (!b.injects.length) para('No injects in this scenario.', 10, 'italic', MUTED);
+  const cols = [['Time', 13], ['Inject', 38], ['Expected action', 72], ['Measured by', 57]];
+  const tableHead = () => {
+    font(8, 'bold', MUTED);
+    let x = M; for (const [t, w] of cols) { doc.text(t.toUpperCase(), x, y + 3); x += w; }
+    doc.setDrawColor(...LINE); doc.line(M, y + 4.5, W - M, y + 4.5); y += 6;
+  };
+  if (b.injects.length) tableHead();
+  for (const i of b.injects) {
+    const cells = [mmss(i.min), `${i.label}${i.target ? ` · ${i.target}` : ' · nothing to act on'}${i.nearPeak ? ' (near the peak)' : ''}`, i.action, i.objective];
+    const wrapped = cells.map((c, k) => lines(c, cols[k][1] - 2)), h = Math.max(...wrapped.map(w => w.length)) * lh(8.5) + 2;
+    if (y + h > BOTTOM) { doc.addPage(); y = M; tableHead(); }
+    let x = M;
+    wrapped.forEach((w, k) => { font(8.5, 'normal', k === 1 && !i.target ? WARN : INK); doc.text(w, x, y + 3); x += cols[k][1]; });
+    y += h;
+    doc.setDrawColor(...LINE); doc.line(M, y - 1, W - M, y - 1);
+  }
+
+  heading('Assessment criteria');
+  if (!b.criteria.length) para('No criteria in this scenario.', 10, 'italic', MUTED);
+  for (const c of b.criteria) para(`•  ${c}`, 10, 'normal', INK, M + 2, CW - 2);
+  return markPages(doc);
 }

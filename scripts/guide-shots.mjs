@@ -184,6 +184,10 @@ async function twoWindows(browser) {
   await instr.evaluate(() => window.__sim.fireNow(0));
   await instr.locator('#tab-instr').click();
   await shot(instr, 'instructor');
+  // the exercise brief of the same scenario, at the bottom of the Instructor tab
+  await instr.locator('#exBuild').click();
+  await instr.locator('#exBrief h4', { hasText: 'Traffic profile' }).scrollIntoViewIfNeeded();
+  await shot(instr, 'brief');
   // the frozen instructor window still sends a snapshot every second
   await trainee.waitForFunction(t => window.__sim && window.__sim.t === t, await instr.evaluate(() => window.__sim.t));
   await shot(trainee, 'trainee');

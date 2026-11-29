@@ -166,6 +166,19 @@ On the Scenario tab (solo or instructor window):
 - **Import** checks the file first (`validateScenarioFile` in `src/scenario.js`) and lists every problem in plain words, for example a wrong schema version, an unknown country or sector, an unknown inject type, or an inject outside the session length. A valid file loads in both windows.
 - **Sample scenarios** in `data/scenarios/` use the same format: ARGES foundational, DINSI with weather, a night shift on the collapsed KOMAN + LOMOS + NERDI sector (light traffic, an emergency and a military area), and NERDI coordination. Their objectives, criteria and inject notes are training material written for this project, not published procedures.
 
+## Exercise brief
+
+In the instructor window, **Instructor → Exercise brief → Check exercise** documents the current scenario before it is run (`src/exercise.js`, no DOM):
+- It runs the session to the end on its own, **with no controller input**, and leaves the live session alone. Conflicts are not solved and no clearances are given, so it shows the traffic as planned, not as a trainee would work it.
+- **Traffic profile:** flights in the training sector per minute, the part climbing or descending, and the peak. A flight counts as climbing or descending if it changes level in that minute, or if it is a departure below its requested level or an arrival above its exit level (a controller would climb or descend it there).
+- **Conflicts:** each built-in conflict and every other STCA prediction, with the time of the first prediction and of the loss of separation if nobody solves it.
+- **Injects:** time, the aircraft it acts on, and whether it falls within 5 minutes of the traffic peak; the expected controller action and the `GRADING` objective it is measured by.
+- **Objectives and competencies:** the objectives the injects cover, and the competencies they exercise (`COMPETENCIES`, this simulator's own grouping in plain words, not taken from the ICAO or EASA frameworks).
+- **Warnings:** an inject with nothing to act on in the run; two injects 2 minutes apart or less; minutes over the load limit (12 flights a minute by default, set beside the button); an objective or criterion that asks for an inject type the scenario does not have. The settings are `EXERCISE` in `src/exercise.js`.
+- **Export PDF** writes the same brief, `brief-<country>-<sector>-<seed>.pdf`. Every page says *Training aid, not an official assessment*.
+
+Injects that pick one of the flights the trainee has assumed (exit level coordination, similar callsigns) find none in a run without input, so the brief warns about them even though they find one in a real session.
+
 ## Session history
 
 Every session that runs to its end is saved as a **session record** in the solo or instructor window. The trainee window keeps none, because it has no simulator. Trainee and instructor names are optional and are asked on the start overlay.
@@ -248,9 +261,10 @@ src/
   scenario.js         local scenario builder, Claude prompt and validator
   records.js          session records: builder, validator, import of one record or a bundle (no DOM)
   store.js            session records in IndexedDB, with a memory fallback when storage is unavailable
-  pdf.js              PDF debrief from a session record, with jsPDF (no DOM)
+  pdf.js              PDF debrief from a session record, and the exercise brief, with jsPDF (no DOM)
   progress.js         a trainee's progress over their session records (no DOM)
-  charts.js           small inline SVG charts for the Progress view, as strings (no DOM)
+  charts.js           small inline SVG charts for the Progress view and the exercise brief, as strings (no DOM)
+  exercise.js         exercise brief: a headless run of a scenario, its traffic, conflicts, injects and warnings (no DOM)
   recommend.js        suggest the next scenario from a trainee's records, with reasons (no DOM)
   phraseology.js      pilot transmissions as spoken ICAO phraseology (no DOM)
   voice.js            speaks them with the browser's speech synthesis, in their radio slots, at 1× only

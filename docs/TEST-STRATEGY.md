@@ -20,7 +20,8 @@ This document describes what each test layer covers, and why it is there.
 | `tests/unit/radio.test.js` | readbacks, the busy frequency, one transmission per command line, similar callsigns | 13 |
 | `tests/unit/records.test.js` | session record builder and validator, the clearance log, import of single records and bundles, storage unavailable | 22 |
 | `tests/unit/progress.test.js` | a trainee's progress from fixture records: grouping by name, per inject type (seen, met rate, median, trend), separation and routine per session, the weakest objectives in plain words | 13 |
-| `tests/unit/charts.test.js` | inline SVG charts for the Progress view: bars, closest pair against 5 NM, last-sessions squares, escaping | 5 |
+| `tests/unit/charts.test.js` | inline SVG charts for the Progress view: bars, closest pair against 5 NM, last-sessions squares, escaping; the exercise brief's traffic profile (climbing or descending part, load limit, peak, inject marks) | 9 |
+| `tests/unit/exercise.test.js` | exercise brief from a fixture scenario and a hand-written trace (worked out in the header comment): traffic per minute and the peak, conflicts and STCA, injects near the peak, objectives and competencies, events, each warning and its setting; a headless run of the fixture and of every library scenario; the PDF brief | 34 |
 | `tests/unit/recommend.test.js` | suggest next scenario: each rule (repeat the weakest, traffic level up and down, sector not flown recently, overlapping injects), its reasons, and a valid scenario file over 400 generated histories | 17 |
 | `tests/unit/phraseology.test.js` | spoken ICAO phraseology: digits and niner, numbers, levels, headings, points, callsigns and telephony (every operator covered), every clearance form, readback errors, requests, voice per callsign, rate to fit the slot | 17 |
 | `tests/unit/voice.test.js` | speaking in the radio slot (`RADIO.readbackS`): once, not before or late, cut at the end or on pause, muted, requests not over a readback, rate and volume, the longest readback said whole, only at 1× (nothing above it, dropped not said late, finished not cut when the speed goes up), restart | 14 |
@@ -35,10 +36,11 @@ This document describes what each test layer covers, and why it is there.
 | `tests/e2e/session-records.spec.js` | session history: save, reload, list, open, replay, export one and all, delete, import, no storage | 6 × 2 viewports |
 | `tests/e2e/voice.spec.js` | pilot voices with a recording speech engine: readback in ICAO phraseology in its slot, local English voices only, mute and volume remembered, only at 1× (silent at 2×, not cut on speeding up), requests, only the trainee window speaks in two-window mode, no voice installed | 5 × 2 viewports |
 | `tests/e2e/scenario-files.spec.js` | export, reload and import round trip, the library in both windows, invalid files | 3 × 2 viewports |
-| **Total** | 23 unit files, 5 end-to-end files | 437 unit, 40 end-to-end × 2 viewports |
+| `tests/e2e/exercise-brief.spec.js` | exercise brief in the instructor window: every section, the live session untouched, PDF export, load limit setting, out of date after a change, no overflow at 400 px | 1 × 2 viewports |
+| **Total** | 24 unit files, 6 end-to-end files | 475 unit, 41 end-to-end × 2 viewports |
 <!-- test-counts:end -->
 
-The counts come from the test runners: `node scripts/test-counts.mjs` rewrites them, and CI fails if they differ (`--check`). The coverage gate (`npm run test:coverage`, `vite.config.js`) requires 85% per file on `src/sim.js`, `src/scenario.js`, `src/cmdline.js`, `src/records.js`, `src/pdf.js`, `src/progress.js`, `src/charts.js`, `src/recommend.js`, `src/phraseology.js`, `src/voice.js`, `src/nets/*.js` and `src/tools/*.js`.
+The counts come from the test runners: `node scripts/test-counts.mjs` rewrites them, and CI fails if they differ (`--check`). The coverage gate (`npm run test:coverage`, `vite.config.js`) requires 85% per file on `src/sim.js`, `src/scenario.js`, `src/cmdline.js`, `src/records.js`, `src/pdf.js`, `src/progress.js`, `src/charts.js`, `src/recommend.js`, `src/exercise.js`, `src/phraseology.js`, `src/voice.js`, `src/nets/*.js` and `src/tools/*.js`.
 
 The unit tests run in Node in a few seconds and need no browser or network. The end-to-end tests run against the production build, on a desktop and a phone viewport. CI (`.github/workflows/ci.yml`) runs the unit tests with coverage, checks these counts, then runs the end-to-end tests, on every push and pull request. A push to `main` deploys to GitHub Pages only if all of that passes.
 
@@ -142,6 +144,17 @@ During refactors that should not change behaviour, the same idea is applied more
 - **Validator:** it drops unknown inject types, clamps inject times, caps text lengths and counts, fills a sparse reply from the session settings, and rejects a reply with nothing usable.
 
 **Why.** Claude's reply is untrusted input. Whatever comes back, the validator must produce a scenario the simulator can run, or throw.
+
+## Exercise brief
+
+**What.**
+- **Numbers:** `briefOf` is tested on a hand-written trace (`tests/fixtures/exercise-trace.json`) for a fixture scenario. The header comment of `tests/unit/exercise.test.js` works out by hand the flights per minute, the peak, which injects are near it, the events in order, the competencies and each warning; the tests change one setting at a time to show each limit.
+- **Headless run:** the fixture scenario gives the same brief twice and leaves the scenario it is given unchanged. Every library scenario gives a brief with no errors, consistent with its file: one bar per minute, the peak is the largest count, every built-in conflict is placed and predicted by STCA, and the injects are those of the file.
+- **Maps:** every inject type has competencies and an expected action.
+- **PDF:** the sections, the chart (a rectangle per part of each bar, a mark per inject) and the training mark on every page.
+- **End to end:** the instructor checks the exercise, every section is shown, the live session is not touched, the PDF downloads, the load limit and an out-of-date brief work, and there is no overflow at 400 px.
+
+**Why.** A brief that is wrong is worse than none: an instructor plans the session on it. The numbers come from a trace that is simple to reason about, so a change in the counting rule shows up as a different number, not as a different run.
 
 ## Parser fixtures
 

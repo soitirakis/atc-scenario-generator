@@ -104,6 +104,24 @@ One instructor, one trainee, in the same browser on the same computer. In solo m
 
 **Trainee window.** It shows the radar, priorities, selected aircraft, command line and log. It has no inject list, no inject warnings, no scenario title or challenges, and no clock controls. If the instructor window closes, it shows *Instructor window not responding* and keeps the last picture.
 
+## Exercise brief
+
+Before a session, check what the scenario will give the trainee. In the instructor window, **Instructor → Exercise brief → Check exercise**.
+
+![Exercise brief: warnings, objectives, traffic profile and events](img/guide-brief.png)
+
+- The brief comes from a run of the whole session **with no controller input**. The live session is not touched. Conflicts are not solved, so each built-in conflict shows when STCA first predicts it and when separation would be lost.
+- **Traffic profile:** a bar per minute for the flights in the training sector; the lower part is climbing or descending. The dashed line is the load limit, the number is the peak, and the amber marks are injects.
+- **Expected controller actions:** for each inject, its time, the aircraft, whether it is near the traffic peak (within 5 minutes), what the controller should do and the objective it is graded on.
+- **Warnings:**
+  - an inject that found nothing to act on;
+  - two injects 2 minutes apart or less;
+  - minutes over the **load limit** (flights a minute; 12 unless you change it beside the button);
+  - an objective or criterion that asks for something no inject gives (for example "Emergency acknowledged" with no emergency inject).
+- Exit level coordination and similar callsigns pick a flight the trainee has assumed. The run has no trainee, so they show as *nothing to act on*; in a real session they find one.
+- If you change the scenario, edit the wind or move an inject, the heading says *scenario changed: check it again*.
+- **Export PDF** saves the brief. Every page says *Training aid, not an official assessment*.
+
 ## Sectors
 
 Romania has 10 elementary sectors and 5 collapsed configurations, from the EUROCONTROL NM sector file:

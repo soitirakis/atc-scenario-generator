@@ -17,9 +17,10 @@ import { Renderer } from './render.js';
 import { Link, SimView, makeSnapshot, CHANNEL_NAME } from './link.js';
 import { tasToMach, machToCas } from './atmos.js';
 import { buildRecord, readImport, summary, debriefOf, bundle, recordFileName, pdfFileName, upgradeRecord, statRows, SNAPSHOT_MAX } from './records.js';
-import { buildDebriefPdf } from './pdf.js';
+import { buildDebriefPdf, buildBriefPdf, TRAINING_MARK } from './pdf.js';
+import { exerciseBrief, briefFileName, EXERCISE } from './exercise.js';
 import { progressOf, trainees, traineeKey, PROGRESS } from './progress.js';
-import { barsSvg, closestSvg, squaresSvg } from './charts.js';
+import { barsSvg, closestSvg, squaresSvg, profileSvg } from './charts.js';
 import { openRecords } from './store.js';
 import PERF from '../data/performance.json';
 
@@ -35,7 +36,7 @@ let C = countryData(COUNTRIES.find(c => !c.planned).code);
 const link = ROLE === 'solo' ? null : new Link(new BroadcastChannel(CHANNEL_NAME), ROLE);
 const sim = ROLE === 'trainee' ? new SimView(link, countryData) : new Sim(C);
 const R = new Renderer($('scope'), sim);
-const ui = { lastRecord: null, viewRecord: null, snaps: [], tlSeen: 0, histView: 'sessions', progKey: null, pdfProgress: false, running: false, speed: 1, debriefShown: false, acBoxFor: null, acBoxSig: '', lastPanel: 0, toastT: 0, session: 0, lastPub: 0, editInj: null, ppFor: null, ppSig: '' };
+const ui = { lastRecord: null, viewRecord: null, snaps: [], tlSeen: 0, histView: 'sessions', progKey: null, pdfProgress: false, running: false, speed: 1, debriefShown: false, acBoxFor: null, acBoxSig: '', lastPanel: 0, toastT: 0, session: 0, lastPub: 0, editInj: null, ppFor: null, ppSig: '', ex: null };
 // session records (src/records.js) in IndexedDB (src/store.js); the trainee window has no Sim, so it keeps none
 let records = null;
 const recordsReady = ROLE === 'trainee' ? Promise.resolve(null) : openRecords().then(s => { records = s; return s; });
@@ -287,6 +288,7 @@ function updateKv(a) {
 
 /* ---------- instructor ---------- */
 function renderInstructor() {
+  renderExState();
   $('gradeStats').innerHTML = gradeItems(sim.debrief()).map(statHtml).join('');
   renderTimeline(false);
   renderPseudoPilot();
@@ -371,6 +373,56 @@ function applyWind(calm) {
   const r = sim.setWind(rows);
   result(r);
   if (r.ok) { renderWind(); toast(calm ? 'Wind: calm' : 'Wind applied'); }
+}
+
+/* ---------- exercise brief (src/exercise.js): a headless run of the current scenario ---------- */
+const scenarioSig = () => JSON.stringify(exportScenario(sim.scenario, C.meta.code));
+function exMessage(lines, error = false) {
+  const m = $('exMsg');
+  m.hidden = !lines.length; m.classList.toggle('err', error);
+  m.innerHTML = lines.map(l => `<div>${esc(l)}</div>`).join('');
+}
+function renderExState() {
+  const st = !ui.ex ? 'not checked' : ui.ex.sig === scenarioSig() ? `checked, ${ui.ex.brief.warnings.length || 'no'} warning${ui.ex.brief.warnings.length === 1 ? '' : 's'}` : 'scenario changed: check it again';
+  if ($('exState').textContent !== st) $('exState').textContent = st;
+}
+function buildBrief() {
+  const limit = +$('exLimit').value;
+  if (!Number.isInteger(limit) || limit < 1 || limit > 60) { exMessage(['Load limit: a whole number of flights from 1 to 60.'], true); return; }
+  const r = exerciseBrief(exportScenario(sim.scenario, C.meta.code), availableCountries(), { loadLimit: limit });
+  if (!r.ok) { exMessage(['The brief could not be built:', ...r.errors], true); return; }
+  ui.ex = { brief: r.brief, sig: scenarioSig() };
+  exMessage([]);
+  renderBrief(r.brief);
+  renderExState();
+  $('exPdf').disabled = false;
+}
+function renderBrief(b) {
+  const mm = min => `${String(min).padStart(2, '0')}:00`, li = xs => xs.map(x => `<li>${x}</li>`).join('');
+  const label = t => b.objectives.find(o => o.type === t).label;
+  $('exBrief').hidden = false;
+  $('exBrief').innerHTML = `<p class="ex-mark">${esc(TRAINING_MARK)}</p>
+    <h3>${esc(b.title)}</h3>
+    <div class="meta"><span class="tag">${esc(b.sectorName)}</span><span class="tag">${esc(b.band || 'all levels')}</span><span class="tag">${b.duration} min</span><span class="tag">seed ${b.seed}</span><span class="tag">${esc(b.difficultyLabel)}</span></div>
+    <h4>Warnings</h4>${b.warnings.length ? `<ul class="ex-warn">${li(b.warnings.map(w => esc(w.text)))}</ul>` : '<p class="note">None.</p>'}
+    <h4>Objective</h4><p>${esc(b.objective)}</p>
+    <h4>Inject objectives</h4>${b.objectives.length ? `<ul>${li(b.objectives.map(o => `<b>${esc(o.label)}</b>${o.injects > 1 ? ` ×${o.injects}` : ''}: ${esc(o.text)}`))}</ul>` : '<p class="note">No injects.</p>'}
+    <h4>Competencies exercised</h4>${b.competencies.length ? `<ul>${li(b.competencies.map(c => `<b>${esc(c.name)}</b>: ${esc(c.types.map(label).join(', '))}`))}</ul>` : '<p class="note">None.</p>'}
+    <h4>Traffic profile</h4>
+    <figure class="ex-chart">${profileSvg(b.traffic, { limit: b.settings.loadLimit, peak: b.peak, injects: b.injects })}
+      <figcaption><span class="ex-leg"><i class="ex-key ex-key-vert"></i>climbing or descending</span><span class="ex-leg"><i class="ex-key ex-key-level"></i>level</span><span class="ex-leg"><i class="ex-key-inj">▲</i>inject</span><span class="ex-leg"><i class="ex-key-lim"></i>load limit ${b.settings.loadLimit}</span> ${b.flights} flights in the sector; peak ${b.peak.count} at ${mm(b.peak.min)}.</figcaption></figure>
+    <h4>Events timeline</h4><div class="ex-events">${b.events.map(e => `<div class="ex-ev ex-${e.kind}"><span>${fmtT(e.t)}</span>${esc(e.text)}</div>`).join('')}</div>
+    <h4>Expected controller actions</h4>${b.injects.length ? `<div class="ex-acts">${b.injects.map(i => `<div class="ex-act"><div class="tm">${mm(i.min)}</div><div><b>${esc(i.label)}</b> · ${i.target ? esc(i.target) : '<span class="ex-none">nothing to act on</span>'}${i.nearPeak ? ' <span class="tag">near the peak</span>' : ''}<p>${esc(i.action)}</p><p class="note">Measured by: ${esc(i.objective)}</p></div></div>`).join('')}</div>` : '<p class="note">No injects.</p>'}
+    <h4>Assessment criteria</h4>${b.criteria.length ? `<ul>${li(b.criteria.map(esc))}</ul>` : '<p class="note">None in this scenario.</p>'}
+    <p class="note">From a run with no controller input: conflicts are not solved and no clearances are given. Near the peak: within ${b.settings.peakWindowMin} min.</p>`;
+}
+function exportBrief() {
+  if (!ui.ex) return;
+  try {
+    const name = briefFileName(ui.ex.brief);
+    downloadBlob(buildBriefPdf(ui.ex.brief).output('blob'), name);
+    exMessage([`Downloaded ${name}`]);
+  } catch (e) { exMessage([`The PDF could not be built: ${e.message}`], true); }
 }
 
 /* ---------- scenario files ---------- */
@@ -927,6 +979,9 @@ function bindInput() {
   $('windApply').onclick = () => applyWind(false);
   $('windCalm').onclick = () => applyWind(true);
   $('openTwo').onclick = () => { openTrainee(); location.href = roleUrl('instructor'); };
+  $('exLimit').value = EXERCISE.loadLimit;
+  $('exBuild').onclick = buildBrief;
+  $('exPdf').onclick = exportBrief;
   document.addEventListener('keydown', e => {
     if (ROLE === 'trainee' || e.target.matches('input,textarea,select')) return;
     if (e.code === 'Space') { e.preventDefault(); $('playBtn').click(); }

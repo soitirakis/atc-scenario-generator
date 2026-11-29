@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "title": "ARGES: weather and a level bust (exercise brief fixture)",
+  "country": "RO",
+  "sector": "ARG",
+  "difficulty": "foundational",
+  "duration": 20,
+  "seed": 2718,
+  "objective": "Weather deviations and a level bust in a quiet sector.",
+  "conflicts": 1,
+  "challenges": ["A level bust two minutes after a level request"],
+  "criteria": [
+    "No loss of separation (5 NM / 1000 ft)",
+    "Emergency acknowledged within 30 s"
+  ],
+  "wind": [],
+  "injects": [
+    { "min": 3, "type": "CLIMB_REQUEST", "text": "A departure asks for a higher level." },
+    { "min": 5, "type": "LEVEL_BUST", "text": "Mode S selected level disagrees with the clearance." },
+    { "min": 12, "type": "WEATHER_CELL", "text": "A CB cell builds on the main flow." },
+    { "min": 16, "type": "COORD_REQUEST", "text": "The next sector asks for a different exit level." }
+  ]
+}

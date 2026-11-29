@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { barsSvg, closestSvg, squaresSvg } from '../../src/charts.js';
+import { barsSvg, closestSvg, squaresSvg, profileSvg } from '../../src/charts.js';
 
 const count = (s, re) => (s.match(re) || []).length;
 const pts = vals => vals.map((v, k) => ({ label: `11-0${k + 1}`, value: v, title: `session ${k + 1}: ${v}` }));
@@ -39,3 +39,37 @@ describe('progress charts (inline SVG strings)', () => {
     expect(barsSvg([{ label: '<b>', value: 1, title: 'a & "b"' }], 'x')).toContain('<title>a &amp; &quot;b&quot;</title>');
   });
 });
+
+describe('exercise brief traffic profile', () => {
+  const traffic = [{ min: 0, count: 2, vertical: 0 }, { min: 1, count: 4, vertical: 1 }, { min: 2, count: 3, vertical: 3 }, { min: 3, count: 0, vertical: 0 }];
+  const s = profileSvg(traffic, { limit: 6, peak: { min: 1, count: 4 }, injects: [{ min: 2, label: 'Level bust' }] });
+  const rects = cls => [...s.matchAll(new RegExp(`class="${cls}" x="([\\d.]+)" y="([\\d.]+)" width="[\\d.]+" height="([\\d.]+)"`, 'g'))].map(m => m.slice(1).map(Number));
+
+  it('a bar per minute with flights: climbing or descending at the bottom, level above, a hover title on each minute', () => {
+    expect(rects('ch-vert')).toHaveLength(2);
+    expect(rects('ch-level')).toHaveLength(2); // minute 2 is all climbing or descending, minute 3 has no flights
+    expect(count(s, /<title>/g)).toBe(4 + 1);
+    expect(s).toContain('<title>01:00 4 flights, 1 climbing or descending</title>');
+    expect(s).toContain('<title>02:00 Level bust</title>');
+  });
+  it('one axis: bars scale to the load limit when it is above the peak, and the limit is a dashed line', () => {
+    const [vert1] = rects('ch-vert'), [, level1] = rects('ch-level');
+    const base = vert1[1] + vert1[2];
+    expect(base - level1[1]).toBeCloseTo(4 / 6 * (base - 14), 0); // 4 of 6 over the plot height
+    expect(count(s, /class="ch-ref"/g)).toBe(1);
+    expect(s).toContain('aria-label="Flights in the sector per minute, peak 4 at minute 1, load limit 6"');
+  });
+  it('the peak carries its value; minutes are labelled every 5', () => {
+    expect(count(s, /class="ch-val"/g)).toBe(1);
+    expect(s).toMatch(/class="ch-val"[^>]*>4</);
+    expect(count(s, /class="ch-lab"/g)).toBe(1); // minute 0 only
+    expect(count(s, /class="ch-inj"/g)).toBe(1);
+  });
+  it('without options: no limit line, no peak label, no marks', () => {
+    const p = profileSvg(traffic);
+    expect(p).not.toContain('ch-ref');
+    expect(p).not.toContain('ch-val');
+    expect(p).not.toContain('ch-inj');
+  });
+});
+

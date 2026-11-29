@@ -328,6 +328,17 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           <h2>Pseudo-pilot <small id="ppFor">select an aircraft</small></h2>
           <div id="ppBox"><div class="empty">Select an aircraft on the radar to speak as its pilot.</div></div>
         </div>
+        <div class="sec">
+          <h2>Exercise brief <small id="exState">not checked</small></h2>
+          <p class="note" style="margin:0 0 8px">Runs the current scenario to the end without controller input, then lists the traffic, conflicts, injects, objectives and warnings. The live session is not touched.</p>
+          <div class="row-btns">
+            <label class="check" for="exLimit">Load limit <input type="number" id="exLimit" min="1" max="60" step="1" style="width:64px"> flights a minute</label>
+            <button class="btn sm" id="exBuild">Check exercise</button>
+            <button class="btn sm" id="exPdf" disabled>Export PDF</button>
+          </div>
+          <div class="note io-msg" id="exMsg" role="status" hidden></div>
+          <div id="exBrief" class="ex" hidden></div>
+        </div>
       </div>
 
       <div class="tab-body not-trainee" id="pane-history" role="tabpanel" hidden>
