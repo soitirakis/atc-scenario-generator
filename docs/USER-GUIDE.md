@@ -104,6 +104,24 @@ One instructor, one trainee, in the same browser on the same computer. In solo m
 
 **Trainee window.** It shows the radar, priorities, selected aircraft, command line and log. It has no inject list, no inject warnings, no scenario title or challenges, and no clock controls. If the instructor window closes, it shows *Instructor window not responding* and keeps the last picture.
 
+## Exercise brief
+
+Before a session, check what the scenario will give the trainee. In the instructor window, **Instructor → Exercise brief → Check exercise**.
+
+![Exercise brief: hints, competencies, traffic profile and events](img/guide-brief.png)
+
+- The brief comes from a run of the whole session in which flights are assumed as they are transferred to the sector, and nothing else is done: no clearances, so conflicts are not solved. The live session is not touched. Each built-in conflict shows when STCA first predicts it and when separation would be lost.
+- **Traffic profile:** a bar per minute for the flights in the training sector; the lower part is the **expected vertical movements (from requested and exit levels)**. The dashed line is the load limit, the number is the peak, and the amber marks are injects.
+- **Expected controller actions:** for each inject, its time, the aircraft, whether it is near the traffic peak (within 5 minutes), what the controller should do and the objective it is graded on.
+- **Competencies:** the ten ICAO ATCO competencies (names only, as in the 2016/2017 framework), with the injects that exercise each. *Teamwork* and *Self-Management & Continuous Development* are marked *not observed by the simulator*.
+- **Warnings:**
+  - an inject that found nothing to act on;
+  - two injects 2 minutes apart or less;
+  - minutes over the **load limit** (flights a minute; 12 unless you change it beside the button).
+- **Hints:** a word in the objective or criteria that suggests an inject the scenario does not have, for example "Emergency" in "Emergency acknowledged within 30 s" with no emergency inject. It is a keyword match: read it as a suggestion.
+- If you change the scenario, edit the wind or move an inject, the heading says *scenario changed: check it again*.
+- **Export PDF** saves the brief. Every page says *Training aid, not an official assessment*.
+
 ## Sectors
 
 Romania has 10 elementary sectors and 5 collapsed configurations, from the EUROCONTROL NM sector file:

@@ -1,0 +1,131 @@
+{
+ "_note": "Hand-written trace for tests/unit/exercise.test.js (see its header comment): not from a simulator run. Each flight is in the sector over a span of minutes, and climbing or descending over part of it.",
+ "duration": 20,
+ "minutes": [
+  {
+   "in": ["ROT311", "TAR822"],
+   "vertical": []
+  },
+  {
+   "in": ["ROT311", "TAR822"],
+   "vertical": ["TAR822"]
+  },
+  {
+   "in": ["ROT311", "TAR822", "WZZ135"],
+   "vertical": ["TAR822"]
+  },
+  {
+   "in": ["AUA712", "ROT311", "TAR822", "WZZ135"],
+   "vertical": ["TAR822"]
+  },
+  {
+   "in": ["AUA712", "LOT604", "ROT311", "TAR822", "WZZ135"],
+   "vertical": ["WZZ135"]
+  },
+  {
+   "in": ["AUA712", "LOT604", "ROT311", "TAR822", "WZZ135"],
+   "vertical": ["WZZ135"]
+  },
+  {
+   "in": ["AUA712", "LOT604", "ROT311", "TAR822", "THY408", "WZZ135"],
+   "vertical": ["WZZ135"]
+  },
+  {
+   "in": ["AUA712", "LOT604", "ROT311", "RYR925", "TAR822", "THY408", "WZZ135"],
+   "vertical": []
+  },
+  {
+   "in": ["AUA712", "LOT604", "ROT311", "RYR925", "TAR822", "THY408", "WZZ135"],
+   "vertical": ["LOT604", "RYR925"]
+  },
+  {
+   "in": ["AUA712", "LOT604", "TAR822", "THY408", "WZZ135"],
+   "vertical": ["LOT604"]
+  },
+  {
+   "in": ["AUA712", "LOT604", "TAR822", "THY408", "WZZ135"],
+   "vertical": []
+  },
+  {
+   "in": ["AUA712", "TAR822", "THY408", "WZZ135"],
+   "vertical": []
+  },
+  {
+   "in": ["AUA712", "TAR822", "THY408"],
+   "vertical": []
+  },
+  {
+   "in": ["AUA712", "TAR822", "THY408"],
+   "vertical": []
+  },
+  {
+   "in": ["AUA712", "TAR822", "THY408"],
+   "vertical": []
+  },
+  {
+   "in": ["TAR822", "THY408"],
+   "vertical": ["THY408"]
+  },
+  {
+   "in": ["TAR822", "THY408"],
+   "vertical": ["THY408"]
+  },
+  {
+   "in": ["THY408"],
+   "vertical": []
+  },
+  {
+   "in": ["THY408"],
+   "vertical": []
+  },
+  {
+   "in": [],
+   "vertical": []
+  }
+ ],
+ "builtIn": 1,
+ "stca": [
+  {
+   "pair": ["AUA712", "TAR822"],
+   "builtIn": true,
+   "pred": 200,
+   "los": 380
+  },
+  {
+   "pair": ["LOT604", "THY408"],
+   "builtIn": false,
+   "pred": 520,
+   "los": null
+  }
+ ],
+ "injects": [
+  {
+   "min": 3,
+   "type": "CLIMB_REQUEST",
+   "at": 180,
+   "target": "AUA712",
+   "found": true
+  },
+  {
+   "min": 5,
+   "type": "LEVEL_BUST",
+   "at": 300,
+   "target": "WZZ135",
+   "found": true
+  },
+  {
+   "min": 12,
+   "type": "WEATHER_CELL",
+   "at": 720,
+   "target": "TAR822",
+   "found": true
+  },
+  {
+   "min": 16,
+   "type": "COORD_REQUEST",
+   "at": 960,
+   "target": null,
+   "found": false
+  }
+ ]
+}

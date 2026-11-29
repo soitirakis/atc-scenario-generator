@@ -166,6 +166,18 @@ On the Scenario tab (solo or instructor window):
 - **Import** checks the file first (`validateScenarioFile` in `src/scenario.js`) and lists every problem in plain words, for example a wrong schema version, an unknown country or sector, an unknown inject type, or an inject outside the session length. A valid file loads in both windows.
 - **Sample scenarios** in `data/scenarios/` use the same format: ARGES foundational, DINSI with weather, a night shift on the collapsed KOMAN + LOMOS + NERDI sector (light traffic, an emergency and a military area), and NERDI coordination. Their objectives, criteria and inject notes are training material written for this project, not published procedures.
 
+## Exercise brief
+
+In the instructor window, **Instructor → Exercise brief → Check exercise** documents the current scenario before it is run (`src/exercise.js`, no DOM):
+- It runs the session to the end on its own and leaves the live session alone. Its only controller input is the **assume**: each flight is assumed when it is transferred to the sector (or, without transfer, when it calls inside). It gives no clearances, so the traffic flies as planned and conflicts are not solved. Injects that pick an assumed flight (exit level coordination, similar callsigns) find one as in a session.
+- **Traffic profile:** flights in the training sector per minute, the part with **expected vertical movements (from requested and exit levels)**, and the peak. That part is a departure below its requested level, an arrival above its exit level (a controller would climb or descend it there), or a flight changing level.
+- **Conflicts:** each built-in conflict and every other STCA prediction, with the time of the first prediction and of the loss of separation if nobody solves it.
+- **Injects:** time, the aircraft it acts on, and whether it falls within 5 minutes of the traffic peak; the expected controller action and the `GRADING` objective it is measured by.
+- **Competencies:** the ten ATCO competency names of ICAO PANS-TRG (Doc 9868), Ch. 2 App. 2, as listed in EUROCONTROL's *Competency-based training for Air Traffic Controllers* presentation on icao.int. Names only; no observable-behaviour text is copied (Doc 10056 is © ICAO, all rights reserved). They follow the 2016/2017 framework; the current Doc 10056 (2nd edition, 2022) may differ. Which inject exercises which competency (`COMPETENCIES`) is this simulator's mapping. *Teamwork* and *Self-Management & Continuous Development* are shown as not observed by the simulator.
+- **Warnings:** an inject with nothing to act on in the run; two injects 2 minutes apart or less; minutes over the load limit (12 flights a minute by default, set beside the button).
+- **Hints:** a word in the objective or criteria that suggests an inject type the scenario does not have, with the word shown (for example "Emergency" with no emergency inject). It is a keyword match, so a hint, not a warning. The keyword table and the other settings are `EXERCISE` in `src/exercise.js`.
+- **Export PDF** writes the same brief, `brief-<country>-<sector>-<seed>.pdf`. Every page says *Training aid, not an official assessment*.
+
 ## Session history
 
 Every session that runs to its end is saved as a **session record** in the solo or instructor window. The trainee window keeps none, because it has no simulator. Trainee and instructor names are optional and are asked on the start overlay.
@@ -248,9 +260,10 @@ src/
   scenario.js         local scenario builder, Claude prompt and validator
   records.js          session records: builder, validator, import of one record or a bundle (no DOM)
   store.js            session records in IndexedDB, with a memory fallback when storage is unavailable
-  pdf.js              PDF debrief from a session record, with jsPDF (no DOM)
+  pdf.js              PDF debrief from a session record, and the exercise brief, with jsPDF (no DOM)
   progress.js         a trainee's progress over their session records (no DOM)
-  charts.js           small inline SVG charts for the Progress view, as strings (no DOM)
+  charts.js           small inline SVG charts for the Progress view and the exercise brief, as strings (no DOM)
+  exercise.js         exercise brief: a headless run of a scenario, its traffic, conflicts, injects, warnings and hints (no DOM)
   recommend.js        suggest the next scenario from a trainee's records, with reasons (no DOM)
   phraseology.js      pilot transmissions as spoken ICAO phraseology (no DOM)
   voice.js            speaks them with the browser's speech synthesis, in their radio slots, at 1× only

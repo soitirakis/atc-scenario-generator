@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Scenarios, records and progress
+- Exercise brief in the instructor window: a headless run of the scenario (flights assumed, no clearances), its traffic per minute with expected vertical movements and the peak, built-in conflicts and STCA, injects near the peak, objectives, the ten ICAO ATCO competency names, expected controller actions, warnings and keyword hints, with a PDF export.
+
 ## 1.0.0 (2026-11-14)
 
 The first release: pull requests #1 to #40. #12 and #14 were closed unmerged and replaced by #15 and #16.

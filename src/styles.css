@@ -250,6 +250,32 @@ g:hover > .ch-hit { fill: color-mix(in srgb, var(--text) 6%, transparent); }
 .ch-val { fill: var(--text); font-size: 10px; text-anchor: middle; font-family: var(--f-data); }
 .ch-lab { fill: var(--muted); font-size: 9px; text-anchor: middle; font-family: var(--f-data); }
 .ch-sqs { display: block; }
+.ch-level { fill: var(--unc); }
+.ch-vert { fill: var(--accent); }
+.ch-inj { fill: var(--warn); }
+.ex { margin-top: 10px; font-size: 13.5px; line-height: 1.45; }
+.ex h3 { margin: 0 0 6px; font-size: 15px; }
+.ex h4 { margin: 12px 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--muted); }
+.ex p { margin: 0 0 4px; }
+.ex ul { margin: 0; padding-left: 18px; }
+.ex .meta { display: flex; flex-wrap: wrap; gap: 4px; }
+.ex-mark { color: var(--alert); font-weight: 600; font-size: 12px; letter-spacing: 0.5px; }
+.ex-warn li { color: var(--warn); }
+.ex-hint b, .ex-comp b { font-weight: 600; }
+.ex-chart { margin: 0; }
+.ex-chart figcaption { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.ex-leg { white-space: nowrap; margin-right: 10px; }
+.ex-key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; margin-right: 4px; }
+.ex-key-lim { display: inline-block; width: 14px; border-top: 1px dashed var(--muted); vertical-align: 3px; margin-right: 4px; }
+.ex-key-vert { background: var(--accent); } .ex-key-level { background: var(--unc); } .ex-key-inj { color: var(--warn); font-style: normal; margin-right: 4px; }
+.ex-events { font-family: var(--f-data); font-size: 12px; }
+.ex-ev { display: grid; grid-template-columns: 48px 1fr; gap: 6px; overflow-wrap: anywhere; }
+.ex-ev span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.ex-inject { color: var(--warn); } .ex-los { color: var(--alert); } .ex-peak { color: var(--accent); }
+.ex-acts { display: flex; flex-direction: column; gap: 8px; }
+.ex-act { display: grid; grid-template-columns: 44px 1fr; gap: 6px; overflow-wrap: anywhere; }
+.ex-act .tm { font-family: var(--f-data); color: var(--warn); font-size: 12.5px; padding-top: 1px; }
+.ex-none { color: var(--warn); }
 .sugg { border: 1px solid var(--accent); border-radius: 6px; padding: 10px 12px; margin-top: 10px; }
 .sugg h4 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--muted); }
 .sugg-why { margin: 0 0 10px; padding-left: 18px; font-size: 13px; line-height: 1.45; }
