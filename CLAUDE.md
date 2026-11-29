@@ -35,6 +35,10 @@ En-route ATC radar training simulator. Vanilla JS (ES modules) built with Vite i
 - Pilot transmissions for the voice are `sim.tx` (`pushTx`): readbacks with their slot (from when the log shows them to the end of the busy frequency) and pilot requests. It only records; never use it to change timing. The words come from `src/phraseology.js` (DOM-free, tested); a new clearance text in `_cmd` needs a case in `spokenClearance`, and a new operator in a `traffic.json` needs a telephony designator in `data/telephony.json` from a cited source. `src/voice.js` speaks only in the solo and trainee windows, and only at 1× sim speed.
 - Scenario files: `exportScenario` and `validateScenarioFile` in `scenario.js` define the format. A change to its shape bumps `SCHEMA_VERSION`. Files in `data/scenarios/` must pass validation and every inject in them must find an aircraft when the session runs (`tests/unit/scenario-file.test.js` checks both).
 
+## Practice and Instructor modes
+- The solo window has a Practice / Instructor switch (`body[data-mode]`, `localStorage` key `atc.mode`, Practice by default). It only changes the view: elements with class `not-practice` are hidden in Practice, and `practice()` in `main.js` filters instructor-only priorities (`instr`) and log lines (`who: 'i'`) and shows the briefing on the Scenario tab. Never let the mode change the Sim, the records or the grading.
+- The e2e helper `open(page, url)` starts in Instructor mode unless given `{ mode: 'practice' }` or `{ mode: null }` (a first-time visitor); the screenshot scripts set Instructor too, and `guide-practice.png` is the Practice shot.
+
 ## Two windows
 - `src/link.js` is DOM-free like `sim.js`; the instructor window owns the Sim, the trainee window only has a `SimView` built from snapshots.
 - `makeSnapshot` decides what a trainee may see. Add aircraft fields to `AC_FIELDS` only if a controller would know them. Log lines meant only for the instructor use `sim.log(text, cls, 'i')`; priority items only for the instructor carry `instr: true`.

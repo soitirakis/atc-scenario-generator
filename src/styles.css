@@ -168,6 +168,8 @@ pre.code { margin: 0; background: var(--bg); border: 1px solid var(--line); bord
 
 /* Roles: solo (one window), instructor and trainee (two windows) */
 body:not([data-role="solo"]) .solo-only, body[data-role="trainee"] .not-trainee, body:not([data-role="instructor"]) .instructor-only, body[data-role="instructor"] .not-instructor { display: none !important; }
+/* Practice mode (solo window): only what a controller practising alone needs */
+body[data-role="solo"][data-mode="practice"] .not-practice { display: none !important; }
 .voice-ctl { display: inline-flex; align-items: center; gap: 6px; }
 .voice-ctl input[type=range] { width: 84px; accent-color: var(--accent); }
 #voiceBtn[aria-pressed="false"] { color: var(--muted); }

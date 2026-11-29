@@ -63,9 +63,10 @@ async function shot(page, name) {
   written.push(f);
 }
 
-/** A page at the fixed time, with the fonts loaded and the session built with SEED. */
-async function open(context, url = URL) {
+/** A page at the fixed time, with the fonts loaded, in Instructor mode unless asked for Practice. */
+async function open(context, url = URL, mode = 'instructor') {
   const page = await context.newPage();
+  await page.addInitScript(m => localStorage.setItem('atc.mode', m), mode);
   await page.clock.setFixedTime(WHEN);
   await page.goto(url);
   await page.evaluate(() => document.fonts.ready);
@@ -174,6 +175,18 @@ async function history(browser) {
   await context.close();
 }
 
+/** Practice mode: the same seed and traffic level, with only what a controller practising alone needs. */
+async function practiceMode(browser) {
+  const context = await browser.newContext(CTX);
+  const page = await open(context, URL, 'practice');
+  await page.locator('#difficulty').selectOption('advanced'); // the seed field's default is SEED
+  await startFrozen(page);
+  await toConflict(page);
+  await selectBusy(page);
+  await shot(page, 'practice');
+  await context.close();
+}
+
 async function twoWindows(browser) {
   const context = await browser.newContext(CTX);
   const instr = await open(context, URL + '?role=instructor');
@@ -201,6 +214,7 @@ const browser = await chromium.launch();
 try {
   await solo(browser);
   await history(browser);
+  await practiceMode(browser);
   await twoWindows(browser);
 } finally {
   await browser.close();

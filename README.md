@@ -36,6 +36,7 @@ En-route radar training simulator that builds scenarios and injects for a chosen
 - **Assume and transfer of control**: traffic about to enter the sector is transferred to you as pending and must be assumed; traffic leaving must be transferred before it crosses the boundary, cleared to its agreed exit level (XFL). Only aircraft on your frequency (pending or assumed) take clearances.
 - **Debrief** at the end of the session, including late assumes, late transfers and wrong exit levels.
 - **Repeatable sessions**: the same seed, sector and difficulty always give the same traffic.
+- **Practice or Instructor**: a switch in the top bar of the single window (see below). Practice, the default for a first-time visitor, shows only what a controller practising alone needs; Instructor shows everything.
 - **Instructor and trainee windows**: an instructor window runs the session, with the inject timeline, a pseudo-pilot and live grading; a trainee window shows only what a controller would know (see below).
 
 ## Screenshots
@@ -55,6 +56,17 @@ npm run build        # one self-contained file: dist/index.html
 ```
 
 `dist/index.html` has the code, styles and data inlined. Open it directly, host it anywhere, or publish it as a claude.ai artifact. The latest `main` is live at https://soitirakis.github.io/atc-scenario-generator/.
+
+## Practice and Instructor modes
+
+The single window has a **Practice / Instructor** switch in the top bar. It is remembered in this browser (`localStorage`); a first-time visitor gets **Practice**.
+
+- **Practice:** sector and traffic level, Start, the radar, priorities, the command line, pilot voices, and the debrief at the end, with the inject grading and the findings. The Scenario tab shows only the controller's briefing. Hidden: the inject list and next-inject time, instructor-only priorities and log lines, building and loading scenarios, wind, the two-window controls, the names on the start overlay, the History tab, and the debrief's remarks, record export and progress page.
+- **Instructor:** everything, as before.
+
+Only the view changes. The session, its traffic, its grading and its record are the same in both modes: a Practice session is saved like any other, and shows on the History tab in Instructor mode. The instructor and trainee windows have no switch: they are always as described below.
+
+![Practice mode: the radar, priorities, MTCD and the command line, no inject list](docs/img/guide-practice.png)
 
 ## Instructor and trainee windows
 

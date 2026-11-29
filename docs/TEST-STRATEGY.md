@@ -37,8 +37,9 @@ This document describes what each test layer covers, and why it is there.
 | `tests/e2e/session-records.spec.js` | session history: save, reload, list, open, replay, findings in the debrief with their evidence ids, export one and all, delete, import, no storage | 7 × 2 viewports |
 | `tests/e2e/voice.spec.js` | pilot voices with a recording speech engine: readback in ICAO phraseology in its slot, local English voices only, mute and volume remembered, only at 1× (silent at 2×, not cut on speeding up), requests, only the trainee window speaks in two-window mode, no voice installed | 5 × 2 viewports |
 | `tests/e2e/scenario-files.spec.js` | export, reload and import round trip, the library in both windows, invalid files | 3 × 2 viewports |
+| `tests/e2e/practice-mode.spec.js` | Practice / Instructor switch: Practice for a first-time visitor and what it shows and hides (instructor-only priorities and log lines, the briefing on the Scenario tab, the debrief's record tools), Instructor shows everything, the switch survives a reload both ways, no overflow at 400 px, the same traffic in both modes, no switch in the two-window roles | 3 × 2 viewports |
 | `tests/e2e/exercise-brief.spec.js` | exercise brief in the instructor window: every section, every inject finds a flight, the ten competencies, the live session untouched, PDF export, load limit setting, out of date after a change, no overflow at 400 px | 1 × 2 viewports |
-| **Total** | 25 unit files, 6 end-to-end files | 539 unit, 42 end-to-end × 2 viewports |
+| **Total** | 25 unit files, 7 end-to-end files | 539 unit, 45 end-to-end × 2 viewports |
 <!-- test-counts:end -->
 
 The counts come from the test runners: `node scripts/test-counts.mjs` rewrites them, and CI fails if they differ (`--check`). The coverage gate (`npm run test:coverage`, `vite.config.js`) requires 85% per file on `src/sim.js`, `src/scenario.js`, `src/cmdline.js`, `src/records.js`, `src/pdf.js`, `src/progress.js`, `src/charts.js`, `src/recommend.js`, `src/exercise.js`, `src/findings.js`, `src/phraseology.js`, `src/voice.js`, `src/nets/*.js` and `src/tools/*.js`.

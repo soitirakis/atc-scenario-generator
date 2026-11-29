@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Practice mode
+- Practice / Instructor switch in the top bar of the single window, remembered in the browser, Practice for a first-time visitor: Practice shows the sector, traffic, Start, radar, priorities, command line, voice and the debrief, and hides the instructor's tools. Only the view changes.
+
 ### Scenarios, records and progress
 - Exercise brief in the instructor window: a headless run of the scenario (flights assumed, no clearances), its traffic per minute with expected vertical movements and the peak, built-in conflicts and STCA, injects near the peak, objectives, the ten ICAO ATCO competency names, expected controller actions, warnings and keyword hints, with a PDF export.
 

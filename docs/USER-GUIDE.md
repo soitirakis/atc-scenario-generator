@@ -6,6 +6,7 @@ The screenshots are made by `npm run guide:shots` (`scripts/guide-shots.mjs`) fr
 
 **Contents:**
 [Setup](#setup) ·
+[Practice or Instructor](#practice-or-instructor) ·
 [Solo session](#solo-session) ·
 [Two windows](#two-windows) ·
 [Sectors](#sectors) ·
@@ -38,7 +39,20 @@ Open the file directly from disk. It makes no network requests.
 
 Everything stays in the browser: there is no login and no server. Session records are kept in this browser's storage until you export them.
 
+## Practice or Instructor
+
+The top bar has a **Practice / Instructor** switch. The browser remembers it; the first time you open the page it is on **Practice**.
+
+![Practice mode: radar, priorities, MTCD and command line; no inject list](img/guide-practice.png)
+
+- **Practice** is for flying a session on your own. Choose the sector and traffic, press **Start**, and work the traffic: radar, priorities, command line, pilot voices. The debrief at the end shows the inject grading and the findings. The Scenario tab shows only the briefing a controller gets. The inject list, the next-inject time and the instructor's tools (scenario building, library, wind, two windows, names, History, remarks, record export) are hidden, so the injects come as a surprise.
+- **Instructor** shows everything, as in the rest of this guide.
+
+The switch changes only what the page shows: the traffic, the grading and the saved record are the same either way. A Practice session is saved too; switch to Instructor to see it on the History tab. The instructor and trainee windows (see [Two windows](#two-windows)) have no switch.
+
 ## Solo session
+
+The steps below use **Instructor** mode.
 
 ![Start overlay: scenario ready, optional trainee and instructor names](img/guide-start.png)
 

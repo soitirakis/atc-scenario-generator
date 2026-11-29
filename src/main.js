@@ -30,6 +30,12 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 
 const ROLE = (r => (r === 'instructor' || r === 'trainee' ? r : 'solo'))(new URLSearchParams(location.search).get('role'));
 document.body.dataset.role = ROLE;
+// Practice / Instructor, in the solo window: what the page shows, remembered in this browser; Practice the first
+// time. Practice hides the instructor's tools (CSS .not-practice) and the instructor-only priorities and log lines.
+// It changes only the view: the Sim and the session records are the same in both.
+const MODE_KEY = 'atc.mode';
+document.body.dataset.mode = (() => { try { return localStorage.getItem(MODE_KEY) === 'instructor' ? 'instructor' : 'practice'; } catch { return 'practice'; } })();
+const practice = () => ROLE === 'solo' && document.body.dataset.mode === 'practice';
 
 const loaded = {};
 const countryData = code => (loaded[code] ||= loadCountry(COUNTRIES.find(c => c.code === code).data));
@@ -190,7 +196,7 @@ function updatePanel(force) {
   const next = scn.injects.find(i => i.status === 'pending');
   if (ROLE !== 'trainee') $('stNext').textContent = next ? fmtT(next.min * 60 - sim.t) : '—';
 
-  const pr = sim.priorities();
+  const pr = sim.priorities().filter(p => !(p.instr && practice()));
   $('prio').innerHTML = pr.length ? pr.slice(0, 10).map(it => `<div class="pi p${it.p}" data-ac="${it.ac ? it.ac.id : ''}"><span class="lvl">P${it.p}</span><div class="t"><b>${esc(it.h)}</b><span>${esc(it.s)}</span></div><div class="acts">${actButtons(it)}</div></div>`).join('') : '<div class="empty">No open items. Keep scanning the sector.</div>';
 
   const busy = sim.freqBusy();
@@ -205,7 +211,7 @@ function updatePanel(force) {
     $('injList').innerHTML = scn.injects.map((i, k) => `<div class="inj-row ${i.status}"><span class="tm">${String(i.min).padStart(2, '0')}:00</span><div class="tx"><b>${esc(TYPES[i.type])}${i.target ? ' · ' + esc(i.target) : ''}</b>${esc(i.text)}${gradeLine(i)}</div>${i.status === 'pending' ? `<button class="btn sm" data-fire="${k}">Fire now</button>` : `<span class="tag on">fired ${fmtT(i.firedAt)}</span>`}</div>`).join('');
   }
   if (ROLE === 'instructor') renderInstructor();
-  $('log').innerHTML = sim.logs.slice(0, 40).map(l => `<div class="${l.cls}"><b>${fmtT(l.t)}</b> ${esc(l.text)}</div>`).join('') || '<div>Nothing yet.</div>';
+  $('log').innerHTML = sim.logs.filter(l => !(l.who === 'i' && practice())).slice(0, 40).map(l => `<div class="${l.cls}"><b>${fmtT(l.t)}</b> ${esc(l.text)}</div>`).join('') || '<div>Nothing yet.</div>';
 }
 
 /** What-if level probe for the selected aircraft; in the trainee window it runs in the instructor's Sim. */
@@ -470,7 +476,7 @@ async function importFile(f) {
 function renderScenarioCard() {
   const s = sim.scenario;
   if (ROLE !== 'trainee') renderWind();
-  if (ROLE === 'trainee') { // the briefing a controller gets: no title, challenges or injects
+  if (ROLE === 'trainee' || practice()) { // the briefing a controller gets: no title, challenges or injects
     $('scnSource').textContent = 'briefing';
     $('scnCard').innerHTML = `<div class="scn">
       <div class="meta"><span class="tag">${esc(sim.sector.name)}</span><span class="tag">${esc(DIFF[s.difficulty].label)}</span><span class="tag">${s.duration} min</span></div>
@@ -526,6 +532,16 @@ function renderDataTab() {
   map.json       neighbours, coast`;
 }
 
+/** Practice or Instructor (solo window); remembered in this browser. */
+function setMode(m) {
+  document.body.dataset.mode = m;
+  for (const b of $('modeSeg').children) b.setAttribute('aria-pressed', b.dataset.m === m);
+  try { localStorage.setItem(MODE_KEY, m); } catch { /* storage blocked: the mode lasts this page only */ }
+  const open = [...document.querySelectorAll('.tabs button')].find(b => b.getAttribute('aria-selected') === 'true');
+  if (open && open.offsetParent === null) switchTab('live'); // its tab is hidden in this mode
+  renderScenarioCard();
+  updatePanel(true);
+}
 function switchTab(t) {
   for (const b of document.querySelectorAll('.tabs button')) b.setAttribute('aria-selected', b.dataset.tab === t);
   for (const p of ['live', 'scenario', 'history', 'data', 'instr']) $('pane-' + p).hidden = p !== t;
@@ -1001,6 +1017,7 @@ function bindInput() {
   $('windCalm').onclick = () => applyWind(true);
   $('openTwo').onclick = () => { openTrainee(); location.href = roleUrl('instructor'); };
   $('exLimit').value = EXERCISE.loadLimit;
+  for (const b of $('modeSeg').children) { b.setAttribute('aria-pressed', b.dataset.m === document.body.dataset.mode); b.onclick = () => setMode(b.dataset.m); }
   $('exBuild').onclick = buildBrief;
   $('exPdf').onclick = exportBrief;
   document.addEventListener('keydown', e => {
