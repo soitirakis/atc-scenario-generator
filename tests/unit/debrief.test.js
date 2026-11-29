@@ -1,0 +1,264 @@
+import { describe, it, expect, vi } from 'vitest';
+import fs from 'node:fs';
+import { findingsOf } from '../../src/findings.js';
+import { DEBRIEF_SCHEMA, validateDebrief, parseDebrief, OBSERVED_COMPETENCIES, DEBRIEF_LIMITS } from '../../src/debrief-schema.js';
+import { DEBRIEF_TOOLS, debriefContext } from '../../src/debrief-tools.js';
+import { runDebrief, pseudonymOf, costOf, MODEL, LIMITS } from '../../scripts/debrief-lib.mjs';
+
+// The AI debrief without the network: the validator, the tools over the record, and the agent loop
+// against a mocked client (client.beta.messages.create returns scripted responses).
+// tests/fixtures/findings-record.json: trainee "Ana Pop", instructor "I. Ionescu", 14 findings F1-F14
+// (see tests/unit/findings.test.js), F1 STCA ROT344 / UAE1839 (Separation & Conflict Resolution),
+// F2 late assume THY2799 (Situational Awareness), F3 say again (Communication).
+const fixture = JSON.parse(fs.readFileSync(new URL('../fixtures/findings-record.json', import.meta.url), 'utf8'));
+const read = f => fs.readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8');
+const record = () => ({ ...structuredClone(fixture), remarks: 'Ana Pop rushed the level bust; talk about it. — I. Ionescu', scenario: { ...structuredClone(fixture.scenario), title: 'Suggested for ANA POP: ARGES', objective: 'Help Ana Pop keep the picture during a level bust.' } });
+const ctx = debriefContext(record(), { pseudonym: 'T-test' });
+const good = () => ({
+  summary: 'A busy session: separation was lost once after a late first clearance, and two flights were assumed late.',
+  observations: [
+    { text: 'The first clearance to the conflicting pair came 40 s after the STCA alert, and separation was still lost at 03:01.', competency: 'Separation & Conflict Resolution', evidence: ['F1', 'S1', 'C4', 'E4'] },
+    { text: 'THY2799 was assumed 70 s after it was transferred, past the 60 s limit.', competency: 'Situational Awareness', evidence: ['F2', 'E1', 'C1'] }
+  ],
+  strengths: [{ text: 'The level request was answered after 30 s.', evidence: ['I4', 'E15'] }],
+  next_focus: [{ text: 'Scan for STCA predictions and act on them first.', competency: 'Separation & Conflict Resolution' }]
+});
+const errorsOf = d => validateDebrief(d, ctx).errors || [];
+
+describe('debrief schema', () => {
+  it('a JSON schema for structured outputs: every object closed, every field required', () => {
+    const objects = [DEBRIEF_SCHEMA, ...['observations', 'strengths', 'next_focus'].map(k => DEBRIEF_SCHEMA.properties[k].items)];
+    for (const o of objects) {
+      expect(o.additionalProperties).toBe(false);
+      expect(o.required.sort()).toEqual(Object.keys(o.properties).sort());
+    }
+    expect(DEBRIEF_SCHEMA.properties.observations.items.properties.competency.enum).toEqual(OBSERVED_COMPETENCIES);
+    expect(OBSERVED_COMPETENCIES).not.toContain('Teamwork');
+    expect(OBSERVED_COMPETENCIES).toHaveLength(8);
+  });
+});
+
+describe('validateDebrief', () => {
+  it('passes an answer whose every observation explains findings with ids from the record', () => {
+    expect(validateDebrief(good(), ctx)).toEqual({ ok: true });
+  });
+  it('rejects ids that are not in the record', () => {
+    const d = good(); d.observations[0].evidence = ['F1', 'F99', 'E404']; d.strengths[0].evidence = ['C77'];
+    expect(errorsOf(d)).toEqual([
+      'Observation 1: "F99" is not a finding or an event in this record.',
+      'Observation 1: "E404" is not a finding or an event in this record.',
+      'Strength 1: "C77" is not a finding or an event in this record.'
+    ]);
+  });
+  it('rejects an observation that cites no finding: it would be a new finding', () => {
+    const d = good(); d.observations[1].evidence = ['E1', 'C1'];
+    expect(errorsOf(d)).toEqual(['Observation 2: it must cite at least one finding (F...): observations explain findings, they do not add new ones.']);
+  });
+  it('rejects an observation with no evidence, or a competency that is not one of its findings\'', () => {
+    const d = good(); d.observations[0].evidence = []; d.observations[1].competency = 'Coordination';
+    expect(errorsOf(d)).toEqual([
+      'Observation 1: evidence must list at least one id.',
+      'Observation 2: competency "Coordination" is not the competency of any finding it cites (Situational Awareness).'
+    ]);
+  });
+  it('rejects a competency the simulator does not observe, or one not in the framework', () => {
+    const d = good(); d.observations[0].competency = 'Teamwork'; d.next_focus[0].competency = 'Charm';
+    expect(errorsOf(d)).toEqual([expect.stringMatching(/^Observation 1: competency must be one of: Situational Awareness, /), expect.stringMatching(/^Next focus 1: competency must be one of: /)]);
+  });
+  it('rejects a strength that cites a finding', () => {
+    const d = good(); d.strengths[0].evidence = ['F3'];
+    expect(errorsOf(d)).toEqual(['Strength 1: "F3" is a finding; a strength cites the events, clearances or injects that went well.']);
+  });
+  it('rejects scores, ratings and percentages anywhere', () => {
+    for (const s of ['Overall score: good.', 'Rated satisfactory.', '7/10 for separation.', 'Met 85% of the objectives.', 'Grade B session.', 'Scored low on scan.', 'Four out of 5 met.'.replace('Four', '4')]) {
+      const d = good(); d.summary = s;
+      expect(errorsOf(d), s).toEqual([expect.stringMatching(/^summary: no scores, ratings or percentages/)]);
+    }
+    const d = good(); d.observations[0].text = 'Separation was lost; climb rate and 5 NM / 1000 ft minima were not kept, 2 of 3 requests answered.';
+    expect(validateDebrief(d, ctx)).toEqual({ ok: true }); // a climb rate, minima and counts in words are not scores
+  });
+  it('rejects the trainee\'s or instructor\'s name', () => {
+    const d = good(); d.summary = 'ana pop lost separation once.'; d.next_focus[0].text = 'I. Ionescu should brief STCA.';
+    expect(errorsOf(d)).toEqual(['summary: names a person; refer to "the trainee" instead.', 'Next focus 1: names a person; refer to "the trainee" instead.']);
+  });
+  it('rejects a wrong shape: not an object, missing or unknown fields, too long, too many', () => {
+    expect(errorsOf([])).toEqual(['The answer must be a JSON object.']);
+    const { strengths, ...noStrengths } = good();
+    expect(errorsOf({ ...noStrengths, score: 7 })).toEqual(['Unknown field "score": only summary, observations, strengths and next_focus.', 'strengths must be a list.']);
+    expect(errorsOf({ ...good(), summary: 'x'.repeat(DEBRIEF_LIMITS.summaryChars + 1) })).toEqual([`summary is longer than ${DEBRIEF_LIMITS.summaryChars} characters.`]);
+    expect(errorsOf({ ...good(), next_focus: Array(DEBRIEF_LIMITS.items + 1).fill(good().next_focus[0]) })).toEqual([`next_focus has more than ${DEBRIEF_LIMITS.items} items.`]);
+    const d = good(); d.observations[0].rating = 3; d.observations[1].text = ' ';
+    expect(errorsOf(d)).toEqual(['Observation 1: unknown field "rating".', 'Observation 2: text must be text.']);
+  });
+  it('findings need at least one observation; a session without findings may have none', () => {
+    expect(errorsOf({ ...good(), observations: [] })).toEqual(['There are findings, so there must be at least one observation explaining them.']);
+    const clean = { ...structuredClone(fixture), timeline: [], clearances: [], alerts: [], injects: [] };
+    const c = debriefContext(clean, { pseudonym: 'T-test' });
+    expect(c.findingIds.size).toBe(0);
+    expect(validateDebrief({ summary: 'No findings in this session.', observations: [], strengths: [], next_focus: [] }, c)).toEqual({ ok: true });
+  });
+  it('parseDebrief: JSON or a plain error', () => {
+    expect(parseDebrief('{"a":1}')).toEqual({ ok: true, value: { a: 1 } });
+    expect(parseDebrief('Here is the debrief: {').errors[0]).toMatch(/^The answer is not valid JSON/);
+  });
+});
+
+describe('debrief tools', () => {
+  const call = (name, input) => JSON.parse(ctx.run(name, input).content);
+
+  it('five read-only tools, strict, with closed schemas', () => {
+    expect(DEBRIEF_TOOLS.map(t => t.name)).toEqual(['list_findings', 'get_events', 'get_clearances', 'get_aircraft', 'get_grading']);
+    for (const t of DEBRIEF_TOOLS) expect(t).toMatchObject({ strict: true, input_schema: { type: 'object', additionalProperties: false } });
+  });
+  it('list_findings: every finding with its ids, measured value, limit and competency', () => {
+    const fs = call('list_findings', {});
+    expect(fs.map(f => f.id)).toEqual(findingsOf(fixture).map(f => f.id));
+    expect(fs[0]).toMatchObject({ id: 'F1', time: '01:00', type: 'stca_unresolved', competency: 'Separation & Conflict Resolution', rests_on: ['S1', 'C4', 'E4'], measured: { value: 40, unit: 's' } });
+  });
+  it('get_events: the timeline between two times, both included; a bad range is an error', () => {
+    expect(call('get_events', { from: 180, to: 192 }).map(e => [e.id, e.time, e.kind])).toEqual([['E3', '03:00', 'info'], ['E4', '03:01', 'alert'], ['E5', '03:12', 'warning'], ['E6', '03:12', 'warning']]);
+    expect(call('get_events', { from: 200, to: 100 })).toEqual({ error: 'from and to must be whole seconds, 0 <= from <= to.' });
+    expect(ctx.run('get_events', { from: -1, to: 5 }).ok).toBe(false);
+  });
+  it('get_clearances: one aircraft\'s clearances with how each ended', () => {
+    expect(call('get_clearances', { callsign: 'THY2799' }).map(c => [c.id, c.text, c.result])).toEqual([['C1', 'assume', 'ok'], ['C2', 'climb FL360', 'blocked'], ['C3', 'climb FL360', 'ok']]);
+    expect(call('get_clearances', { callsign: 'XXX1' })).toEqual({ error: 'No clearances for XXX1 in this record.' });
+  });
+  it('get_aircraft: events, clearances, STCA alerts with the response time, injects and findings', () => {
+    const a = call('get_aircraft', { callsign: 'UAE1839' });
+    expect(a.events.map(e => e.id)).toEqual(['E4', 'E9', 'E11']);
+    expect(a.clearances.map(c => c.id)).toEqual(['C4']);
+    expect(a.stca_alerts).toEqual([{ id: 'S1', with: 'ROT344', start: '01:00', predicted: '01:00', separation_lost: '03:01', ended: '05:44', closest_nm: 0.08, closest_ft: 300, our_traffic: true, response_s: 40, response_clearance: 'C4' }]);
+    expect(a.injects).toEqual(['I2']);
+    expect(a.findings).toEqual(['F1', 'F5', 'F10']);
+    expect(call('get_aircraft', { callsign: 'NOPE1' })).toEqual({ error: 'NOPE1 is not in this record.' });
+  });
+  it('get_grading: an inject with its objective, result and timeline events', () => {
+    const g = call('get_grading', { inject: 'I5' });
+    expect(g).toMatchObject({ id: 'I5', type: 'COORD_REQUEST', fired: '18:00', acts_on: 'WZZ605', objective: 'Answered within 60 s, and the aircraft leaves at the agreed level', result: { state: 'not met', t: 85 } });
+    expect(g.events.map(e => e.id)).toEqual(['E16', 'E18']);
+    expect(call('get_grading', { inject: 'I9' })).toEqual({ error: 'No inject I9; the injects are I1, I2, I3, I4, I5, I6.' });
+  });
+  it('an alert with no response and still open at the end; an inject with no target or result; a record with no names or injects', () => {
+    expect(call('get_aircraft', { callsign: 'LOT688' }).stca_alerts).toEqual([{ id: 'S5', with: 'DLH65', start: '15:00', predicted: '15:00', separation_lost: null, ended: '17:10', closest_nm: null, closest_ft: null, our_traffic: true, response_s: null, response_clearance: null }]);
+    expect(call('get_aircraft', { callsign: 'SWR20' }).stca_alerts[0]).toMatchObject({ ended: 'after the session', response_s: 70 });
+    const r = { ...structuredClone(fixture), trainee: '', instructor: '' };
+    r.injects[1] = { ...r.injects[1], target: null, result: null, status: 'pending', firedAt: null };
+    const c = debriefContext(r, { pseudonym: 'T-unnamed' });
+    expect(c.names).toEqual([]);
+    expect(c.overview.injects[1]).toMatchObject({ id: 'I2', status: 'pending', result: null });
+    expect(JSON.parse(c.run('get_grading', { inject: 'I2' }).content)).toMatchObject({ fired: null, acts_on: null, result: null });
+    expect(c.overview.objective).toBe(fixture.scenario.objective);
+    const none = debriefContext({ ...structuredClone(fixture), injects: [] }, { pseudonym: 'T-x' });
+    expect(JSON.parse(none.run('get_grading', { inject: 'I1' }).content)).toEqual({ error: 'No inject I1; the injects are none.' });
+    expect(JSON.parse(none.run('list_findings').content).length).toBeGreaterThan(0); // no input given
+  });
+  it('an unknown tool is an error result', () => {
+    expect(ctx.run('get_remarks', {})).toEqual({ ok: false, content: JSON.stringify({ error: 'Unknown tool get_remarks.' }) });
+  });
+  it('the overview: the session, statistics, injects and competency counts; the trainee as a pseudonymous id', () => {
+    expect(ctx.overview).toMatchObject({ trainee: 'T-test', session: { sector: 'ARGES (ARG)', minutes: 20 }, findings: 14, alert_log: 'recorded' });
+    expect(ctx.overview.competencies).toHaveLength(10);
+    expect(ctx.overview.objective).toBe('Help T-test keep the picture during a level bust.'); // a name typed in a text is replaced
+  });
+  it('never sent: names, remarks, snapshots, the record id, the date, the scenario title', () => {
+    const r = record();
+    r.snapshots = [{ t: 120, kind: 'inject', label: 'x', image: 'data:image/jpeg;base64,/9j/4AAQ', w: 8, h: 5 }];
+    const c = debriefContext(r, { pseudonym: 'T-test' });
+    const everything = JSON.stringify([c.overview, ...['list_findings', 'get_events', 'get_clearances', 'get_aircraft', 'get_grading'].flatMap(n => ['THY2799', 'UAE1839', 'ROT344', 'WZZ605'].map(cs => c.run(n, { from: 0, to: 9999, callsign: cs, inject: 'I2' }).content))]);
+    for (const s of ['Ana Pop', 'ANA POP', 'Ionescu', 'rushed', 'data:image', r.savedAt, r.id, '2026-11-12', 'Suggested for']) expect(everything, s).not.toContain(s);
+  });
+});
+
+describe('the agent loop, with a mocked client', () => {
+  const msg = (content, stop_reason = 'end_turn', usage = { input_tokens: 1000, output_tokens: 200 }) => ({ content, stop_reason, usage });
+  const text = d => msg([{ type: 'text', text: typeof d === 'string' ? d : JSON.stringify(d) }]);
+  const toolUse = (...calls) => msg(calls.map(([name, input], k) => ({ type: 'tool_use', id: `tu_${name}_${k}`, name, input })), 'tool_use');
+  const client = (...responses) => { const create = vi.fn(); for (const r of responses) create.mockResolvedValueOnce(r); return { beta: { messages: { create } } }; };
+  const run = c => runDebrief({ client: c, record: record(), pseudonym: 'T-test' });
+
+  it('reads the record through the tools, then answers; the answer is validated before it is returned', async () => {
+    const c = client(toolUse(['list_findings', {}], ['get_aircraft', { callsign: 'UAE1839' }]), toolUse(['get_events', { from: 60, to: 200 }]), text(good()));
+    const r = await run(c);
+    expect(r).toMatchObject({ ok: true, debrief: good(), attempts: 1, turns: 3 });
+    const calls = c.beta.messages.create.mock.calls.map(x => x[0]);
+    // both tool results go back in one user message, matched to their calls
+    const second = calls[1].messages;
+    expect(second.at(-1).content.map(b => [b.type, b.tool_use_id])).toEqual([['tool_result', 'tu_list_findings_0'], ['tool_result', 'tu_get_aircraft_1']]);
+    expect(JSON.parse(second.at(-1).content[1].content).findings).toEqual(['F1', 'F5', 'F10']);
+    expect(calls[2].messages.at(-1).content[0].content).toContain('"E4"');
+  });
+  it('every request: the model, the tools, the JSON schema, prompt caching, the refusal fallback', async () => {
+    const c = client(text(good()));
+    await run(c);
+    expect(c.beta.messages.create.mock.calls[0][0]).toMatchObject({
+      model: MODEL, max_tokens: 16000, tools: DEBRIEF_TOOLS, cache_control: { type: 'ephemeral' },
+      output_config: { effort: 'medium', format: { type: 'json_schema', schema: DEBRIEF_SCHEMA } },
+      betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default'
+    });
+    expect(MODEL).toBe('claude-opus-5-5');
+  });
+  it('a rejected answer gets one retry with the reasons; a corrected answer is accepted', async () => {
+    const bad = good(); bad.observations[0].evidence = ['F99']; bad.summary = 'Score: 6/10.';
+    const c = client(text(bad), text(good()));
+    const r = await run(c);
+    expect(r).toMatchObject({ ok: true, attempts: 2, turns: 2 });
+    const retry = c.beta.messages.create.mock.calls[1][0].messages.at(-1);
+    expect(retry.role).toBe('user');
+    expect(retry.content).toContain('Your debrief was rejected:');
+    expect(retry.content).toContain('"F99" is not a finding or an event in this record.');
+    expect(retry.content).toContain('no scores, ratings or percentages');
+  });
+  it('rejected twice: no debrief, the reasons are returned', async () => {
+    const bad = good(); bad.strengths[0].evidence = ['F1'];
+    const r = await run(client(text(bad), text('not json')));
+    expect(r.ok).toBe(false);
+    expect(r.attempts).toBe(LIMITS.retries + 1);
+    expect(r.errors[0]).toMatch(/^The answer is not valid JSON/);
+  });
+  it('a refusal, an answer cut off, or too many tool rounds: no debrief', async () => {
+    expect((await run(client({ ...msg([], 'refusal'), stop_details: { category: 'cyber' } }))).errors).toEqual(['Claude declined to write this debrief (cyber).']);
+    expect((await run(client(msg([{ type: 'text', text: '{"summ' }], 'max_tokens')))).errors).toEqual(['The answer was cut off at the token limit.']);
+    const loop = client(...Array(LIMITS.turns).fill(toolUse(['list_findings', {}])));
+    expect(await run(loop)).toMatchObject({ ok: false, turns: LIMITS.turns, errors: [`No answer after ${LIMITS.turns} rounds of tool calls.`] });
+  });
+  it('a bad tool call comes back as an error result, and the loop goes on', async () => {
+    const c = client(toolUse(['get_grading', { inject: 'I42' }]), text(good()));
+    expect((await run(c)).ok).toBe(true);
+    expect(c.beta.messages.create.mock.calls[1][0].messages.at(-1).content[0]).toMatchObject({ is_error: true });
+  });
+  it('nothing sent names the trainee or the instructor, or carries the remarks or snapshots', async () => {
+    const r = record(); r.snapshots = [{ t: 1, kind: 'los', label: 'x', image: 'data:image/jpeg;base64,/9j/4AAQ', w: 8, h: 5 }];
+    const c = client(toolUse(['list_findings', {}], ['get_aircraft', { callsign: 'ROT344' }], ['get_grading', { inject: 'I3' }]), text(good()));
+    await runDebrief({ client: c, record: r, pseudonym: 'T-test' });
+    const sent = JSON.stringify(c.beta.messages.create.mock.calls);
+    for (const s of ['Ana Pop', 'ANA POP', 'Ionescu', 'rushed', 'data:image', r.savedAt]) expect(sent, s).not.toContain(s);
+    expect(sent).toContain('T-test');
+  });
+  it('tokens and cost are added up over the requests', async () => {
+    const r = await run(client(toolUse(['list_findings', {}]), msg([{ type: 'text', text: JSON.stringify(good()) }], 'end_turn', { input_tokens: 2000, cache_read_input_tokens: 10000, cache_creation_input_tokens: 500, output_tokens: 800 })));
+    expect(r.usage).toEqual({ input: 3000, cacheWrite: 500, cacheRead: 10000, output: 1000 });
+    expect(r.cost).toBeCloseTo((3000 * 4 + 500 * 5 + 10000 * 0.4 + 1000 * 20) / 1e6, 10);
+    expect(costOf({ input: 1e6, cacheWrite: 0, cacheRead: 0, output: 0 })).toBe(4);
+  });
+});
+
+describe('pseudonym and where the key may be', () => {
+  it('the same trainee gets the same id whatever the case and spacing; a salt changes it; no name gives T-unnamed', () => {
+    expect(pseudonymOf('Ana Pop')).toMatch(/^T-[0-9a-f]{8}$/);
+    expect(pseudonymOf('  ANA   pop ')).toBe(pseudonymOf('Ana Pop'));
+    expect(pseudonymOf('Ana Pop', 'other salt')).not.toBe(pseudonymOf('Ana Pop'));
+    expect(pseudonymOf('Ion Rusu')).not.toBe(pseudonymOf('Ana Pop'));
+    expect(pseudonymOf('')).toBe('T-unnamed');
+  });
+  it('nothing under src/ uses the API or a key; the SDK is only in the CLI, which reads ANTHROPIC_API_KEY', () => {
+    for (const f of fs.readdirSync(new URL('../../src/', import.meta.url), { recursive: true }).filter(f => /\.js$/.test(f))) {
+      const s = read(`src/${f}`);
+      expect(s, f).not.toMatch(/@anthropic-ai\/sdk|ANTHROPIC_API_KEY|sk-ant-/);
+    }
+    expect(read('scripts/debrief-lib.mjs')).not.toMatch(/@anthropic-ai\/sdk|sk-ant-/);
+    expect(read('scripts/debrief.mjs')).toMatch(/import Anthropic from '@anthropic-ai\/sdk'/);
+    expect(read('scripts/debrief.mjs')).not.toMatch(/sk-ant-/);
+    expect(read('package.json')).toMatch(/"debrief": "node scripts\/debrief\.mjs"/);
+  });
+});
