@@ -76,6 +76,7 @@ async function prepare(page, minSeconds) {
 
 async function screenshots(browser) {
   const page = await browser.newPage({ viewport: VIEW, deviceScaleFactor: 1 });
+  await page.addInitScript(() => localStorage.setItem('atc.mode', 'instructor')); // everything shown
   await page.goto(URL);
   await page.locator('#difficulty').selectOption('advanced'); // Romania, ARGES by default
   await prepare(page, 120);
@@ -85,6 +86,7 @@ async function screenshots(browser) {
 
 async function gif(browser) {
   const page = await browser.newPage({ viewport: VIEW, deviceScaleFactor: 1 });
+  await page.addInitScript(() => localStorage.setItem('atc.mode', 'instructor')); // everything shown
   await page.goto(URL);
   await page.locator('#difficulty').selectOption('advanced');
   await page.locator('#pausedStart').click();
