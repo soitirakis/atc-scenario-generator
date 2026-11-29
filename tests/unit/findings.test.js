@@ -6,7 +6,7 @@ import { Sim, TYPES, ROUTINE, SEPARATION } from '../../src/sim.js';
 import { buildLocalScenario } from '../../src/scenario.js';
 import { buildRecord, validateRecord, upgradeRecord } from '../../src/records.js';
 import { COMPETENCY_NAMES, COMPETENCIES, NOT_OBSERVED } from '../../src/competencies.js';
-import { findingsOf, validateFindings, competencySummary, quantity, typeWords, FINDINGS, FINDING_TYPES, RESPONSE_LIMITS } from '../../src/findings.js';
+import { findingsOf, validateFindings, competencySummary, alertResponses, summaryWords, quantity, typeWords, FINDINGS, FINDING_TYPES, RESPONSE_LIMITS } from '../../src/findings.js';
 
 // tests/fixtures/findings-record.json: a version 3 record (ARGES, 20 min, seed 4127) with its header
 // and scenario from session-record.json and hand-written events, clearances, injects and STCA alerts,
@@ -14,7 +14,7 @@ import { findingsOf, validateFindings, competencySummary, quantity, typeWords, F
 // finding and one that does not.
 //
 //   id   t     type                     rests on    aircraft            measured        limit
-//   F1   60    stca_unresolved          S1 E4       ROT344 UAE1839      121 s (60->181) 120 s; ends in the loss at 181
+//   F1   60    stca_unresolved          S1 C4 E4    ROT344 UAE1839      40 s            60 s  (cleared in time, but separation lost at 181)
 //   F2   61    late_assume              E1 C1       THY2799             70 s            60 s  (marked at 61 = called at 0 + 60 + 1; assumed at 70)
 //   F3   75    say_again                C2          THY2799             -               -     ("blocked": climb FL360 on a busy frequency)
 //   F4   94    late_assume              E2          WZZ206              -               60 s  (never assumed)
@@ -22,24 +22,33 @@ import { findingsOf, validateFindings, competencySummary, quantity, typeWords, F
 //   F6   192   late_transfer            E5          THY2605             -               -
 //   F7   192   wrong_xfl                E6          THY2605             FL340           FL110 (no transfer clearance at 192)
 //   F8   302   inject_objective_missed  I1 E7       THY2605 ROT344      122 s           CB cell: no response time limit
-//   F9   400   wrong_xfl                E8 C5       THY1146             FL240           FL350
+//   F9   400   wrong_xfl                E8 C6       THY1146             FL240           FL350
 //   F10  661   late_response            I2 E11      UAE1839             - (none)        60 s  (level bust, not re-cleared)
 //   F11  750   inject_objective_missed  I3 E13      ROT344 WZZ605       20 s            ack within 30 s was met; the STCA was not
-//   F12  900   stca_unresolved          S4          DLH65 LOT688        130 s (900->1030) 120 s
-//   F13  1060  stca_unresolved          S5          BAW10 SWR20         140 s (to the end, 1200) 120 s
+//   F12  900   stca_unresolved          S5          DLH65 LOT688        - (none)        60 s  (still showing at 960, ends 1030)
+//   F13  1060  stca_unresolved          S6 C10      BAW10 SWR20         70 s            60 s  (SWR20 turn heading 200 at 1130)
 //   F14  1165  late_response            I5 E18      WZZ605              85 s            60 s
 //
-// No finding: S2 (90 s, resolved), S3 (not our traffic), C4 (the pseudo-pilot's own "say again"),
-// C9 ("unable"), I4 (met), I6 (still pending), the late assume of THY2799 counted once.
+// STCA response time: from the alert's start to the first clearance to either aircraft that went
+// through and moves an aircraft (not an assume, transfer, acknowledgement; not "say again" or "unable").
+// No finding:
+//   S2 (KLM5 / AUA7, 300-330): no clearance, but it ended after 30 s, before the limit, with no loss;
+//   S3 (THY2536 / WZZ605, 500-620): C7 climb FL370 after 10 s, still showing at 120 s: answered in time;
+//   S4: not our traffic; C5: the pseudo-pilot's own "say again"; C12: "unable"; I4 met; I6 pending.
 //
-// Per competency (FINDINGS.summary order), findings and the injects graded for it:
-//   Situational Awareness            3: late_assume x2, late_response (level bust)      injects 0 met, 1 not met (I2)
-//   Separation & Conflict Resolution 4: stca_unresolved x3, los                          injects none
-//   Traffic & Capacity Management    0                                                   injects none
-//   Communication                    1: say_again                                        injects none
-//   Coordination                     4: late_transfer, wrong_xfl x2, late_response (I5) injects 0 met, 1 not met (I5; I6 pending)
-//   Management of Non-routine Sit.   2: inject_objective_missed x2 (I1, I3)              injects 0 met, 2 not met
-//   Workload Management              0                                                   injects 1 met (I4)
+// Per competency, the ten names in order. Findings by their competency; inject objectives counted
+// for every competency the inject type exercises (COMPETENCIES, as in the exercise brief):
+//   Situational Awareness              3 (late_assume 2, late_response 1)     I2 not met, I6 pending: 0 met, 1 not met, 1 not graded
+//   Traffic & Capacity Management      0                                      I4 met, I5 not met, I6: 1 met, 1 not met, 1 not graded
+//   Separation & Conflict Resolution   4 (stca_unresolved 3, los 1)           I1 I2 I3 not met, I4 met, I6: 1 met, 3 not met, 1 not graded
+//   Communication                      1 (say_again)                          none
+//   Coordination                       4 (late_transfer 1, wrong_xfl 2, late_response 1)   I5 not met, I6: 0 met, 1 not met, 1 not graded
+//   Management of Non-routine Sit.     2 (inject_objective_missed 2)          I1 I3 not met: 0 met, 2 not met
+//   Problem Solving & Decision Making  0                                      I1 I3 not met: 0 met, 2 not met
+//   Workload Management                0                                      I1 not met, I4 met: 1 met, 1 not met
+//   Teamwork, Self-Management & Continuous Development: not observed by the simulator
+// Every other competency is exercised here; one with no findings and no objectives would be
+// "not exercised in this session" (tested on a record without injects).
 const fixture = JSON.parse(fs.readFileSync(new URL('../fixtures/findings-record.json', import.meta.url), 'utf8'));
 const C = loadCountry(RO), countries = { RO: C };
 const F = findingsOf(fixture);
@@ -59,10 +68,8 @@ describe('settings and maps', () => {
     expect(Object.keys(FINDINGS.competency).sort()).toEqual(own.sort());
     expect(Object.keys(FINDINGS.injectCompetency).sort()).toEqual(Object.keys(TYPES).sort());
   });
-  it('every competency is one of the seven in the summary, from the ICAO names, never an unobserved one', () => {
-    expect(FINDINGS.summary).toEqual(['Situational Awareness', 'Separation & Conflict Resolution', 'Traffic & Capacity Management', 'Communication', 'Coordination', 'Management of Non-routine Situations', 'Workload Management']);
+  it('every finding competency is one of the ICAO names, never an unobserved one', () => {
     for (const c of [...Object.values(FINDINGS.competency), ...Object.values(FINDINGS.injectCompetency)]) {
-      expect(FINDINGS.summary).toContain(c);
       expect(COMPETENCY_NAMES).toContain(c);
       expect(NOT_OBSERVED).not.toContain(c);
     }
@@ -78,7 +85,7 @@ describe('settings and maps', () => {
 describe('findings from the fixture record', () => {
   it('the fourteen findings worked out in the header, in time order', () => {
     expect(F.map(row)).toEqual([
-      ['F1', 60, 'stca_unresolved', 'S1 E4', 'ROT344 UAE1839'],
+      ['F1', 60, 'stca_unresolved', 'S1 C4 E4', 'ROT344 UAE1839'],
       ['F2', 61, 'late_assume', 'E1 C1', 'THY2799'],
       ['F3', 75, 'say_again', 'C2', 'THY2799'],
       ['F4', 94, 'late_assume', 'E2', 'WZZ206'],
@@ -86,11 +93,11 @@ describe('findings from the fixture record', () => {
       ['F6', 192, 'late_transfer', 'E5', 'THY2605'],
       ['F7', 192, 'wrong_xfl', 'E6', 'THY2605'],
       ['F8', 302, 'inject_objective_missed', 'I1 E7', 'THY2605 ROT344'],
-      ['F9', 400, 'wrong_xfl', 'E8 C5', 'THY1146'],
+      ['F9', 400, 'wrong_xfl', 'E8 C6', 'THY1146'],
       ['F10', 661, 'late_response', 'I2 E11', 'UAE1839'],
       ['F11', 750, 'inject_objective_missed', 'I3 E13', 'ROT344 WZZ605'],
-      ['F12', 900, 'stca_unresolved', 'S4', 'DLH65 LOT688'],
-      ['F13', 1060, 'stca_unresolved', 'S5', 'BAW10 SWR20'],
+      ['F12', 900, 'stca_unresolved', 'S5', 'DLH65 LOT688'],
+      ['F13', 1060, 'stca_unresolved', 'S6 C10', 'BAW10 SWR20'],
       ['F14', 1165, 'late_response', 'I5 E18', 'WZZ605']
     ]);
   });
@@ -100,7 +107,7 @@ describe('findings from the fixture record', () => {
   it('each finding has its label, competency and a sentence', () => {
     for (const f of F) {
       expect(f.label).toBe(FINDING_TYPES[f.type]);
-      expect(FINDINGS.summary).toContain(f.competency);
+      expect(COMPETENCY_NAMES).toContain(f.competency);
       expect(f.text).toMatch(/^.+\.$/);
     }
   });
@@ -132,7 +139,7 @@ describe('findings from the fixture record', () => {
   describe('wrong_xfl', () => {
     it('fail: the cleared level at transfer against the agreed exit level, with the transfer clearance when there is one', () => {
       expect(F[6]).toMatchObject({ measured: { value: 340, unit: 'FL' }, limit: { value: 110, unit: 'FL' }, refs: ['E6'] });
-      expect(F[8]).toMatchObject({ measured: { value: 240, unit: 'FL' }, limit: { value: 350, unit: 'FL' }, refs: ['E8', 'C5'] });
+      expect(F[8]).toMatchObject({ measured: { value: 240, unit: 'FL' }, limit: { value: 350, unit: 'FL' }, refs: ['E8', 'C6'] });
       expect(F[8].text).toBe('THY1146 transferred at FL240; the agreed exit level was FL350.');
     });
     it('pass: a transfer at the agreed level has no mark', () => {
@@ -159,16 +166,58 @@ describe('findings from the fixture record', () => {
   });
 
   describe('stca_unresolved', () => {
-    it('fail: a prediction that ends in a loss, one shown 130 s, one still shown at the end after 140 s', () => {
-      expect(byType(F, 'stca_unresolved').map(f => [f.refs[0], f.measured.value])).toEqual([['S1', 121], ['S4', 130], ['S5', 140]]);
-      expect(F[0].text).toBe('STCA predicted ROT344 / UAE1839 121 s before separation was lost.');
-      expect(F[11].text).toBe('STCA predicted DLH65 / LOT688 for 130 s without it being resolved (limit 120 s).');
+    // an alert on our traffic from 0 to `end` (null: still showing at the end, 1200), with clearances [t, cs, text, result]
+    const one = (end, clearances = [], losAt = null) => {
+      const r = copy();
+      r.alerts = [{ id: 'S1', a: 'AAA1', b: 'BBB2', t: 600, predAt: 600, losAt, end, minNM: losAt === null ? null : 3, minFt: losAt === null ? null : 500, vminFt: 1000, ours: true }];
+      r.clearances = clearances.map(([t, cs, text, result = 'ok'], k) => ({ id: `C${k + 1}`, t: 600 + t, cs, text, result }));
+      r.timeline = losAt === null ? [] : [{ id: 'E1', t: losAt, text: 'Loss of separation AAA1 / BBB2', cls: 'a' }];
+      r.injects = [];
+      return byType(findingsOf(r), 'stca_unresolved');
+    };
+    it('the response time is the alert start to the first clearance to either aircraft, shown in the finding', () => {
+      expect(byType(F, 'stca_unresolved').map(f => [f.refs.join(' '), f.measured && f.measured.value])).toEqual([['S1 C4 E4', 40], ['S5', null], ['S6 C10', 70]]);
+      expect(F[0].text).toBe('STCA ROT344 / UAE1839: first clearance after 40 s (UAE1839 descend FL300); separation was lost at 03:01.');
+      expect(F[11].text).toBe('STCA DLH65 / LOT688: no clearance to either aircraft within 60 s.');
+      expect(F[12].text).toBe('STCA BAW10 / SWR20: first clearance after 70 s (SWR20 turn heading 200), limit 60 s.');
+      expect(F[12].limit).toEqual({ value: 60, unit: 's', source: 'FINDINGS.stcaResponseS' });
     });
-    it('pass: resolved within the limit (S2, 90 s), or not our traffic (S3)', () => {
-      expect(F.some(f => f.refs.includes('S2') || f.refs.includes('S3'))).toBe(false);
+    it('pass: a good clearance at 10 s, alert still showing at 120 s: no finding', () => {
+      expect(one(720, [[10, 'BBB2', 'climb FL370']])).toEqual([]);
+      expect(F.some(f => f.refs.includes('S3'))).toBe(false); // the same case in the fixture
     });
-    it('the limit is a setting: at 150 s only the one ending in a loss is left', () => {
-      expect(byType(findingsOf(fixture, { stcaUnresolvedS: 150 }), 'stca_unresolved').map(f => f.refs[0])).toEqual(['S1']);
+    it('pass: a clearance right at the limit (60 s)', () => {
+      expect(one(null, [[60, 'AAA1', 'turn heading 090']])).toEqual([]);
+    });
+    it('pass: no clearance, but the alert ended before the limit with no loss', () => {
+      expect(one(630)).toEqual([]);
+      expect(F.some(f => f.refs.includes('S2'))).toBe(false);
+    });
+    it('fail: no clearance within 60 s while the alert still shows (ended later, or still showing at the end)', () => {
+      expect(one(700).map(f => f.measured)).toEqual([null]);
+      expect(one(null).map(f => f.measured)).toEqual([null]);
+    });
+    it('fail: the first clearance after the limit (61 s)', () => {
+      expect(one(null, [[61, 'AAA1', 'turn heading 090']]).map(f => f.measured.value)).toEqual([61]);
+    });
+    it('what is not a response: an assume or a transfer, a clearance that did not go through, one to another aircraft', () => {
+      expect(one(null, [[5, 'AAA1', 'assume'], [6, 'BBB2', 'transfer at FL350'], [7, 'AAA1', 'climb FL370', 'blocked'], [8, 'CCC3', 'climb FL370'], [9, 'BBB2', 'descend FL300', 'unable']]).map(f => [f.refs.join(' '), f.measured])).toEqual([['S1', null]]);
+    });
+    it('fail: a loss of separation, even after a clearance in time; and with no clearance at all', () => {
+      expect(one(900, [[10, 'AAA1', 'turn heading 090']], 700).map(f => [f.refs.join(' '), f.measured.value, f.text])).toEqual([['S1 C1 E1', 10, 'STCA AAA1 / BBB2: first clearance after 10 s (AAA1 turn heading 090); separation was lost at 11:40.']]);
+      expect(one(640, [], 620).map(f => f.text)).toEqual(['STCA AAA1 / BBB2: no clearance to either aircraft; separation was lost at 10:20.']);
+    });
+    it('pass: not our traffic (S4)', () => {
+      expect(F.some(f => f.refs.includes('S4'))).toBe(false);
+      expect(alertResponses(fixture).map(x => x.alert.id)).toEqual(['S1', 'S2', 'S3', 'S5', 'S6']);
+    });
+    it('the limit is a setting: at 75 s the clearance after 70 s is in time', () => {
+      expect(byType(findingsOf(fixture, { stcaResponseS: 75 }), 'stca_unresolved').map(f => f.refs[0])).toEqual(['S1', 'S5']);
+    });
+    it('every alert on our traffic has its response, also within the limit', () => {
+      expect(alertResponses(fixture).map(x => [x.alert.id, x.response && x.response.s, x.response && x.response.clearance.id])).toEqual([
+        ['S1', 40, 'C4'], ['S2', null, null], ['S3', 10, 'C7'], ['S5', null, null], ['S6', 70, 'C10']
+      ]);
     });
   });
 
@@ -178,7 +227,7 @@ describe('findings from the fixture record', () => {
     });
     it('pass: the pseudo-pilot\'s own "say again", "unable" and clearances that went through are not findings', () => {
       expect(byType(F, 'say_again')).toHaveLength(1);
-      expect(byType(findingsOf(fixture, { sayAgainResults: ['blocked', 'say again'] }), 'say_again').map(f => f.refs[0])).toEqual(['C2', 'C4']);
+      expect(byType(findingsOf(fixture, { sayAgainResults: ['blocked', 'say again'] }), 'say_again').map(f => f.refs[0])).toEqual(['C2', 'C5']);
     });
   });
 
@@ -231,21 +280,38 @@ describe('validateFindings', () => {
 });
 
 describe('per-competency summary', () => {
-  it('counts the findings and the graded injects per competency, as worked out in the header; no score', () => {
+  it('the ten names in the exercise brief\'s order, with findings, inject objectives and status, as worked out in the header; no score', () => {
     const s = competencySummary(F, fixture);
-    expect(s.map(c => [c.name, c.findings, c.injectsMet, c.injectsNotMet])).toEqual([
-      ['Situational Awareness', 3, 0, 1],
-      ['Separation & Conflict Resolution', 4, 0, 0],
-      ['Traffic & Capacity Management', 0, 0, 0],
-      ['Communication', 1, 0, 0],
-      ['Coordination', 4, 0, 1],
-      ['Management of Non-routine Situations', 2, 0, 2],
-      ['Workload Management', 0, 1, 0]
+    expect(s.map(c => c.name)).toEqual(COMPETENCY_NAMES);
+    expect(s.map(c => [c.status, c.findings, c.injects, c.injectsMet, c.injectsNotMet])).toEqual([
+      ['exercised', 3, 2, 0, 1],
+      ['exercised', 0, 3, 1, 1],
+      ['exercised', 4, 5, 1, 3],
+      ['exercised', 1, 0, 0, 0],
+      ['exercised', 4, 2, 0, 1],
+      ['exercised', 2, 2, 0, 2],
+      ['exercised', 0, 2, 0, 2],
+      ['exercised', 0, 2, 1, 1],
+      ['not observed', 0, 0, 0, 0],
+      ['not observed', 0, 0, 0, 0]
     ]);
     expect(s[0].byType).toEqual({ late_assume: 2, late_response: 1 });
-    expect(s[1].byType).toEqual({ stca_unresolved: 3, los: 1 });
-    expect(Object.keys(s[0]).sort()).toEqual(['byType', 'findings', 'injectsMet', 'injectsNotMet', 'name']);
+    expect(s[2].byType).toEqual({ stca_unresolved: 3, los: 1 });
+    expect(Object.keys(s[0]).sort()).toEqual(['byType', 'findings', 'injects', 'injectsMet', 'injectsNotMet', 'name', 'status']);
     expect(s.reduce((n, c) => n + c.findings, 0)).toBe(F.length);
+  });
+  it('in words: findings and objectives, or the status', () => {
+    const s = competencySummary(F, fixture);
+    expect(summaryWords(s[0])).toEqual({ findings: '3 findings (late assume 2, late response 1)', objectives: '0 met, 1 not met, 1 not graded' });
+    expect(summaryWords(s[3])).toEqual({ findings: '1 finding (clearance on a busy frequency 1)', objectives: 'none' });
+    expect(summaryWords(s[8])).toEqual({ status: 'not observed by the simulator' });
+  });
+  it('a competency with no findings and no inject objectives in the session: not exercised in this session', () => {
+    const r = copy(); r.injects = []; r.clearances = r.clearances.filter(c => c.result !== 'blocked');
+    const s = competencySummary(findingsOf(r), r);
+    expect(s.filter(c => c.status === 'not exercised').map(c => c.name)).toEqual(['Traffic & Capacity Management', 'Communication', 'Management of Non-routine Situations', 'Problem Solving & Decision Making', 'Workload Management']);
+    expect(summaryWords(s[1])).toEqual({ status: 'not exercised in this session' });
+    expect(s.filter(c => c.status === 'not observed').map(c => c.name)).toEqual(NOT_OBSERVED);
   });
 });
 

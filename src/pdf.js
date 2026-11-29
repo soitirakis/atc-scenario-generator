@@ -4,7 +4,7 @@ import { jsPDF } from 'jspdf';
 import { statRows, summary } from './records.js';
 import { fmtT } from './geo.js';
 import { TYPES } from './sim.js';
-import { findingsOf, competencySummary, quantity, typeWords } from './findings.js';
+import { findingsOf, competencySummary, quantity, summaryWords, alertResponses, alertWords } from './findings.js';
 import { upgradeRecord } from './records.js';
 
 export const TRAINING_MARK = 'Training aid, not an official assessment';
@@ -143,7 +143,7 @@ export function buildDebriefPdf(rec, o = {}) {
   const ccols = [['Competency', 62], ['Findings', 82], ['Inject objectives', 36]];
   room(8); font(8, 'bold', MUTED); { let x = M; for (const [t, w] of ccols) { doc.text(t.toUpperCase(), x, y + 3); x += w; } } y += 5.5;
   for (const c of competencySummary(findings, rv3)) {
-    const cells = [c.name, c.findings ? `${c.findings} (${Object.entries(c.byType).map(([t, n]) => `${typeWords(t)} ${n}`).join(', ')})` : '0', c.injectsMet + c.injectsNotMet ? `${c.injectsMet} met, ${c.injectsNotMet} not met` : '—'];
+    const w = summaryWords(c), cells = w.status ? [c.name, w.status, ''] : [c.name, w.findings, w.objectives];
     const wrapped = cells.map((t, k) => lines(t, ccols[k][1] - 2)), h = Math.max(...wrapped.map(w => w.length)) * lh(8.5) + 1;
     room(h);
     let x = M; wrapped.forEach((w, k) => { font(8.5); doc.text(w, x, y + 3); x += ccols[k][1]; });
@@ -151,14 +151,16 @@ export function buildDebriefPdf(rec, o = {}) {
   }
   para('Counts from the findings and the inject grading only; no score.', 8, 'italic', MUTED);
 
-  // the clearances and STCA alerts the findings cite (timeline events and injects carry their ids where they are listed)
-  const cited = new Set(findings.flatMap(f => f.refs));
-  const cClr = rv3.clearances.filter(c => cited.has(c.id)), cAl = rv3.alerts.filter(a => cited.has(a.id));
-  if (cClr.length || cAl.length) {
-    y += 2; para('Cited clearances and STCA alerts', 10, 'bold');
-    const at = t => (t === null ? '—' : fmtT(t));
+  // the clearances the findings cite, and every STCA alert on our traffic (and any other one cited) with its response
+  const cited = new Set(findings.flatMap(f => f.refs)), responses = new Map(alertResponses(rv3).map(x => [x.alert.id, x.response]));
+  const cClr = rv3.clearances.filter(c => cited.has(c.id)), cAl = rv3.alerts.filter(a => a.ours || cited.has(a.id));
+  if (cClr.length) {
+    y += 2; para('Cited clearances', 10, 'bold');
     for (const c of cClr) para(`${c.id}  ${fmtT(c.t)}  ${c.cs} ${c.text} (${c.result})`, 8.5, 'normal', INK, M + 2, CW - 2);
-    for (const a of cAl) para(`${a.id}  ${a.a} / ${a.b}: predicted ${at(a.predAt)}, separation lost ${at(a.losAt)}, ended ${a.end === null ? 'after the session' : at(a.end)}${a.minNM === null ? '' : `, closest ${a.minNM} NM / ${a.minFt} ft`}${a.ours ? '' : ', not our traffic'}`, 8.5, 'normal', INK, M + 2, CW - 2);
+  }
+  if (cAl.length) {
+    y += 2; para('STCA alerts on your traffic, with the response time', 10, 'bold');
+    for (const a of cAl) para(alertWords(a, responses.get(a.id) || null), 8.5, 'normal', INK, M + 2, CW - 2);
   }
 
   heading('Debrief statistics');

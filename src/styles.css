@@ -216,6 +216,7 @@ body:not([data-role="solo"]) .solo-only, body[data-role="trainee"] .not-trainee,
 .find-c { color: var(--muted); font-size: 11.5px; }
 .find-comp { margin: 0; padding-left: 18px; font-size: 12.5px; line-height: 1.45; }
 .find-comp b { font-weight: 600; }
+.find-comp .find-off { color: var(--muted); }
 .find-m { font-family: var(--f-data); font-size: 11.5px; color: var(--muted); }
 .deb-tl { max-height: 180px; overflow-y: auto; font-size: 12.5px; line-height: 1.5; }
 .deb-tl b { font-family: var(--f-data); font-variant-numeric: tabular-nums; color: var(--muted); margin-right: 6px; }

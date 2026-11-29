@@ -4,10 +4,11 @@
 // alerts S in the record), aircraft, measured, limit, competency, text }. Measured values and limits
 // come only from the record and from GRADING, ROUTINE, SEPARATION and CIVMIL; nothing is scored.
 import { TYPES, GRADING, ROUTINE, SEPARATION, CIVMIL } from './sim.js';
-import { COMPETENCY_NAMES, COMPETENCIES } from './competencies.js';
+import { COMPETENCY_NAMES, COMPETENCIES, NOT_OBSERVED } from './competencies.js';
 import { upgradeRecord, ID_PREFIX } from './records.js';
+import { fmtT } from './geo.js';
 
-const [SA, TCM, SEP, COM, CRD, NRS, , WLM] = COMPETENCY_NAMES;
+const [SA, , SEP, COM, CRD, NRS, , WLM] = COMPETENCY_NAMES;
 
 export const FINDING_TYPES = {
   late_assume: 'Late assume',
@@ -23,11 +24,13 @@ export const FINDING_TYPES = {
 /**
  * competency: the competency of each finding type; the two inject types take injectCompetency of
  * the inject's type instead, one of that type's COMPETENCIES.
- * stcaUnresolvedS: an STCA prediction involving our traffic still showing after this long is not
- * resolved; one that ends in a loss of separation never is.
+ * stcaResponseS: an STCA alert on our traffic needs a clearance to either aircraft within this long
+ * from the alert's start. Not resolved: no such clearance while the alert still shows at the limit,
+ * or a loss of separation (whatever the response). An alert that ends before the limit without a
+ * clearance and without a loss is not a finding.
+ * notResponse: clearances that do not count as a response to an alert (they move no aircraft).
  * sayAgainResults: clearance results that are the trainee's "say again" (a clearance on a busy
  * frequency); the pseudo-pilot's own "say again" is the instructor's, so it is not one.
- * summary: the competencies in the per-competency summary, the ones the findings can show.
  */
 export const FINDINGS = {
   competency: { late_assume: SA, late_transfer: CRD, wrong_xfl: CRD, los: SEP, stca_unresolved: SEP, say_again: COM },
@@ -36,9 +39,9 @@ export const FINDINGS = {
     MILITARY_TSA: CRD, POPUP_TRAFFIC: SEP, COORD_REQUEST: CRD, LATE_TRANSFER: CRD, READBACK_ERROR: COM,
     SIMILAR_CALLSIGN: COM, COMLOSS: NRS, OAT_FORMATION: CRD, TSA_EXTENSION: CRD
   },
-  stcaUnresolvedS: 120,
-  sayAgainResults: ['blocked'],
-  summary: [SA, SEP, TCM, COM, CRD, NRS, WLM]
+  stcaResponseS: 60,
+  notResponse: /^(assume|transfer at |military notified|emergency acknowledged|acknowledged:|refused:)/,
+  sayAgainResults: ['blocked']
 };
 
 /** Inject types graded on a response time: the limit in seconds and where it comes from. */
@@ -55,6 +58,19 @@ export const RESPONSE_LIMITS = {
 const CALLSIGN = /\b[A-Z]{3}\d[0-9A-Z]{0,4}\b/g;
 const callsigns = s => [...new Set(String(s || '').match(CALLSIGN) || [])];
 const sec = (value, source) => ({ value, unit: 's', source });
+
+/**
+ * Response to each STCA alert on our traffic: the first clearance to either aircraft that went
+ * through (result ok, and one that moves an aircraft) from the alert's start.
+ * [{ alert, response: { s, clearance } | null }], in the record's order.
+ */
+export function alertResponses(record, o = {}) {
+  const r = upgradeRecord(record), cfg = { ...FINDINGS, ...o };
+  return r.alerts.filter(a => a.ours).map(a => {
+    const c = r.clearances.find(x => (x.cs === a.a || x.cs === a.b) && x.t >= a.t && x.result === 'ok' && !cfg.notResponse.test(x.text));
+    return { alert: a, response: c ? { s: c.t - a.t, clearance: c } : null };
+  });
+}
 
 /**
  * The findings of a record, in time order, with ids F1, F2, ...
@@ -91,14 +107,15 @@ export function findingsOf(record, o = {}) {
     }
   }
 
-  for (const s of r.alerts) {
-    if (!s.ours || s.predAt === null) continue;
-    const until = s.losAt ?? s.end ?? r.elapsedS, shown = until - s.predAt;
-    if (s.losAt === null && shown <= cfg.stcaUnresolvedS) continue;
+  for (const { alert: s, response: rsp } of alertResponses(r, cfg)) {
+    const lim = cfg.stcaResponseS, timely = rsp && rsp.s <= lim;
+    const showingAtLimit = (s.end ?? r.elapsedS) - s.t > lim; // an alert still open at the end shows until then
+    if (s.losAt === null && (timely || !showingAtLimit)) continue;
     const los = s.losAt === null ? null : r.timeline.find(e => e.t === s.losAt && /^Loss of separation /.test(e.text) && samePair(s, e.text.slice(19).split(' / ')));
-    add({ t: s.predAt, type: 'stca_unresolved', refs: los ? [s.id, los.id] : [s.id], aircraft: [s.a, s.b],
-      measured: sec(shown, s.losAt === null ? 'STCA prediction showing' : 'from the first prediction to the loss'), limit: sec(cfg.stcaUnresolvedS, 'FINDINGS.stcaUnresolvedS'),
-      text: s.losAt === null ? `STCA predicted ${s.a} / ${s.b} for ${shown} s without it being resolved (limit ${cfg.stcaUnresolvedS} s).` : `STCA predicted ${s.a} / ${s.b} ${shown} s before separation was lost.` });
+    const said = rsp ? `first clearance after ${rsp.s} s (${rsp.clearance.cs} ${rsp.clearance.text})` : `no clearance to either aircraft${s.losAt === null ? ` within ${lim} s` : ''}`;
+    add({ t: s.t, type: 'stca_unresolved', refs: [s.id, ...(rsp ? [rsp.clearance.id] : []), ...(los ? [los.id] : [])], aircraft: [s.a, s.b],
+      measured: rsp ? sec(rsp.s, 'alert start to the first clearance to either aircraft') : null, limit: sec(lim, 'FINDINGS.stcaResponseS'),
+      text: `STCA ${s.a} / ${s.b}: ${said}${s.losAt === null ? (rsp ? `, limit ${lim} s` : '') : `; separation was lost at ${fmtT(s.losAt)}`}.` });
   }
 
   for (const c of r.clearances) {
@@ -152,19 +169,43 @@ export function validateFindings(findings, record) {
 }
 
 /**
- * Per competency (FINDINGS.summary): the findings and their types, and the injects graded for it
- * (met, not met). Counts only; no score.
+ * Per competency, the ten names in COMPETENCY_NAMES order (as in the exercise brief): the findings
+ * and their types, and the inject objectives graded in this session for each competency the inject
+ * type exercises (COMPETENCIES, as in the brief). status: 'not observed' (NOT_OBSERVED: the simulator
+ * cannot see it), 'not exercised' (no findings and no inject objectives in this session), or
+ * 'exercised'. Counts only; no score.
  */
-export function competencySummary(findings, record, o = {}) {
-  const r = upgradeRecord(record), cfg = { ...FINDINGS, ...o };
-  return cfg.summary.map(name => {
+export function competencySummary(findings, record) {
+  const r = upgradeRecord(record);
+  return COMPETENCY_NAMES.map(name => {
     const fs = findings.filter(f => f.competency === name), byType = {};
     for (const f of fs) byType[f.type] = (byType[f.type] || 0) + 1;
-    const graded = r.injects.filter(i => i.result && i.result.state !== 'pending' && cfg.injectCompetency[i.type] === name);
-    return { name, findings: fs.length, byType, injectsMet: graded.filter(i => i.result.state === 'met').length, injectsNotMet: graded.filter(i => i.result.state === 'not met').length };
+    const objectives = r.injects.filter(i => COMPETENCIES[i.type].includes(name));
+    const graded = objectives.filter(i => i.result && i.result.state !== 'pending');
+    const status = NOT_OBSERVED.includes(name) ? 'not observed' : fs.length || objectives.length ? 'exercised' : 'not exercised';
+    return { name, status, findings: fs.length, byType, injects: objectives.length, injectsMet: graded.filter(i => i.result.state === 'met').length, injectsNotMet: graded.filter(i => i.result.state === 'not met').length };
   });
 }
 
+/** The words a view shows for a competency's status. */
+export const STATUS_TEXT = { 'not observed': 'not observed by the simulator', 'not exercised': 'not exercised in this session' };
+
+/** A summary row in words: { findings, objectives } for an exercised competency, else { status }. */
+export function summaryWords(c) {
+  if (c.status !== 'exercised') return { status: STATUS_TEXT[c.status] };
+  const other = c.injects - c.injectsMet - c.injectsNotMet;
+  return {
+    findings: `${c.findings} finding${c.findings === 1 ? '' : 's'}${c.findings ? ` (${Object.entries(c.byType).map(([t, n]) => `${typeWords(t)} ${n}`).join(', ')})` : ''}`,
+    objectives: c.injects ? `${c.injectsMet} met, ${c.injectsNotMet} not met${other ? `, ${other} not graded` : ''}` : 'none'
+  };
+}
+
+/** An STCA alert and its response, in words, for the PDF's alert list. */
+export function alertWords(a, rsp, limitS = FINDINGS.stcaResponseS) {
+  const at = t => (t === null ? '—' : fmtT(t));
+  const resp = rsp ? `first clearance after ${rsp.s} s (${rsp.clearance.id} ${rsp.clearance.cs} ${rsp.clearance.text}), ${rsp.s <= limitS ? 'within' : 'over'} ${limitS} s` : a.ours ? 'no clearance to either aircraft' : 'not our traffic';
+  return `${a.id}  ${a.a} / ${a.b}: from ${at(a.t)} to ${a.end === null ? 'the end of the session' : at(a.end)}; ${resp}${a.losAt === null ? '' : `; separation lost ${at(a.losAt)}, closest ${a.minNM} NM / ${a.minFt} ft`}`;
+}
 
 /** A finding type in running text: "late assume 2", "STCA alert not resolved 3" (acronyms keep their capitals). */
 export const typeWords = t => FINDING_TYPES[t].replace(/^[A-Z][a-z]/, m => m.toLowerCase());

@@ -108,7 +108,7 @@
   "lateAssume": 2,
   "lateXfer": 1,
   "wrongXfl": 2,
-  "cmds": 4,
+  "cmds": 7,
   "injectsFired": 6,
   "injectsTotal": 6
  },
@@ -338,41 +338,62 @@
   },
   {
    "id": "C4",
+   "t": 100,
+   "cs": "UAE1839",
+   "text": "descend FL300",
+   "result": "ok"
+  },
+  {
+   "id": "C5",
    "t": 300,
    "cs": "ROT344",
    "text": "turn heading 120",
    "result": "say again"
   },
   {
-   "id": "C5",
+   "id": "C6",
    "t": 400,
    "cs": "THY1146",
    "text": "transfer at FL240",
    "result": "ok"
   },
   {
-   "id": "C6",
+   "id": "C7",
+   "t": 510,
+   "cs": "THY2536",
+   "text": "climb FL370",
+   "result": "ok"
+  },
+  {
+   "id": "C8",
    "t": 680,
    "cs": "ROT344",
    "text": "emergency acknowledged",
    "result": "ok"
   },
   {
-   "id": "C7",
+   "id": "C9",
    "t": 1050,
    "cs": "THY2536",
    "text": "approved: requests climb FL380 (ride report)",
    "result": "ok"
   },
   {
-   "id": "C8",
+   "id": "C10",
+   "t": 1130,
+   "cs": "SWR20",
+   "text": "turn heading 200",
+   "result": "ok"
+  },
+  {
+   "id": "C11",
    "t": 1165,
    "cs": "WZZ605",
    "text": "approved: next sector requests exit FL330 instead of FL350",
    "result": "ok"
   },
   {
-   "id": "C9",
+   "id": "C12",
    "t": 1190,
    "cs": "WZZ605",
    "text": "descend FL330",
@@ -397,12 +418,12 @@
   },
   {
    "id": "S2",
-   "a": "THY2536",
-   "b": "WZZ605",
-   "t": 500,
-   "predAt": 500,
+   "a": "KLM5",
+   "b": "AUA7",
+   "t": 300,
+   "predAt": 300,
    "losAt": null,
-   "end": 590,
+   "end": 330,
    "minNM": null,
    "minFt": null,
    "vminFt": 1000,
@@ -410,6 +431,19 @@
   },
   {
    "id": "S3",
+   "a": "THY2536",
+   "b": "WZZ605",
+   "t": 500,
+   "predAt": 500,
+   "losAt": null,
+   "end": 620,
+   "minNM": null,
+   "minFt": null,
+   "vminFt": 1000,
+   "ours": true
+  },
+  {
+   "id": "S4",
    "a": "AFR1",
    "b": "KLM2",
    "t": 800,
@@ -422,7 +456,7 @@
    "ours": false
   },
   {
-   "id": "S4",
+   "id": "S5",
    "a": "DLH65",
    "b": "LOT688",
    "t": 900,
@@ -435,7 +469,7 @@
    "ours": true
   },
   {
-   "id": "S5",
+   "id": "S6",
    "a": "BAW10",
    "b": "SWR20",
    "t": 1060,

@@ -19,7 +19,7 @@ import { tasToMach, machToCas } from './atmos.js';
 import { buildRecord, readImport, summary, debriefOf, bundle, recordFileName, pdfFileName, upgradeRecord, statRows, SNAPSHOT_MAX } from './records.js';
 import { buildDebriefPdf, buildBriefPdf, TRAINING_MARK } from './pdf.js';
 import { exerciseBrief, briefFileName, EXERCISE } from './exercise.js';
-import { findingsOf, competencySummary, quantity, typeWords } from './findings.js';
+import { findingsOf, competencySummary, quantity, summaryWords } from './findings.js';
 import { progressOf, trainees, traineeKey, PROGRESS } from './progress.js';
 import { barsSvg, closestSvg, squaresSvg, profileSvg } from './charts.js';
 import { openRecords } from './store.js';
@@ -774,8 +774,10 @@ function debriefFindings(rec) {
   const fs = findingsOf(rec), sum = competencySummary(fs, rec);
   const items = fs.map(f => `<div class="find-item"><div class="find-h"><b>${fmtT(f.t)}</b> ${esc(f.label)} <span class="find-c">${esc(f.competency)}</span></div>`
     + `<div>${esc(f.text)}</div><div class="find-m">measured ${esc(quantity(f.measured))} · limit ${esc(quantity(f.limit))} · evidence <span class="refs">${esc(f.refs.join(' '))}</span></div></div>`).join('');
-  const comp = sum.map(c => `<li><b>${esc(c.name)}</b>: ${c.findings} finding${c.findings === 1 ? '' : 's'}${c.findings ? ` (${esc(Object.entries(c.byType).map(([t, n]) => `${typeWords(t)} ${n}`).join(', '))})` : ''}`
-    + `${c.injectsMet + c.injectsNotMet ? `; inject objectives ${c.injectsMet} met, ${c.injectsNotMet} not met` : ''}</li>`).join('');
+  const comp = sum.map(c => {
+    const w = summaryWords(c);
+    return `<li class="${c.status === 'exercised' ? '' : 'find-off'}"><b>${esc(c.name)}</b>: ${esc(w.status || `${w.findings}; inject objectives ${w.objectives}`)}</li>`;
+  }).join('');
   return `<h4>Findings (${fs.length}) <small class="ex-mark">${esc(TRAINING_MARK)}</small></h4>`
     + (fs.length ? `<div class="find-list">${items}</div>` : '<p class="note">None: nothing in this record is outside the limits.</p>')
     + `<h4>By competency</h4><ul class="find-comp">${comp}</ul>`

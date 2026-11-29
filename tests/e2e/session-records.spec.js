@@ -64,8 +64,10 @@ test('the debrief lists findings, each with evidence ids shown in its timeline a
   const refs = (await f.locator('.find-item .refs').allTextContents()).flatMap(t => t.split(' '));
   const shown = new Set(await page.locator('#debTimeline .eid, #debClearances .eid').allTextContents());
   for (const id of refs.filter(id => /^[EC]/.test(id))) expect(shown.has(id), id).toBe(true);
-  await expect(f.locator('.find-comp li')).toHaveCount(7);
-  await expect(f.locator('.find-comp li').first()).toHaveText(/^Situational Awareness: \d+ finding/);
+  await expect(f.locator('.find-comp li')).toHaveCount(10);
+  await expect(f.locator('.find-comp li').nth(8)).toHaveText('Teamwork: not observed by the simulator');
+  await expect(f.locator('.find-comp li').nth(9)).toHaveText('Self-Management & Continuous Development: not observed by the simulator');
+  await expect(f.locator('.find-comp li').first()).toHaveText(/^Situational Awareness: (\d+ finding|not exercised in this session)/);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
   // the same findings when the saved session is opened from History

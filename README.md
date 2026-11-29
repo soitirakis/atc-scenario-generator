@@ -207,16 +207,17 @@ If the browser gives the page no storage (a private window, blocked site data), 
 - a header with the scenario title, country, sector and layer, date (UTC), seed, trainee and instructor;
 - the objective and success criteria;
 - a table of every inject with its objective, met or not met, measured time and reason;
-- the **findings** and the count per competency, with the clearances and STCA alerts they cite (see below);
+- the **findings** and the count per competency, the clearances they cite, and every STCA alert on our traffic with its response time (see below);
 - the debrief statistics and the event timeline, with the event ids;
 - the radar snapshots;
 - the instructor remarks, and signature lines for trainee and instructor.
 
 **Findings.** The debrief (and its PDF) lists what the record shows the trainee did outside the limits, built by `src/findings.js` (no DOM) from the record alone:
-- **Types:** late assume, late transfer, wrong exit level, loss of separation, STCA alert not resolved (on our traffic: shown longer than 120 s, or ending in a loss of separation), late response (an inject graded on a response time, answered after the limit or not at all), inject objective not met (any other reason), and a clearance given on a busy frequency (the pilot's "say again"; the pseudo-pilot's own "say again" is not counted).
+- **Types:** late assume, late transfer, wrong exit level, loss of separation, STCA alert not resolved (on our traffic: no clearance to either aircraft within 60 s of the alert's start while it still shows, or a loss of separation whatever the response; an alert that ends on its own before 60 s is not one), late response (an inject graded on a response time, answered after the limit or not at all), inject objective not met (any other reason), and a clearance given on a busy frequency (the pilot's "say again"; the pseudo-pilot's own "say again" is not counted).
 - **Each finding** has an id, a time, the ids of the record entries it rests on, the aircraft, the measured value against the limit (from `GRADING`, `ROUTINE`, `SEPARATION` or `CIVMIL`; none where the record holds no number), and one competency. `validateFindings` checks that every id exists in the record and that each entry names the finding's aircraft.
-- **Competencies** use the ICAO ATCO competency names (see Exercise brief); a finding's competency comes from `FINDINGS.competency`, or for an inject from `FINDINGS.injectCompetency`, always one of the competencies that inject type exercises. The summary covers seven: Situational Awareness, Separation & Conflict Resolution, Traffic & Capacity Management, Communication, Coordination, Management of Non-routine Situations and Workload Management.
-- **Per competency:** the number of findings by type, and the inject objectives graded for it (met, not met). Counts only: no score is computed. Settings are `FINDINGS`.
+- **STCA response time:** for each STCA alert on our traffic, the time from the alert's start to the first clearance to either aircraft that went through and moves an aircraft (not an assume, a transfer or an acknowledgement). It is in the finding, and the PDF lists every alert on our traffic with its response time, also those within the limit.
+- **Competencies** use the ICAO ATCO competency names (see Exercise brief); a finding's competency comes from `FINDINGS.competency`, or for an inject from `FINDINGS.injectCompetency`, always one of the competencies that inject type exercises.
+- **Per competency:** the same ten names, in the same order, as the exercise brief (`src/competencies.js`): the number of findings by type, and the inject objectives of the session for every competency their inject type exercises (met, not met, not graded). *Teamwork* and *Self-Management & Continuous Development* are "not observed by the simulator"; a competency with no findings and no inject objectives is "not exercised in this session". Counts only: no score is computed. Settings are `FINDINGS`.
 - No AI is involved.
 
 **Progress.** The **Progress** view on the History tab is built from the stored sessions of one trainee. Names are matched regardless of case and spacing, and the newest spelling is shown. It has:

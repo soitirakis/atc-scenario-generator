@@ -1,6 +1,8 @@
 // Progress of one trainee over their stored session records (src/records.js). DOM-free: the
 // History tab draws it as tables and inline SVG, and the PDF debrief can add it as a page.
+// Records of any version are read through upgradeRecord, as the History tab stores them.
 import { TYPES, GRADING } from './sim.js';
+import { upgradeRecord } from './records.js';
 
 /** Sessions in the trend window, and the slope of the met rate per session that counts as a trend. */
 export const PROGRESS = { trendWindow: 5, trendMin: 3, trendSlope: 0.1, weakestMin: 2, weakestCount: 3 };
@@ -22,7 +24,7 @@ export const traineeKey = name => String(name || '').trim().replace(/\s+/g, ' ')
 /** Trainees in the records, most recent session first: [{ key, name (latest spelling), sessions, last }]. */
 export function trainees(records) {
   const by = new Map();
-  for (const r of [...records].sort((a, b) => a.savedAt.localeCompare(b.savedAt))) {
+  for (const r of records.map(upgradeRecord).sort((a, b) => a.savedAt.localeCompare(b.savedAt))) {
     const k = traineeKey(r.trainee), t = by.get(k) || { key: k, name: '', sessions: 0, last: '' };
     t.name = r.trainee.trim() || 'No trainee name'; t.sessions++; t.last = r.savedAt;
     by.set(k, t);
@@ -66,7 +68,7 @@ const TREND_WORDS = { improving: 'improving', declining: 'getting worse', steady
  */
 export function progressOf(records, trainee) {
   const key = traineeKey(trainee);
-  const rs = records.filter(r => traineeKey(r.trainee) === key).sort((a, b) => a.savedAt.localeCompare(b.savedAt) || a.id.localeCompare(b.id));
+  const rs = records.map(upgradeRecord).filter(r => traineeKey(r.trainee) === key).sort((a, b) => a.savedAt.localeCompare(b.savedAt) || a.id.localeCompare(b.id));
   const series = rs.map(r => ({
     id: r.id, savedAt: r.savedAt, title: r.scenario.title, sectorName: r.sectorName, completed: r.completed,
     los: r.stats.losCount, losSec: r.stats.losSec, minSep: r.stats.minSep, lateAssume: r.stats.lateAssume, lateXfer: r.stats.lateXfer, wrongXfl: r.stats.wrongXfl

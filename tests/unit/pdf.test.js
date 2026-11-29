@@ -174,17 +174,27 @@ describe('findings section', () => {
   it('the count per competency, with no score', () => {
     expect(has(out, 'By competency')).toBe(true);
     for (const c of competencySummary(F, rec)) expect(has(out, c.name), c.name).toBe(true);
-    expect(has(out, '3 (late assume 2, late response 1)')).toBe(true);
+    expect(has(out, '3 findings (late assume 2, late response 1)')).toBe(true);
+    expect(has(out, '0 met, 1 not met, 1 not graded')).toBe(true);
+    expect(count(out, /\(not observed by the simulator\) Tj/g)).toBe(2);
+    expect(has(out, 'Problem Solving & Decision Making')).toBe(true);
     expect(has(out, 'Counts from the findings and the inject grading only; no score.')).toBe(true);
     expect(out).not.toMatch(/score:|%\) Tj/);
   });
   it('every id a finding cites can be found in the PDF: events and injects where they are listed, clearances and alerts cited below the findings', () => {
     for (const id of new Set(F.flatMap(f => f.refs))) expect(has(out, id), id).toBe(true);
-    expect(has(out, 'Cited clearances and STCA alerts')).toBe(true);
+    expect(has(out, 'Cited clearances')).toBe(true);
     expect(has(out, 'C2  01:15  THY2799 climb FL360 (blocked)')).toBe(true);
-    expect(has(out, 'S1  ROT344 / UAE1839: predicted 01:00, separation lost 03:01, ended 05:44, closest 0.08 NM / 300 ft')).toBe(true);
-    expect(has(out, 'S5  BAW10 / SWR20: predicted 17:40, separation lost —, ended after the session')).toBe(true);
-    expect(has(out, 'S2  ')).toBe(false); // not cited
+  });
+  it('every STCA alert on our traffic with its response time, also within the limit; others only when cited', () => {
+    expect(has(out, 'STCA alerts on your traffic, with the response time')).toBe(true);
+    for (const t of [
+      'S1  ROT344 / UAE1839: from 01:00 to 05:44; first clearance after 40 s (C4 UAE1839 descend FL300), within 60 s; separation lost 03:01, closest 0.08 NM / 300 ft',
+      'S2  KLM5 / AUA7: from 05:00 to 05:30; no clearance to either aircraft',
+      'S3  THY2536 / WZZ605: from 08:20 to 10:20; first clearance after 10 s (C7 THY2536 climb FL370), within 60 s',
+      'S6  BAW10 / SWR20: from 17:40 to the end of the session; first clearance after 70 s (C10 SWR20 turn heading 200), over 60 s'
+    ]) expect(has(out, t), t).toBe(true);
+    expect(has(out, 'S4  ')).toBe(false); // not our traffic, not cited
   });
   it('a version 2 record says it has no STCA alert log', () => {
     expect(has(pdf(fixture).out, 'This record has no STCA alert log, so unresolved STCA alerts cannot be shown.')).toBe(true);
