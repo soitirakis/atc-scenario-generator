@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { classifyRole, parseEnr44, parseEnr41, parseLhEnr441, parseLhEnr41, lhRelevance, lhEditionOn, htmlText, diffPoints, diffNavaids, airacDates } from '../../scripts/airac-lib.mjs';
+import { classifyRole, parseEnr44, parseEnr41, parseLhEnr441, parseLhEnr41, lhRelevance, lhEditionOn, htmlText, diffPoints, diffNavaids, airacDates, pageAmdt, amdtLabel, closedGateCheck } from '../../scripts/airac-lib.mjs';
 import points from '../../data/RO/points.json';
 import navaids from '../../data/RO/navaids.json';
 
@@ -151,3 +151,41 @@ describe('AIRAC calendar', () => {
     expect(airacDates(new Date(Date.UTC(2026, 8, 20)))[0]).toBe('2026-09-03');
   });
 });
+
+describe('amendment labels from the page footers', () => {
+  it('reads the amendment in a ROMATSA footer, also with the "A IRAC" split the PDF text gives', () => {
+    expect(pageAmdt('ENR 4.4-1\n26 NOV 2026\nROMATSA   AIRAC AIP AMDT 12/26 ')).toBe('12/26');
+    expect(pageAmdt('A IRAC AIP AMDT 04/25   ROMATSA')).toBe('04/25');
+    expect(pageAmdt('no footer here')).toBeNull();
+  });
+  it('the label: the latest amendment, then the pages still at an older one, as meta.json keeps it', () => {
+    expect(amdtLabel(['11/26', '11/26', '01/25'])).toBe('AIRAC AMDT 11/26 (page 3: 01/25)');
+    expect(amdtLabel(['11/26', '11/26', '12/26', '11/26', '11/26', '11/26', '12/26', '11/26', '11/26', '11/26'])).toBe('AIRAC AMDT 12/26 (pages 1-2, 4-6, 8-10: 11/26)');
+    expect(amdtLabel(['04/25', '04/25'])).toBe('AIRAC AMDT 04/25');
+    expect(amdtLabel(['01/27', '12/26', null])).toBe('AIRAC AMDT 01/27 (page 2: 12/26)'); // a new year sorts after December
+    expect(amdtLabel([null, null])).toBeNull();
+  });
+  it('the committed meta.json labels have that form', () => {
+    const meta = JSON.parse(fs.readFileSync(new URL('../../data/RO/meta.json', import.meta.url), 'utf8'));
+    for (const k of ['enr41', 'enr44']) expect(meta.airac[k], k).toMatch(/^AIRAC AMDT \d{2}\/\d{2}( \(pages? [\d, -]+: \d{2}\/\d{2}(; pages? [\d, -]+: \d{2}\/\d{2})*\))?$/);
+  });
+});
+
+describe('closed gates against an edition', () => {
+  const traffic = { gates: { N: { label: 'Ukraine', closed: true, pts: ['AAA', 'BBB', 'CCC', 'DDD'] }, W: { label: 'West', pts: ['EEE'] } } };
+  const stored = [{ id: 'AAA', pos: '1N 1E', role: 'EX' }, { id: 'BBB', pos: '2N 2E', role: 'EX' }, { id: 'CCC', pos: '3N 3E', role: 'EX' }, { id: 'DDD', pos: '4N 4E', role: 'EX' }];
+  it('every closed point still published with the same position and role: ok', () => {
+    expect(closedGateCheck(traffic, stored, stored)).toEqual([{ gate: 'N', label: 'Ukraine', ok: true, points: ['AAA', 'BBB', 'CCC', 'DDD'].map(id => ({ id, status: 'same' })) }]);
+  });
+  it('a closed point moved, with a new role, or no longer published: not ok, with what changed', () => {
+    const parsed = [{ id: 'AAA', pos: '1N 1E', role: 'EX' }, { id: 'BBB', pos: '2N 9E', role: 'EX' }, { id: 'CCC', pos: '3N 3E', role: 'I' }];
+    expect(closedGateCheck(traffic, stored, parsed)[0]).toEqual({ gate: 'N', label: 'Ukraine', ok: false, points: [
+      { id: 'AAA', status: 'same' }, { id: 'BBB', status: 'moved', from: '2N 2E', to: '2N 9E' }, { id: 'CCC', status: 'role', from: 'EX', to: 'I' }, { id: 'DDD', status: 'missing' }
+    ] });
+  });
+  it('the committed data: the Ukrainian gate is the one closed gate, with eight points', () => {
+    const t = JSON.parse(fs.readFileSync(new URL('../../data/RO/traffic.json', import.meta.url), 'utf8'));
+    expect(Object.entries(t.gates).filter(([, g]) => g.closed).map(([k, g]) => [k, g.label, g.pts.length])).toEqual([['N', 'Ukraine', 8]]);
+  });
+});
+
