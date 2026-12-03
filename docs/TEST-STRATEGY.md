@@ -22,6 +22,7 @@ This document describes what each test layer covers, and why it is there.
 | `tests/unit/progress.test.js` | a trainee's progress from fixture records: grouping by name, per inject type (seen, met rate, median, trend), separation and routine per session, the weakest objectives in plain words | 15 |
 | `tests/unit/charts.test.js` | inline SVG charts for the Progress view: bars, closest pair against 5 NM, last-sessions squares, escaping; the exercise brief's traffic profile (expected vertical movements, load limit, peak, inject marks) | 9 |
 | `tests/unit/findings.test.js` | findings from a fixture record worked out in the header comment: a fail and a pass case for every finding type, settings, competencies from the ICAO names and the inject types' own, `validateFindings` (ids not in the record, aircraft not named, duplicates), the per-competency counts, sessions from the simulator, version 2 records | 44 |
+| `tests/unit/debrief.test.js` | AI debrief without the network: the answer schema, `validateDebrief` (ids not in the record, an observation with no finding, a wrong competency, a strength citing a finding, scores, names, shape and lengths; numbers: counts that are and are not the session's, percentages, x/10, x/100, numbers not in the record), the five tools on the findings fixture, what is never sent, the agent loop with a mocked client (tool calls and results, the pinned model and no fallback, one retry, refusal, cut-off, turn limit, an API error, cost, the end-of-run summary), the pseudonym and its salt (from `DEBRIEF_SALT`, created in `.debrief-salt` and reused, a bad salt file, no default), no API key or SDK under `src/` | 45 |
 | `tests/unit/exercise.test.js` | exercise brief from a fixture scenario and a hand-written trace (worked out in the header comment): traffic per minute and the peak, conflicts and STCA, injects near the peak, objectives and the ten competencies, events, each warning and its setting, keyword hints with the matched word; the assumes change no trajectory; a headless run of the fixture and of every library scenario; the PDF brief | 40 |
 | `tests/unit/recommend.test.js` | suggest next scenario: each rule (repeat the weakest, traffic level up and down, sector not flown recently, overlapping injects), its reasons, and a valid scenario file over 400 generated histories | 19 |
 | `tests/unit/phraseology.test.js` | spoken ICAO phraseology: digits and niner, numbers, levels, headings, points, callsigns and telephony (every operator covered), every clearance form, readback errors, requests, voice per callsign, rate to fit the slot | 17 |
@@ -39,10 +40,10 @@ This document describes what each test layer covers, and why it is there.
 | `tests/e2e/scenario-files.spec.js` | export, reload and import round trip, the library in both windows, invalid files | 3 × 2 viewports |
 | `tests/e2e/practice-mode.spec.js` | Practice / Instructor switch: Practice for a first-time visitor and what it shows and hides (instructor-only priorities and log lines, the briefing on the Scenario tab, the debrief's record tools), Instructor shows everything, the switch survives a reload both ways, no overflow at 400 px, the same traffic in both modes, no switch in the two-window roles | 3 × 2 viewports |
 | `tests/e2e/exercise-brief.spec.js` | exercise brief in the instructor window: every section, every inject finds a flight, the ten competencies, the live session untouched, PDF export, load limit setting, out of date after a change, no overflow at 400 px | 1 × 2 viewports |
-| **Total** | 25 unit files, 7 end-to-end files | 545 unit, 45 end-to-end × 2 viewports |
+| **Total** | 26 unit files, 7 end-to-end files | 590 unit, 45 end-to-end × 2 viewports |
 <!-- test-counts:end -->
 
-The counts come from the test runners: `node scripts/test-counts.mjs` rewrites them, and CI fails if they differ (`--check`). The coverage gate (`npm run test:coverage`, `vite.config.js`) requires 85% per file on `src/sim.js`, `src/scenario.js`, `src/cmdline.js`, `src/records.js`, `src/pdf.js`, `src/progress.js`, `src/charts.js`, `src/recommend.js`, `src/exercise.js`, `src/findings.js`, `src/phraseology.js`, `src/voice.js`, `src/nets/*.js` and `src/tools/*.js`.
+The counts come from the test runners: `node scripts/test-counts.mjs` rewrites them, and CI fails if they differ (`--check`). The coverage gate (`npm run test:coverage`, `vite.config.js`) requires 85% per file on `src/sim.js`, `src/scenario.js`, `src/cmdline.js`, `src/records.js`, `src/pdf.js`, `src/progress.js`, `src/charts.js`, `src/recommend.js`, `src/exercise.js`, `src/findings.js`, `src/debrief-schema.js`, `src/debrief-tools.js`, `src/phraseology.js`, `src/voice.js`, `src/nets/*.js` and `src/tools/*.js`.
 
 The unit tests run in Node in a few seconds and need no browser or network. The end-to-end tests run against the production build, on a desktop and a phone viewport. CI (`.github/workflows/ci.yml`) runs the unit tests with coverage, checks these counts, then runs the end-to-end tests, on every push and pull request. A push to `main` deploys to GitHub Pages only if all of that passes.
 
@@ -171,6 +172,12 @@ During refactors that should not change behaviour, the same idea is applied more
 - **PDF:** the findings section, the count per competency, and every cited id findable in the PDF.
 
 **Why.** A finding is a claim about a trainee. It must point at what it rests on in the record, so the instructor can check it, and it must not count anything the record does not show.
+
+## AI debrief
+
+**What.** Everything but the API call: the validator on good and bad answers (one test per rule), the tools on `tests/fixtures/findings-record.json`, and `runDebrief` with a mocked client that returns scripted responses: tool calls answered with results matched to their ids, the request settings (model, schema, caching, refusal fallback), a rejected answer retried once with the reasons, a second rejection, a refusal, a cut-off answer, the turn limit, and the token and cost totals. Every request the mock receives is searched for the trainee's and instructor's names, the remarks, the snapshots and the date.
+
+**Why.** The debrief must never put words in the record's mouth: what it says is checked against the ids, and what leaves the computer is checked against what the README says is sent. `npm test` makes no network request; the real API is only called by `npm run debrief` with a key.
 
 ## Parser fixtures
 

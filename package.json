@@ -16,9 +16,11 @@
     "test:e2e": "playwright test",
     "screenshots": "node scripts/screenshots.mjs",
     "guide:shots": "node scripts/guide-shots.mjs",
-    "airac": "node scripts/airac-update.mjs"
+    "airac": "node scripts/airac-update.mjs",
+    "debrief": "node scripts/debrief.mjs"
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "1.8.0",
     "@playwright/test": "^1.65.1",
     "@vitest/coverage-v8": "^5.1.2",
     "gifenc": "^1.0.3",

@@ -5,3 +5,4 @@ playwright-report/
 .airac-cache/
 .DS_Store
 coverage/
+.debrief-salt

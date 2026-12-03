@@ -289,6 +289,8 @@ src/
   exercise.js         exercise brief: a headless run of a scenario, its traffic, conflicts, injects, warnings and hints (no DOM)
   recommend.js        suggest the next scenario from a trainee's records, with reasons (no DOM)
   findings.js         findings from a session record, each with the record ids it rests on, and the count per competency (no DOM)
+  debrief-schema.js   AI debrief: the answer's JSON schema and validateDebrief (no DOM, no network)
+  debrief-tools.js    AI debrief: the read-only tools over a record, and what is never sent (no DOM, no network)
   competencies.js     the ICAO ATCO competency names and the competencies each inject type exercises
   phraseology.js      pilot transmissions as spoken ICAO phraseology (no DOM)
   voice.js            speaks them with the browser's speech synthesis, in their radio slots, at 1× only
@@ -304,6 +306,8 @@ scripts/
   performance-lib.mjs WRAP table parser and unit conversion (unit tested)
   screenshots.mjs     regenerate the README screenshot and GIF in docs/img/ (Playwright)
   guide-shots.mjs     regenerate the user guide's screenshots, docs/img/guide-*.png (Playwright)
+  debrief.mjs         optional AI debrief of a session record (Claude API, key from ANTHROPIC_API_KEY)
+  debrief-lib.mjs     the debrief agent loop, with the client passed in (unit tested with a mock)
   coverage-badge.mjs  coverage summary -> shields.io badge JSON, published with the site
   test-counts.mjs     test counts in docs/TEST-STRATEGY.md from the test runners (CI checks them)
 tests/
@@ -534,7 +538,27 @@ What the script does and doesn't do:
 
 When the page runs inside a claude.ai artifact, **Generate with Claude** writes a scenario from the instructor's objective. It uses the viewer's own Claude account through the artifact runtime, and the injects it picks run in the simulator.
 
-Outside claude.ai the button stays hidden and the local builder is used. A standalone deployment that wants this would need a small backend holding an API key. Never put a key in browser code.
+Outside claude.ai the button stays hidden and the local builder is used. A standalone deployment that wants this would need a small backend holding an API key. Never put a key in browser code. The optional AI debrief is a command-line script for the same reason (see AI debrief).
+
+## AI debrief (optional)
+
+`npm run debrief -- <session-record.json>` asks Claude for a **draft debrief** of one saved session (export it from the debrief or the History tab). It is a drafting aid for the instructor, who reads, edits and owns what is said to the trainee. It is not an assessment, and the trainee does not see it unless the instructor passes it on.
+
+- **Only from the command line, only with a key.** The key comes from `ANTHROPIC_API_KEY` in your shell; it is never stored, and nothing in the web app or under `src/` calls the API. Without the key the script sends nothing and says how to set it. The web app has no AI debrief and shows nothing about it, in Practice or Instructor mode. `--dry-run` prints exactly what would be sent, without a key and without a request.
+- **Pinned model.** `DEBRIEF.model` in `scripts/debrief-lib.mjs` is `claude-opus-5-5`, effort `medium`; every request uses it, and the output records it (`"model"`). There is no fallback model: if Claude declines, the run stops with a clear message, writes no debrief, and does not try another model.
+- **What it does.** An agent (`scripts/debrief-lib.mjs`) reads the record through five read-only tools (`src/debrief-tools.js`): `list_findings`, `get_events(from, to)`, `get_clearances(callsign)`, `get_aircraft(callsign)` and `get_grading(inject)`. It answers in the JSON of `src/debrief-schema.js`: a `summary`, `observations` (text, competency, evidence ids), `strengths` (text, evidence ids) and `next_focus` (text, competency).
+- **It explains the findings; it adds none and scores nothing.** `validateDebrief` checks the answer before anything is printed:
+  - every observation cites at least one finding (`F...`) and only ids that exist in the record, and takes the competency of a finding it cites;
+  - no text has a score, rating or grade, a percentage, an "x/10" or "x/100", or a person's name;
+  - every number is one the record holds (a time, a measured value, a limit, a level); a count written "N of M" or "N/M" must be one of the session's (requests answered, injects fired, objectives met or not met, findings of a type out of all findings).
+  A rejected answer gets one retry with the reasons; a second rejection prints the reasons and no debrief. The output says it is a draft by Claude and a training aid, not an official assessment, and whether a retry was needed (`"retry"`).
+- **At the end of every run** (written, refused, rejected or failed) the script prints one line: the model, the number of requests, whether a retry happened, the input tokens (with cache reads and writes) and output tokens, and the estimated cost at the model's list prices.
+- **What is sent to Anthropic's API:** the session overview (country, sector, traffic level, length, seed, objective and criteria, the debrief statistics, the injects and their results, the per-competency counts) and what the agent asks for through the tools: the findings, timeline events, clearances, STCA alerts and inject grading. Each request also carries the system prompt, the tool definitions and the answer schema.
+- **What is not sent:** the trainee's and instructor's names, the instructor remarks, the radar snapshots, the scenario title, the record id and the date. A name typed into an objective or criterion is replaced by the trainee's pseudonymous id.
+- **Pseudonymous trainee id.** The trainee is `T-` and 8 hex digits, a salted hash of the name, so the same trainee gets the same id from one run to the next. The salt is `DEBRIEF_SALT` if you set it; otherwise the first run creates `.debrief-salt` in the project folder (32 random bytes, readable by you only, gitignored) and later runs reuse it. There is no built-in default salt. Keep the file (or your `DEBRIEF_SALT`) private and backed up: with it and a list of names, the ids can be matched to people; without it, new ids are made and old ones no longer match. The id is pseudonymous, not anonymous.
+- **Cost per session.** Claude Opus 5.5 is US$4 per million input tokens and US$20 per million output tokens (cache reads US$0.40). A debrief takes a few requests, each resending the conversation (cached after the first). A session record of 20 to 45 minutes gives about 8 000 to 20 000 characters of overview, findings and events (measured on ARGES sessions with no controller input, foundational to advanced) plus about 4 500 of fixed prompt, so a debrief is estimated at **about US$0.10 to US$0.40**. That is an estimate from these sizes, not a measured run; the line at the end of every run gives the real figures.
+- **Set a spend limit.** Use a separate API key for this script, in a workspace with a monthly spend limit set in the Claude Console, so a mistake (a loop over many records, a shared key) cannot cost more than you chose. The script itself caps a run at 12 requests and one retry.
+- **Data handling.** Requests go to Anthropic's API under your API account's terms. The SDK (`@anthropic-ai/sdk`, Apache-2.0) is a development dependency for this script only; it is not in the single-file build.
 
 ## Status
 
