@@ -2,8 +2,8 @@
   "_note": "Military areas from eAIP ENR 5.2, written by scripts/airac-update.mjs. Lateral limits and vertical limits as published (AIP notation). lateral: vertices without the closing one; circle: centre and radius. A limit of null means the AIP issues it by NOTAM. Where the AIP prints a limit as \"L280\", upperRead/lowerRead give the flight level it is read as, and note says so. \"along border\" segments follow data/<CODE>/borders.json, which is approximated.",
   "_source": {
     "doc": "ENR 5.2 Military exercise and training areas",
-    "edition": "2026-11-26",
-    "url": "https://aisro.ro/aip/2026-11-26/DOCS/AIP/ENR/ENR5/LR_ENR_5_2_en.pdf"
+    "edition": "2026-12-24",
+    "url": "https://aisro.ro/aip/2026-12-24/DOCS/AIP/ENR/ENR5/LR_ENR_5_2_en.pdf"
   },
   "areas": [
     {

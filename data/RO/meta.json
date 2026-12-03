@@ -10,7 +10,7 @@
   ],
   "defaultSector": "ARG",
   "airac": {
-    "edition": "2026-11-26",
+    "edition": "2026-12-24",
     "enr41": "AIRAC AMDT 11/26 (page 3: 01/25)",
     "enr44": "AIRAC AMDT 12/26 (pages 1-2, 4-6, 8-10: 11/26)",
     "sectors": "NM RAD sector file 14-08-25"
@@ -19,15 +19,15 @@
   "sources": [
     {
       "title": "eAIP Romania",
-      "url": "https://aisro.ro/aip/2026-11-26/html/ro/aip_toc_enr.html"
+      "url": "https://aisro.ro/aip/2026-12-24/html/ro/aip_toc_enr.html"
     },
     {
       "title": "ENR 4.1 Radio navigation aids",
-      "url": "https://aisro.ro/aip/2026-11-26/DOCS/AIP/ENR/ENR4/LR_ENR_4_1_en.pdf"
+      "url": "https://aisro.ro/aip/2026-12-24/DOCS/AIP/ENR/ENR4/LR_ENR_4_1_en.pdf"
     },
     {
       "title": "ENR 4.4 Significant points",
-      "url": "https://aisro.ro/aip/2026-11-26/DOCS/AIP/ENR/ENR4/LR_ENR_4_4_en.pdf"
+      "url": "https://aisro.ro/aip/2026-12-24/DOCS/AIP/ENR/ENR4/LR_ENR_4_4_en.pdf"
     },
     {
       "title": "NM RAD — LR sector data",
