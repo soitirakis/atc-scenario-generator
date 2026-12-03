@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Data and AIRAC
+- eAIP Romania edition 2026-11-26. The AIRAC script reads the amendment labels from the page footers and checks the closed Ukrainian gate against each edition; `--status-file` writes the result as JSON.
+- Weekly AIRAC check (GitHub Actions): opens an issue when the data is behind the edition in force, a new edition is published, a closed gate's points change, or the report fails.
+
 ### Practice mode
 - Practice / Instructor switch in the top bar of the single window, remembered in the browser, Practice for a first-time visitor: Practice shows the sector, traffic, Start, radar, priorities, command line, voice and the debrief, and hides the instructor's tools. Only the view changes.
 

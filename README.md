@@ -437,7 +437,16 @@ npm run airac                                    # current cycle, report only
 npm run airac -- --edition 2026-10-29            # a specific eAIP edition
 npm run airac -- --write                         # apply, then run npm test and commit
 npm run airac -- --status-file status.json       # also write the result as JSON
+node scripts/airac-check.mjs                     # the weekly check: what issues it would open
 ```
+
+**Weekly check.** `.github/workflows/airac-check.yml` runs every Monday (and by hand from the Actions tab). It runs the report, never `--write`, for the edition in force by the AIRAC calendar and for the next one, and opens an issue when:
+- `data/RO` is behind the edition in force (an older edition, a change in points, VOR/DMEs or military areas, or a stale amendment label);
+- the next edition is published and differs from `data/RO` (skipped while an open pull request names that edition);
+- a point of a closed gate moved, changed role or is no longer published;
+- the report fails (the eAIP is down, or its layout changed).
+
+It does not open an issue that is already open with the same title. On a pull request that touches the AIRAC scripts it runs the same report without opening issues.
 
 - **Source:** the ROMATSA eAIP, as PDF: ENR 4.1, ENR 4.4 and ENR 5.2. There is a new edition every AIRAC cycle.
 - **New points added by `--write`:** entry/exit points only (`E`, `X`, `EX`); the point set is curated.
