@@ -351,15 +351,15 @@ One value in OpenAP's own data is kept as published although it lies outside its
 | `sectors.json` | 10 elementary sectors (KOMAN as its two published layers: KOMAN 1 below FL245, KOMAN 2 FL245-FL660, which leaves out a strip along the Danube) + 5 collapsed (KOMAN = both layers) | EUROCONTROL NM RAD sector file `LR_Sector ID_14-08-25` |
 | `borders.json` | border vertices between published sector corners | **approximated** from the national boundary |
 | `navaids.json` | 16 VOR/DME | eAIP ENR 4.1 (AIRAC AMDT 11/26, page 3: 01/25) |
-| `points.json` | 131 significant points with FRA role | eAIP ENR 4.4 (AIRAC AMDT 11/26) |
+| `points.json` | 131 significant points with FRA role | eAIP ENR 4.4 (AIRAC AMDT 12/26, pages 1-2, 4-6, 8-10: 11/26) |
 | `airports.json` | aerodrome reference points | eAIP AD 2 |
 | `map.json` | Black Sea coastline and neighbour FIR labels for the radar background | **approximate**, not from an official source; display only |
 | `military.json` | QRA base LRCK (F-16), OAT formation, fighter performance | **training construct**; LRCK position from AD 2 (`airports.json`); LRFT and LRCT not in the civil eAIP, left out |
-| `areas.json` | 270 military areas (264 TRA, 6 TSA) with lateral and vertical limits | eAIP ENR 5.2 (edition 2026-10-29), parsed by `npm run airac`; three limits the AIP prints as `L200`/`L280` are kept as published and read as flight levels (an allow-list in `scripts/airac-lib.mjs`; any other unknown format stops the parse) |
+| `areas.json` | 270 military areas (264 TRA, 6 TSA) with lateral and vertical limits | eAIP ENR 5.2 (edition 2026-11-26, AIRAC AMDT 04/25), parsed by `npm run airac`; three limits the AIP prints as `L200`/`L280` are kept as published and read as flight levels (an allow-list in `scripts/airac-lib.mjs`; any other unknown format stops the parse) |
 | `traffic.json` | gates, flow weights, operators, main airports (LROP), agreed exit levels | modelling choice, not published data; exit levels are **modelled, not from a published Letter of Agreement** |
 | `data/performance.json` (shared) | per-type climb/descent rates by level band, climb/cruise/descent Mach and speeds | converted from [OpenAP](https://github.com/TUDelft-CNS-ATM/openap) WRAP kinematic data (TU Delft, GPL-3.0) at commit [`46753acb`](https://github.com/TUDelft-CNS-ATM/openap/tree/46753acb988c1e8c9d47ec5ae72d6fb75b9cf260/openap/data/wrap) by `scripts/openap-wrap.mjs` |
 
-eAIP: https://aisro.ro/aip/2026-10-29/html/ro/aip_toc_enr.html
+eAIP: https://aisro.ro/aip/2026-11-26/html/ro/aip_toc_enr.html (edition and amendment labels: `airac` in `data/RO/meta.json`, written by `npm run airac -- --write`)
 
 **FRA point roles** in `points.json`:
 
@@ -391,8 +391,8 @@ Where each data source stands. Dates marked _to be filled in_ are added when the
 | | |
 |---|---|
 | Files | `data/RO/navaids.json` (ENR 4.1), `points.json` (ENR 4.4), `areas.json` (ENR 5.2), `airports.json` (AD 2); the LRCK position in `military.json` comes from `airports.json` |
-| Publisher | ROMATSA (Romanian Air Traffic Services Administration), eAIP at https://www.aisro.ro, edition 2026-10-29 |
-| Published terms | None. GEN 0.1 and GEN 3.1 of edition 2026-10-29 contain no copyright or reuse statement, and aisro.ro publishes no terms of use. GEN 3.1 lists the paper and CD-ROM AIP for sale. |
+| Publisher | ROMATSA (Romanian Air Traffic Services Administration), eAIP at https://www.aisro.ro, edition 2026-11-26 |
+| Published terms | None. GEN 0.1 and GEN 3.1 of editions 2026-10-29 and 2026-11-26 contain no copyright or reuse statement (GEN 0.1 is unchanged; GEN 3.1 AMDT 12/26 changed the airport services table only), and aisro.ro publishes no terms of use. GEN 3.1 lists the paper and CD-ROM AIP for sale. |
 | Status | Kept. Permission requested from ROMATSA: _date to be filled in_ |
 
 **EUROCONTROL NM sector file (Romania)**
@@ -440,17 +440,19 @@ AIRAC cycles change every 28 days. The eAIP has no data API, so updates are a sc
 npm run airac                                    # current cycle, report only
 npm run airac -- --edition 2026-10-29            # a specific eAIP edition
 npm run airac -- --write                         # apply, then run npm test and commit
+npm run airac -- --status-file status.json       # also write the result as JSON
 ```
 
 - **Source:** the ROMATSA eAIP, as PDF: ENR 4.1, ENR 4.4 and ENR 5.2. There is a new edition every AIRAC cycle.
 - **New points added by `--write`:** entry/exit points only (`E`, `X`, `EX`); the point set is curated.
-- **`meta.json` on `--write`:** `airac.edition` and the edition in the eAIP source links. The AMDT labels in `enr41`/`enr44` are per page; check them by hand.
+- **`meta.json` on `--write`:** `airac.edition`, the edition in the eAIP source links, and the amendment labels `enr41`/`enr44`, read from each page's footer ("AIRAC AMDT 12/26 (pages 1-2, 4-6, 8-10: 11/26)": the latest amendment, then the pages still at an older one). The report says when a label differs from `meta.json`.
 - `--country HU` stops with a message while Hungary is withdrawn; the script does not download HungaroControl's eAIP.
 
 What the script does and doesn't do:
 - **Updates** coordinates and roles of existing points, and frequency/position of VORs.
 - **Rewrites** `areas.json` from ENR 5.2 on `--write`, after reporting areas that changed, were removed or are new.
 - **Adds** new points with the roles shown above.
+- **Checks the closed gates** (`closed: true` in `traffic.json`, the Ukrainian gate): every point still published with the same position and FRA role. The eAIP does not publish the closure itself, so a change there is flagged for a look, not applied.
 - **Reports** points that have been removed, or that lost their FRA role. It will not delete a point that `traffic.json` still uses (gates or main-airport connection points).
 - **Does not** touch sector polygons or borders. Update `sectors.json` by hand when EUROCONTROL NM publishes a new LR sector file.
 

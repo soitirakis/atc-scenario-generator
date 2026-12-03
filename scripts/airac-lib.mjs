@@ -81,6 +81,50 @@ export function lhEditionOn(indexText, date) {
   return eds.filter(e => e.edition <= date).sort((a, b) => b.edition.localeCompare(a.edition))[0] || null;
 }
 
+/**
+ * Gates traffic.json closes (closed: true): each point as this edition publishes it. The eAIP does not
+ * publish a closure (the Ukrainian points are ordinary FRA entry/exit points in ENR 4.4), so this only
+ * checks that every closed point is still there with the same position and role; anything else needs a look.
+ * Returns [{ gate, label, points: [{ id, status: 'same' | 'moved' | 'role' | 'missing', ... }], ok }].
+ */
+export function closedGateCheck(traffic, points, parsed) {
+  const stored = new Map(points.map(p => [p.id, p])), now = new Map(parsed.map(p => [p.id, p]));
+  return Object.entries(traffic.gates).filter(([, g]) => g.closed).map(([gate, g]) => {
+    const pts = g.pts.map(id => {
+      const a = stored.get(id), b = now.get(id);
+      if (!b) return { id, status: 'missing' };
+      if (a && a.pos !== b.pos) return { id, status: 'moved', from: a.pos, to: b.pos };
+      if (a && b.role && a.role !== b.role) return { id, status: 'role', from: a.role, to: b.role };
+      return { id, status: 'same' };
+    });
+    return { gate, label: g.label, points: pts, ok: pts.every(p => p.status === 'same') };
+  });
+}
+
+/** The amendment in a ROMATSA eAIP page footer ("AIRAC AIP AMDT 12/26"), as "12/26", or null. */
+export function pageAmdt(pageText) {
+  const m = /A ?IRAC AIP AMDT\s*(\d{1,3}\/\d{2,4})/.exec(pageText);
+  return m ? m[1] : null;
+}
+const amdtKey = a => { const [n, y] = a.split('/'); return (y.length === 2 ? 2000 + +y : +y) * 1000 + +n; };
+const pageList = ns => ns.reduce((out, n) => {
+  const last = out[out.length - 1];
+  if (last && last[1] === n - 1) last[1] = n; else out.push([n, n]);
+  return out;
+}, []).map(([a, b]) => (a === b ? `${a}` : `${a}-${b}`)).join(', ');
+/**
+ * The amendment label of a document from its pages' amendments, as meta.json keeps it: the latest
+ * amendment, then the pages still at an older one, e.g. "AIRAC AMDT 11/26 (page 3: 01/25)".
+ * Pages without a footer are left out; null if no page has one.
+ */
+export function amdtLabel(perPage) {
+  const by = new Map();
+  perPage.forEach((a, k) => { if (a) by.set(a, [...(by.get(a) || []), k + 1]); });
+  if (!by.size) return null;
+  const [latest, ...older] = [...by.keys()].sort((a, b) => amdtKey(b) - amdtKey(a));
+  return `AIRAC AMDT ${latest}${older.length ? ` (${older.map(a => `page${by.get(a).length > 1 ? 's' : ''} ${pageList(by.get(a))}: ${a}`).join('; ')})` : ''}`;
+}
+
 /** Strip an eAIP HTML page down to its text. */
 export function htmlText(html) {
   const ent = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
