@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### AI debrief (optional)
-- `npm run debrief -- <record.json>`: a draft debrief by Claude for the instructor, from the command line with `ANTHROPIC_API_KEY`. It reads the record through read-only tools, explains the findings with ids that exist in the record, and is validated before it is printed (no new findings, no scores, no names; one retry). Names, remarks and snapshots are never sent; the trainee is a pseudonymous id. The web app is unchanged.
+- `npm run debrief -- <record.json>`: a draft debrief by Claude for the instructor, from the command line with `ANTHROPIC_API_KEY`. It reads the record through read-only tools, explains the findings with ids that exist in the record, and is validated before it is printed (no new findings, no scores, no names; one retry). Names, remarks and snapshots are never sent; the trainee is a pseudonymous id with a private salt (`DEBRIEF_SALT` or a random `.debrief-salt`). The model is pinned with no fallback; numbers must come from the record; every run ends with the model, retry, tokens and estimated cost. The web app is unchanged.
 
 ### Practice mode
 - Practice / Instructor switch in the top bar of the single window, remembered in the browser, Practice for a first-time visitor: Practice shows the sector, traffic, Start, radar, priorities, command line, voice and the debrief, and hides the instructor's tools. Only the view changes.

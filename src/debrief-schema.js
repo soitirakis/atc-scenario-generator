@@ -3,6 +3,7 @@
 // findings (src/findings.js): it never adds a finding or a score, and every observation cites ids
 // that exist in the record.
 import { COMPETENCY_NAMES, NOT_OBSERVED } from './competencies.js';
+import { normNumber } from './debrief-tools.js';
 
 /** Competencies an observation or a focus may name: the ten, less the two the simulator cannot observe. */
 export const OBSERVED_COMPETENCIES = COMPETENCY_NAMES.filter(c => !NOT_OBSERVED.includes(c));
@@ -24,12 +25,36 @@ export const DEBRIEF_SCHEMA = {
   additionalProperties: false
 };
 
-// a score or a rating in any form: "7/10", "85%", "score", "rated", "grade B"
-const SCORE = /\b\d+(\.\d+)?\s*(%|percent\b)|\b\d+(\.\d+)?\s*\/\s*\d+\b|\bout of \d+\b|\bscor(e|es|ed|ing)\b|\brat(ing|ed)\b|\bgrade [A-F]\b/i;
+// a score or a rating in words: "score", "rated", "grade B", "out of"
+const SCORE = /\bout of\b|\bscor(e|es|ed|ing)\b|\brat(ing|ed)\b|\bgrade [A-F]\b/i;
+// numbers as they stand in a text: not inside an id or a level (F12, FL340, ROT344), thousands with commas
+const NUMBER = /(?<![\w.])\d{1,3}(?:,\d{3})+(?:\.\d+)?(?![\w.])|(?<![\w.])\d+(?:\.\d+)?(?![\w])/g;
+
+/**
+ * The numbers in a text: no percentage, no x/10 or x/100; "N/M" and "N of M" only for a count the
+ * input has (ctx.pairs); any other number only if the input has it (ctx.numbers). Returns error lines.
+ */
+export function numberErrors(where, t, ctx) {
+  const errors = [], spans = [];
+  const inSpan = i => spans.some(([a, b]) => i >= a && i < b);
+  for (const m of t.matchAll(/(?<![\w.])(\d+(?:\.\d+)?)\s*(%|percent\b)/gi)) { spans.push([m.index, m.index + m[0].length]); errors.push(`${where}: no percentages ("${m[0]}").`); }
+  for (const m of t.matchAll(/(?<![\w.])(\d+)\s*(\/|\bof\b)\s*(\d+)(?!\w|\.\d)/g)) { // a full stop may end the sentence
+    if (inSpan(m.index)) continue;
+    spans.push([m.index, m.index + m[0].length]);
+    const n = normNumber(m[1]), d = normNumber(m[3]);
+    if (m[2] === '/' && (d === '10' || d === '100')) errors.push(`${where}: "${m[0]}" reads as a score; no x/10 or x/100.`);
+    else if (!ctx.pairs.has(`${n}/${d}`)) errors.push(`${where}: "${m[0]}" is not a count in this session (requests answered, injects fired, objectives met or not met, findings of a type out of all findings).`);
+  }
+  for (const m of t.matchAll(NUMBER)) {
+    if (!inSpan(m.index) && !ctx.numbers.has(normNumber(m[0]))) errors.push(`${where}: the number ${m[0]} is not in the record; use only the numbers you read.`);
+  }
+  return errors;
+}
 const isStr = v => typeof v === 'string';
 
 /**
- * Check an answer against the schema and the record. `ctx` (from debriefContext): findingIds (Set),
+ * Check an answer against the schema and the record. `ctx` (from debriefContext): numbers and pairs
+ * (the numbers and N/M counts in the input; see numberErrors), findingIds (Set),
  * ids (Set of every timeline event, clearance, inject and STCA alert id), findingCompetency (Map id ->
  * competency), names (strings that must not appear: the trainee's and instructor's real names).
  * Returns { ok: true } or { ok: false, errors } in plain words, which go back to Claude on a retry.
@@ -90,6 +115,7 @@ export function validateDebrief(d, ctx) {
 
   for (const [where, t] of texts) {
     if (SCORE.test(t)) errors.push(`${where}: no scores, ratings or percentages; explain the findings instead ("${t.match(SCORE)[0]}").`);
+    errors.push(...numberErrors(where, t, ctx));
     for (const n of ctx.names) if (n && t.toLowerCase().includes(n.toLowerCase())) errors.push(`${where}: names a person; refer to "the trainee" instead.`);
   }
   return errors.length ? { ok: false, errors } : { ok: true };

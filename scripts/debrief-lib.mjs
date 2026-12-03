@@ -2,61 +2,112 @@
 // src/debrief-tools.js and answers in the JSON of src/debrief-schema.js, which validateDebrief checks
 // before anything is printed; a rejected answer gets one retry with the reasons. The client is passed
 // in, so the unit tests run this with a mock and no network.
-import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import { createHash, randomBytes } from 'node:crypto';
 import { DEBRIEF_TOOLS, debriefContext } from '../src/debrief-tools.js';
 import { DEBRIEF_SCHEMA, validateDebrief, parseDebrief, OBSERVED_COMPETENCIES } from '../src/debrief-schema.js';
 
-export const MODEL = 'claude-opus-5-5';
-/** US$ per million tokens for MODEL (Anthropic API list prices): input, cache write (5 min), cache read, output. */
-export const PRICE = { input: 4, cacheWrite: 5, cacheRead: 0.4, output: 20 };
-/** Tool rounds before the agent must answer, and answers rejected before it gives up. */
-export const LIMITS = { turns: 12, retries: 1 };
+/**
+ * model: pinned; every run uses it and records it in the output. No fallback model: a refusal stops.
+ * price: US$ per million tokens for that model (Anthropic API list prices): input, cache write
+ * (5 min), cache read, output. turns: tool rounds before the agent must answer. retries: answers
+ * rejected by validateDebrief before it gives up.
+ */
+export const DEBRIEF = {
+  model: 'claude-opus-5-5',
+  effort: 'medium',
+  maxTokens: 16000,
+  price: { input: 4, cacheWrite: 5, cacheRead: 0.4, output: 20 },
+  turns: 12,
+  retries: 1
+};
 
 export const SYSTEM = `You draft a debrief of one simulated en-route ATC training session for the instructor, who reviews and edits it before using it. It is a drafting aid, not an assessment.
 
-The first message is an overview of the session. Use the tools to read the findings and the record behind them before you write. The findings are the only judgements: explain them, link them to the events and clearances that led to them, and say what the trainee could do differently. Never add a finding of your own and never give a score, a rating, a grade or a percentage; write counts as "2 of 3", not "2/3".
+The first message is an overview of the session. Use the tools to read the findings and the record behind them before you write. The findings are the only judgements: explain them, link them to the events and clearances that led to them, and say what the trainee could do differently. Never add a finding of your own and never give a score, a rating, a grade or a percentage.
+
+Use only numbers that appear in what you read: times, measured values, limits, levels and counts. A count written as "2 of 3" or "2/3" must be one in the overview (requests answered, injects fired, objectives met, findings of a type out of all findings).
 
 Every observation cites at least one finding id (F...) plus any timeline event (E), clearance (C), inject (I) or STCA alert (S) ids it rests on, and names the competency of one of the findings it cites. Strengths cite the events, clearances or injects that went well, never a finding. next_focus names one to three competencies to work on next, from: ${OBSERVED_COMPETENCIES.join(', ')}. If the session has no findings, say so and keep the observations empty.
 
 The trainee is identified only by a pseudonymous id; call them "the trainee". Write in plain, operational English for an ATC instructor. Answer with the JSON object only.`;
 
+/** Where the salt is kept when DEBRIEF_SALT is not set (gitignored). */
+export const SALT_FILE = '.debrief-salt';
+
+/**
+ * The salt for pseudonyms: DEBRIEF_SALT if set; else the one in `file`, created with 32 random bytes
+ * on first use (readable by its owner only). There is no public default.
+ * @returns { salt, source: 'env' | 'file' | 'created' }
+ */
+export function debriefSalt({ env = process.env, file = SALT_FILE } = {}) {
+  if (env.DEBRIEF_SALT && env.DEBRIEF_SALT.trim()) return { salt: env.DEBRIEF_SALT.trim(), source: 'env' };
+  if (fs.existsSync(file)) {
+    const salt = fs.readFileSync(file, 'utf8').trim();
+    if (!/^[0-9a-f]{64}$/.test(salt)) throw new Error(`${file} does not hold a salt (64 hex digits). Delete it to create a new one; the trainee ids will change.`);
+    return { salt, source: 'file' };
+  }
+  const salt = randomBytes(32).toString('hex');
+  fs.writeFileSync(file, salt + '\n', { mode: 0o600, flag: 'wx' });
+  return { salt, source: 'created' };
+}
+
 /** The trainee's pseudonymous id: a salted hash of the name as progress.js groups it (case and spacing ignored). */
-export function pseudonymOf(trainee, salt = 'atc-debrief') {
+export function pseudonymOf(trainee, salt) {
+  if (!salt) throw new Error('pseudonymOf needs a salt (debriefSalt).');
   const key = String(trainee || '').trim().replace(/\s+/g, ' ').toLowerCase();
   return key ? `T-${createHash('sha256').update(`${salt}\n${key}`).digest('hex').slice(0, 8)}` : 'T-unnamed';
 }
 
-/** US$ for a usage total, at PRICE. */
-export const costOf = u => (u.input * PRICE.input + u.cacheWrite * PRICE.cacheWrite + u.cacheRead * PRICE.cacheRead + u.output * PRICE.output) / 1e6;
+/** US$ for a usage total, at DEBRIEF.price. */
+export const costOf = (u, price = DEBRIEF.price) => (u.input * price.input + u.cacheWrite * price.cacheWrite + u.cacheRead * price.cacheRead + u.output * price.output) / 1e6;
+
+/** The line printed at the end of every run, whatever the outcome. */
+export function runSummary(r) {
+  const served = r.served.filter(m => m !== r.model);
+  return [
+    `model ${r.model}${served.length ? ` (responses from ${[...new Set(served)].join(', ')})` : ''}`,
+    `${r.turns} request${r.turns === 1 ? '' : 's'}`,
+    `${r.attempts > 1 ? `retry: yes (${r.attempts} answers)` : 'retry: no'}`,
+    `input ${r.usage.input + r.usage.cacheWrite + r.usage.cacheRead} tokens (${r.usage.cacheRead} cache read, ${r.usage.cacheWrite} cache write), output ${r.usage.output} tokens`,
+    `estimated cost US$${r.cost.toFixed(4)} at ${r.model} list prices`
+  ].join(' · ');
+}
 
 /**
  * Run the debrief agent on one record.
- * @param o { client (an Anthropic client, or a mock with beta.messages.create), record, pseudonym, model, log }
- * @returns { ok, debrief | errors, attempts, turns, usage: { input, cacheWrite, cacheRead, output }, cost, sent (every request body) }
+ * @param o { client (an Anthropic client, or a mock with messages.create), record, pseudonym, config, log }
+ * @returns { ok, debrief | errors, error (the API error, if one stopped it), model, served (model id of
+ *   each response), attempts, turns, usage: { input, cacheWrite, cacheRead, output }, cost }
  */
-export async function runDebrief({ client, record, pseudonym, model = MODEL, log = () => {} }) {
+export async function runDebrief({ client, record, pseudonym, config = DEBRIEF, log = () => {} }) {
   const ctx = debriefContext(record, { pseudonym });
   const messages = [{ role: 'user', content: `Session overview (JSON):\n${JSON.stringify(ctx.overview, null, 1)}\n\nDraft the debrief.` }];
-  const usage = { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 }, sent = [];
+  const usage = { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 }, served = [];
   let attempts = 0, turns = 0;
-  const done = r => ({ ...r, attempts, turns, usage, cost: costOf(usage), sent });
+  const done = r => ({ ...r, model: config.model, served, attempts, turns, usage, cost: costOf(usage, config.price) });
 
-  while (turns < LIMITS.turns) {
+  while (turns < config.turns) {
     turns++;
-    const body = {
-      model, max_tokens: 16000, system: SYSTEM, tools: DEBRIEF_TOOLS, messages: [...messages],
-      cache_control: { type: 'ephemeral' },
-      output_config: { effort: 'medium', format: { type: 'json_schema', schema: DEBRIEF_SCHEMA } },
-      // a declined request is retried on a fallback model chosen by the API (refusal category)
-      betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default'
-    };
-    sent.push(body);
-    const res = await client.beta.messages.create(body);
+    let res;
+    try {
+      res = await client.messages.create({
+        model: config.model, max_tokens: config.maxTokens, system: SYSTEM, tools: DEBRIEF_TOOLS, messages: [...messages],
+        cache_control: { type: 'ephemeral' },
+        output_config: { effort: config.effort, format: { type: 'json_schema', schema: DEBRIEF_SCHEMA } }
+      });
+    } catch (error) {
+      return done({ ok: false, error, errors: [`The API request failed: ${error.message}`] });
+    }
+    served.push(res.model || config.model);
     const u = res.usage || {};
     usage.input += u.input_tokens || 0; usage.cacheWrite += u.cache_creation_input_tokens || 0;
     usage.cacheRead += u.cache_read_input_tokens || 0; usage.output += u.output_tokens || 0;
 
-    if (res.stop_reason === 'refusal') return done({ ok: false, errors: [`Claude declined to write this debrief${res.stop_details && res.stop_details.category ? ` (${res.stop_details.category})` : ''}.`] });
+    if (res.stop_reason === 'refusal') {
+      const why = res.stop_details && res.stop_details.category ? ` (category: ${res.stop_details.category})` : '';
+      return done({ ok: false, errors: [`Claude (${config.model}) declined to write this debrief${why}. No debrief was written, and no other model was tried.`] });
+    }
     if (res.stop_reason === 'max_tokens') return done({ ok: false, errors: ['The answer was cut off at the token limit.'] });
     messages.push({ role: 'assistant', content: res.content });
 
@@ -71,8 +122,8 @@ export async function runDebrief({ client, record, pseudonym, model = MODEL, log
     const p = parseDebrief(text), v = p.ok ? validateDebrief(p.value, ctx) : p;
     if (v.ok) return done({ ok: true, debrief: p.value });
     log(`answer ${attempts} rejected: ${v.errors.join(' | ')}`);
-    if (attempts > LIMITS.retries) return done({ ok: false, errors: v.errors });
+    if (attempts > config.retries) return done({ ok: false, errors: v.errors });
     messages.push({ role: 'user', content: `Your debrief was rejected:\n- ${v.errors.join('\n- ')}\nCorrect these and answer with the whole JSON object again.` });
   }
-  return done({ ok: false, errors: [`No answer after ${LIMITS.turns} rounds of tool calls.`] });
+  return done({ ok: false, errors: [`No answer after ${config.turns} rounds of tool calls.`] });
 }

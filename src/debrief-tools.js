@@ -22,6 +22,8 @@ export const DEBRIEF_TOOLS = [
   tool('get_grading', 'One inject (I1, I2, ...): type, when it fired, the aircraft or area, its objective from the grading rules, the result and the reason, and the timeline events about it.', { inject: { type: 'string', description: 'Inject id, e.g. I2' } })
 ];
 
+/** A number as validateDebrief compares them: "03" and "3", "0.10" and "0.1" are the same. */
+export const normNumber = s => String(Number(String(s).replace(/,/g, '')));
 const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
@@ -90,5 +92,19 @@ export function debriefContext(record, { pseudonym }) {
     return { ok: !(out && out.error), content: JSON.stringify(out) };
   }
 
-  return { overview, run, ids, findingIds: new Set(findings.map(f => f.id)), findingCompetency: new Map(findings.map(f => [f.id, f.competency])), names, pseudonym };
+  // every number Claude can read (any run of digits, also inside FL340 or 03:01), and the counts it may
+  // write as "N of M" / "N/M": requests answered, injects fired, objectives met or not met overall and per
+  // competency, findings of a type out of all findings
+  const all = JSON.stringify([overview, TOOLS.list_findings(), r.timeline, r.clearances, r.alerts, r.injects, r.injects.map(i => GRADING[i.type].text)]);
+  const numbers = new Set((all.match(/\d+(?:\.\d+)?/g) || []).map(normNumber));
+  const pairs = new Set(), pair = (n, m) => { if (m > 0 && n <= m) pairs.add(`${n}/${m}`); };
+  const st = r.stats, graded = r.injects.filter(i => i.result && i.result.state !== 'pending');
+  pair(st.reqAnswered, st.reqs); pair(st.injectsFired, st.injectsTotal);
+  pair(graded.filter(i => i.result.state === 'met').length, graded.length); pair(graded.filter(i => i.result.state === 'not met').length, graded.length);
+  for (const c of competencySummary(findings, r)) { pair(c.injectsMet, c.injectsMet + c.injectsNotMet); pair(c.injectsNotMet, c.injectsMet + c.injectsNotMet); }
+  const byType = {};
+  for (const f of findings) byType[f.type] = (byType[f.type] || 0) + 1;
+  for (const n of Object.values(byType)) pair(n, findings.length);
+
+  return { overview, run, numbers, pairs, ids, findingIds: new Set(findings.map(f => f.id)), findingCompetency: new Map(findings.map(f => [f.id, f.competency])), names, pseudonym };
 }

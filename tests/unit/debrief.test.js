@@ -1,12 +1,17 @@
 import { describe, it, expect, vi } from 'vitest';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { findingsOf } from '../../src/findings.js';
 import { DEBRIEF_SCHEMA, validateDebrief, parseDebrief, OBSERVED_COMPETENCIES, DEBRIEF_LIMITS } from '../../src/debrief-schema.js';
 import { DEBRIEF_TOOLS, debriefContext } from '../../src/debrief-tools.js';
-import { runDebrief, pseudonymOf, costOf, MODEL, LIMITS } from '../../scripts/debrief-lib.mjs';
+import { runDebrief, pseudonymOf, debriefSalt, runSummary, costOf, DEBRIEF, SALT_FILE } from '../../scripts/debrief-lib.mjs';
 
 // The AI debrief without the network: the validator, the tools over the record, and the agent loop
-// against a mocked client (client.beta.messages.create returns scripted responses).
+// against a mocked client (client.messages.create returns scripted responses).
+// Counts in the fixture's overview: requests 2 of 3, injects 6 of 6, objectives 1 of 5 met (4 not met),
+// per competency e.g. Separation & Conflict Resolution 1 met and 3 not met of 4; findings 3 of 14 STCA,
+// 2 of 14 late assume, 1 of 14 say again.
 // tests/fixtures/findings-record.json: trainee "Ana Pop", instructor "I. Ionescu", 14 findings F1-F14
 // (see tests/unit/findings.test.js), F1 STCA ROT344 / UAE1839 (Separation & Conflict Resolution),
 // F2 late assume THY2799 (Situational Awareness), F3 say again (Communication).
@@ -69,13 +74,13 @@ describe('validateDebrief', () => {
     const d = good(); d.strengths[0].evidence = ['F3'];
     expect(errorsOf(d)).toEqual(['Strength 1: "F3" is a finding; a strength cites the events, clearances or injects that went well.']);
   });
-  it('rejects scores, ratings and percentages anywhere', () => {
-    for (const s of ['Overall score: good.', 'Rated satisfactory.', '7/10 for separation.', 'Met 85% of the objectives.', 'Grade B session.', 'Scored low on scan.', 'Four out of 5 met.'.replace('Four', '4')]) {
+  it('rejects scores and ratings in words', () => {
+    for (const s of ['Overall score: good.', 'Rated satisfactory.', 'Grade B session.', 'Scored low on scan.', '4 out of 5 met.']) {
       const d = good(); d.summary = s;
       expect(errorsOf(d), s).toEqual([expect.stringMatching(/^summary: no scores, ratings or percentages/)]);
     }
-    const d = good(); d.observations[0].text = 'Separation was lost; climb rate and 5 NM / 1000 ft minima were not kept, 2 of 3 requests answered.';
-    expect(validateDebrief(d, ctx)).toEqual({ ok: true }); // a climb rate, minima and counts in words are not scores
+    const d = good(); d.observations[0].text = 'Separation was lost; climb rate and 5 NM / 1000 ft minima were not kept.';
+    expect(validateDebrief(d, ctx)).toEqual({ ok: true }); // a climb rate and the minima are not scores
   });
   it('rejects the trainee\'s or instructor\'s name', () => {
     const d = good(); d.summary = 'ana pop lost separation once.'; d.next_focus[0].text = 'I. Ionescu should brief STCA.';
@@ -100,6 +105,43 @@ describe('validateDebrief', () => {
   it('parseDebrief: JSON or a plain error', () => {
     expect(parseDebrief('{"a":1}')).toEqual({ ok: true, value: { a: 1 } });
     expect(parseDebrief('Here is the debrief: {').errors[0]).toMatch(/^The answer is not valid JSON/);
+  });
+});
+
+describe('numbers: only those in the input, counts only as the session has them', () => {
+  const summary = t => { const d = good(); d.summary = t; return errorsOf(d); };
+  it('pass: "N of M" and "N/M" when they are counts in the overview', () => {
+    for (const t of ['2 of 3 requests were answered.', '2/3 requests answered.', '1 of 5 graded objectives was met, 4 of 5 were not.', '3 of 14 findings are STCA alerts; 2 of 14 are late assumes.', 'All 6 of 6 injects fired.', 'Separation: 1 of 4 inject objectives met.']) expect(summary(t), t).toEqual([]);
+  });
+  it('fail: "N of M" or "N/M" that is not a count in this session', () => {
+    expect(summary('4 of 7 injects went well.')).toEqual(['summary: "4 of 7" is not a count in this session (requests answered, injects fired, objectives met or not met, findings of a type out of all findings).']);
+    expect(summary('2/5 requests answered.')).toEqual([expect.stringMatching(/^summary: "2\/5" is not a count in this session/)]);
+    expect(summary('3 of 3 requests answered.')).toEqual([expect.stringMatching(/^summary: "3 of 3" is not a count/)]);
+  });
+  it('fail: percentages, x/10 and x/100, even when the numbers are in the input', () => {
+    expect(summary('Met 85% of the objectives.')).toEqual(['summary: no percentages ("85%").']);
+    expect(summary('About 60 percent on time.')).toEqual(['summary: no percentages ("60 percent").']);
+    expect(summary('Separation 7/10.')).toEqual(['summary: "7/10" reads as a score; no x/10 or x/100.']);
+    expect(summary('Overall 45/100.')).toEqual(['summary: "45/100" reads as a score; no x/10 or x/100.']);
+    expect(summary('Separation: 7 / 10 today')).toEqual(['summary: "7 / 10" reads as a score; no x/10 or x/100.']);
+  });
+  it('pass: times, measured values, limits, levels and distances from the record', () => {
+    expect(summary('At 03:01, 40 s after the alert, separation was 0.08 NM and 300 ft against 5 NM and 1,000 ft; THY1146 left at FL 240, agreed FL350.')).toEqual([]);
+  });
+  it('fail: a number that is not in the record', () => {
+    expect(ctx.numbers.has('913')).toBe(false);
+    expect(summary('The first clearance came after 913 s.')).toEqual(['summary: the number 913 is not in the record; use only the numbers you read.']);
+    expect(summary('Separation was 0.07 NM.')).toEqual(['summary: the number 0.07 is not in the record; use only the numbers you read.']);
+    expect(ctx.numbers.has('71')).toBe(false);
+    const d = good(); d.observations[1].text = 'THY2799 was assumed 71 s after it was transferred.';
+    expect(errorsOf(d)).toEqual(['Observation 2: the number 71 is not in the record; use only the numbers you read.']);
+  });
+  it('numbers inside ids, callsigns and levels are not checked as numbers (the ids are checked as evidence)', () => {
+    expect(summary('F12 and E18 concern WZZ605 at FL330.')).toEqual([]);
+  });
+  it('the counts the input allows', () => {
+    for (const p of ['2/3', '6/6', '1/5', '4/5', '1/4', '3/4', '3/14', '2/14', '1/14']) expect(ctx.pairs.has(p), p).toBe(true);
+    expect(ctx.pairs.has('5/14')).toBe(false);
   });
 });
 
@@ -174,36 +216,39 @@ describe('the agent loop, with a mocked client', () => {
   const msg = (content, stop_reason = 'end_turn', usage = { input_tokens: 1000, output_tokens: 200 }) => ({ content, stop_reason, usage });
   const text = d => msg([{ type: 'text', text: typeof d === 'string' ? d : JSON.stringify(d) }]);
   const toolUse = (...calls) => msg(calls.map(([name, input], k) => ({ type: 'tool_use', id: `tu_${name}_${k}`, name, input })), 'tool_use');
-  const client = (...responses) => { const create = vi.fn(); for (const r of responses) create.mockResolvedValueOnce(r); return { beta: { messages: { create } } }; };
+  const client = (...responses) => { const create = vi.fn(); for (const r of responses) create.mockResolvedValueOnce(r); return { messages: { create } }; };
   const run = c => runDebrief({ client: c, record: record(), pseudonym: 'T-test' });
 
   it('reads the record through the tools, then answers; the answer is validated before it is returned', async () => {
     const c = client(toolUse(['list_findings', {}], ['get_aircraft', { callsign: 'UAE1839' }]), toolUse(['get_events', { from: 60, to: 200 }]), text(good()));
     const r = await run(c);
     expect(r).toMatchObject({ ok: true, debrief: good(), attempts: 1, turns: 3 });
-    const calls = c.beta.messages.create.mock.calls.map(x => x[0]);
+    const calls = c.messages.create.mock.calls.map(x => x[0]);
     // both tool results go back in one user message, matched to their calls
     const second = calls[1].messages;
     expect(second.at(-1).content.map(b => [b.type, b.tool_use_id])).toEqual([['tool_result', 'tu_list_findings_0'], ['tool_result', 'tu_get_aircraft_1']]);
     expect(JSON.parse(second.at(-1).content[1].content).findings).toEqual(['F1', 'F5', 'F10']);
     expect(calls[2].messages.at(-1).content[0].content).toContain('"E4"');
   });
-  it('every request: the model, the tools, the JSON schema, prompt caching, the refusal fallback', async () => {
+  it('every request: the pinned model, the tools, the JSON schema, prompt caching; no fallback model', async () => {
     const c = client(text(good()));
-    await run(c);
-    expect(c.beta.messages.create.mock.calls[0][0]).toMatchObject({
-      model: MODEL, max_tokens: 16000, tools: DEBRIEF_TOOLS, cache_control: { type: 'ephemeral' },
-      output_config: { effort: 'medium', format: { type: 'json_schema', schema: DEBRIEF_SCHEMA } },
-      betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default'
+    const r = await run(c);
+    const body = c.messages.create.mock.calls[0][0];
+    expect(body).toMatchObject({
+      model: DEBRIEF.model, max_tokens: DEBRIEF.maxTokens, tools: DEBRIEF_TOOLS, cache_control: { type: 'ephemeral' },
+      output_config: { effort: DEBRIEF.effort, format: { type: 'json_schema', schema: DEBRIEF_SCHEMA } }
     });
-    expect(MODEL).toBe('claude-opus-5-5');
+    expect(body).not.toHaveProperty('fallbacks');
+    expect(body).not.toHaveProperty('betas');
+    expect(DEBRIEF.model).toBe('claude-opus-5-5');
+    expect(r).toMatchObject({ model: 'claude-opus-5-5', served: ['claude-opus-5-5'] });
   });
   it('a rejected answer gets one retry with the reasons; a corrected answer is accepted', async () => {
     const bad = good(); bad.observations[0].evidence = ['F99']; bad.summary = 'Score: 6/10.';
     const c = client(text(bad), text(good()));
     const r = await run(c);
     expect(r).toMatchObject({ ok: true, attempts: 2, turns: 2 });
-    const retry = c.beta.messages.create.mock.calls[1][0].messages.at(-1);
+    const retry = c.messages.create.mock.calls[1][0].messages.at(-1);
     expect(retry.role).toBe('user');
     expect(retry.content).toContain('Your debrief was rejected:');
     expect(retry.content).toContain('"F99" is not a finding or an event in this record.');
@@ -213,25 +258,27 @@ describe('the agent loop, with a mocked client', () => {
     const bad = good(); bad.strengths[0].evidence = ['F1'];
     const r = await run(client(text(bad), text('not json')));
     expect(r.ok).toBe(false);
-    expect(r.attempts).toBe(LIMITS.retries + 1);
+    expect(r.attempts).toBe(DEBRIEF.retries + 1);
     expect(r.errors[0]).toMatch(/^The answer is not valid JSON/);
   });
   it('a refusal, an answer cut off, or too many tool rounds: no debrief', async () => {
-    expect((await run(client({ ...msg([], 'refusal'), stop_details: { category: 'cyber' } }))).errors).toEqual(['Claude declined to write this debrief (cyber).']);
+    const refused = await run(client({ ...msg([], 'refusal'), stop_details: { category: 'cyber' } }));
+    expect(refused.errors).toEqual(['Claude (claude-opus-5-5) declined to write this debrief (category: cyber). No debrief was written, and no other model was tried.']);
+    expect(refused.turns).toBe(1); // it stops: nothing is resent
     expect((await run(client(msg([{ type: 'text', text: '{"summ' }], 'max_tokens')))).errors).toEqual(['The answer was cut off at the token limit.']);
-    const loop = client(...Array(LIMITS.turns).fill(toolUse(['list_findings', {}])));
-    expect(await run(loop)).toMatchObject({ ok: false, turns: LIMITS.turns, errors: [`No answer after ${LIMITS.turns} rounds of tool calls.`] });
+    const loop = client(...Array(DEBRIEF.turns).fill(toolUse(['list_findings', {}])));
+    expect(await run(loop)).toMatchObject({ ok: false, turns: DEBRIEF.turns, errors: [`No answer after ${DEBRIEF.turns} rounds of tool calls.`] });
   });
   it('a bad tool call comes back as an error result, and the loop goes on', async () => {
     const c = client(toolUse(['get_grading', { inject: 'I42' }]), text(good()));
     expect((await run(c)).ok).toBe(true);
-    expect(c.beta.messages.create.mock.calls[1][0].messages.at(-1).content[0]).toMatchObject({ is_error: true });
+    expect(c.messages.create.mock.calls[1][0].messages.at(-1).content[0]).toMatchObject({ is_error: true });
   });
   it('nothing sent names the trainee or the instructor, or carries the remarks or snapshots', async () => {
     const r = record(); r.snapshots = [{ t: 1, kind: 'los', label: 'x', image: 'data:image/jpeg;base64,/9j/4AAQ', w: 8, h: 5 }];
     const c = client(toolUse(['list_findings', {}], ['get_aircraft', { callsign: 'ROT344' }], ['get_grading', { inject: 'I3' }]), text(good()));
     await runDebrief({ client: c, record: r, pseudonym: 'T-test' });
-    const sent = JSON.stringify(c.beta.messages.create.mock.calls);
+    const sent = JSON.stringify(c.messages.create.mock.calls);
     for (const s of ['Ana Pop', 'ANA POP', 'Ionescu', 'rushed', 'data:image', r.savedAt]) expect(sent, s).not.toContain(s);
     expect(sent).toContain('T-test');
   });
@@ -241,15 +288,54 @@ describe('the agent loop, with a mocked client', () => {
     expect(r.cost).toBeCloseTo((3000 * 4 + 500 * 5 + 10000 * 0.4 + 1000 * 20) / 1e6, 10);
     expect(costOf({ input: 1e6, cacheWrite: 0, cacheRead: 0, output: 0 })).toBe(4);
   });
+  it('an API error stops the run with the usage so far; the run summary is still there', async () => {
+    const create = vi.fn().mockResolvedValueOnce(toolUse(['list_findings', {}])).mockRejectedValueOnce(Object.assign(new Error('overloaded'), { status: 529 }));
+    const r = await runDebrief({ client: { messages: { create } }, record: record(), pseudonym: 'T-test' });
+    expect(r).toMatchObject({ ok: false, turns: 2, errors: ['The API request failed: overloaded'], usage: { input: 1000, output: 200 } });
+    expect(r.error.status).toBe(529);
+    expect(runSummary(r)).toMatch(/^model claude-opus-5-5 · 2 requests · retry: no · input 1000 tokens/);
+  });
+  it('the summary at the end of every run: model, requests, retry, tokens, estimated cost', async () => {
+    const bad = good(); bad.summary = 'Score 2.';
+    const r = await run(client({ ...text(bad), model: 'claude-opus-5-5' }, { ...msg([{ type: 'text', text: JSON.stringify(good()) }], 'end_turn', { input_tokens: 500, cache_read_input_tokens: 4000, cache_creation_input_tokens: 0, output_tokens: 600 }), model: 'claude-opus-5-5-x' }));
+    expect(runSummary(r)).toBe('model claude-opus-5-5 (responses from claude-opus-5-5-x) · 2 requests · retry: yes (2 answers) · input 5500 tokens (4000 cache read, 0 cache write), output 800 tokens · estimated cost US$0.0236 at claude-opus-5-5 list prices');
+  });
 });
 
 describe('pseudonym and where the key may be', () => {
-  it('the same trainee gets the same id whatever the case and spacing; a salt changes it; no name gives T-unnamed', () => {
-    expect(pseudonymOf('Ana Pop')).toMatch(/^T-[0-9a-f]{8}$/);
-    expect(pseudonymOf('  ANA   pop ')).toBe(pseudonymOf('Ana Pop'));
-    expect(pseudonymOf('Ana Pop', 'other salt')).not.toBe(pseudonymOf('Ana Pop'));
-    expect(pseudonymOf('Ion Rusu')).not.toBe(pseudonymOf('Ana Pop'));
-    expect(pseudonymOf('')).toBe('T-unnamed');
+  it('the same trainee gets the same id whatever the case and spacing; another salt, another id; no salt, no id', () => {
+    const salt = 'a'.repeat(64);
+    expect(pseudonymOf('Ana Pop', salt)).toMatch(/^T-[0-9a-f]{8}$/);
+    expect(pseudonymOf('  ANA   pop ', salt)).toBe(pseudonymOf('Ana Pop', salt));
+    expect(pseudonymOf('Ana Pop', 'b'.repeat(64))).not.toBe(pseudonymOf('Ana Pop', salt));
+    expect(pseudonymOf('Ion Rusu', salt)).not.toBe(pseudonymOf('Ana Pop', salt));
+    expect(pseudonymOf('', salt)).toBe('T-unnamed');
+    expect(() => pseudonymOf('Ana Pop')).toThrow(/needs a salt/); // never a public default
+  });
+  it('salt from DEBRIEF_SALT: used as it is, and no file is written', () => {
+    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'salt-')), SALT_FILE);
+    expect(debriefSalt({ env: { DEBRIEF_SALT: ' my own salt ' }, file })).toEqual({ salt: 'my own salt', source: 'env' });
+    expect(fs.existsSync(file)).toBe(false);
+  });
+  it('no DEBRIEF_SALT: a random salt is created in .debrief-salt on first run, readable by its owner only, and reused', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'salt-')), file = path.join(dir, SALT_FILE);
+    const first = debriefSalt({ env: {}, file });
+    expect(first.source).toBe('created');
+    expect(first.salt).toMatch(/^[0-9a-f]{64}$/);
+    expect(fs.statSync(file).mode & 0o777).toBe(0o600);
+    expect(debriefSalt({ env: {}, file })).toEqual({ salt: first.salt, source: 'file' });
+    expect(debriefSalt({ env: { DEBRIEF_SALT: '' }, file }).salt).toBe(first.salt); // empty counts as unset
+    const other = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'salt-')), SALT_FILE);
+    expect(debriefSalt({ env: {}, file: other }).salt).not.toBe(first.salt); // random, not a default
+  });
+  it('a salt file that is not a salt stops the run; it is not replaced', () => {
+    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'salt-')), SALT_FILE);
+    fs.writeFileSync(file, 'hello\n');
+    expect(() => debriefSalt({ env: {}, file })).toThrow(/does not hold a salt/);
+    expect(fs.readFileSync(file, 'utf8')).toBe('hello\n');
+  });
+  it('.debrief-salt is gitignored', () => {
+    expect(read('.gitignore').split('\n')).toContain('.debrief-salt');
   });
   it('nothing under src/ uses the API or a key; the SDK is only in the CLI, which reads ANTHROPIC_API_KEY', () => {
     for (const f of fs.readdirSync(new URL('../../src/', import.meta.url), { recursive: true }).filter(f => /\.js$/.test(f))) {

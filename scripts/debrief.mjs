@@ -5,8 +5,10 @@
 //   npm run debrief -- session.json --dry-run                        what would be sent, no API call
 //
 // The key comes from ANTHROPIC_API_KEY only. It is never written anywhere, and nothing under src/
-// talks to the API: the web app has no AI debrief. See README "AI debrief (optional)" for what is
-// sent and what is not. The answer is checked by validateDebrief (src/debrief-schema.js) first.
+// talks to the API: the web app has no AI debrief. The model is pinned in DEBRIEF
+// (scripts/debrief-lib.mjs). The trainee's pseudonym uses DEBRIEF_SALT, or a random salt kept in
+// .debrief-salt (created on first run, gitignored). See README "AI debrief (optional)".
+// Every run ends with one line on stderr: model, retry, tokens and the estimated cost.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,28 +31,30 @@ try {
   const countries = Object.fromEntries(COUNTRIES.filter(c => !c.planned).map(c => [c.code, loadCountry(c.data)]));
   const v = validateRecord(j, countries);
   if (!v.ok) fail(`${file} is not a valid session record:\n- ${v.errors.join('\n- ')}`);
-  const record = v.record, pseudonym = lib.pseudonymOf(record.trainee, process.env.DEBRIEF_SALT || undefined);
+  if (!dry && !process.env.ANTHROPIC_API_KEY) fail('ANTHROPIC_API_KEY is not set, so nothing was sent. Set it in this shell (export ANTHROPIC_API_KEY=...) and run again, or add --dry-run to see what would be sent.');
+
+  let salt;
+  try { salt = lib.debriefSalt({ file: path.join(root, lib.SALT_FILE) }); } catch (e) { fail(e.message); }
+  if (salt.source === 'created') console.error(`Created ${lib.SALT_FILE} with a random salt for trainee ids. Keep it: the same trainee gets the same id only with the same salt.`);
+  const record = v.record, pseudonym = lib.pseudonymOf(record.trainee, salt.salt), model = lib.DEBRIEF.model;
 
   if (dry) {
     const ctx = debriefContext(record, { pseudonym });
-    console.log(JSON.stringify({ model: lib.MODEL, system: lib.SYSTEM, tools: DEBRIEF_TOOLS.map(t => t.name), first_message: ctx.overview, findings: JSON.parse(ctx.run('list_findings', {}).content) }, null, 2));
-    console.error(`Dry run: nothing sent. The trainee appears as ${pseudonym}.`);
+    console.log(JSON.stringify({ model, system: lib.SYSTEM, tools: DEBRIEF_TOOLS.map(t => t.name), first_message: ctx.overview, findings: JSON.parse(ctx.run('list_findings', {}).content) }, null, 2));
+    console.error(`Dry run: nothing sent. Model ${model}. The trainee appears as ${pseudonym} (salt from ${salt.source === 'env' ? 'DEBRIEF_SALT' : lib.SALT_FILE}).`);
   } else {
-    if (!process.env.ANTHROPIC_API_KEY) fail('ANTHROPIC_API_KEY is not set, so nothing was sent. Set it in this shell (export ANTHROPIC_API_KEY=...) and run again, or add --dry-run to see what would be sent.');
-    const client = new Anthropic(); // reads ANTHROPIC_API_KEY
-    let r;
-    try {
-      r = await lib.runDebrief({ client, record, pseudonym, log: m => console.error(m) });
-    } catch (e) {
-      if (e instanceof Anthropic.AuthenticationError) fail('The API key was not accepted (401). Check ANTHROPIC_API_KEY.');
-      if (e instanceof Anthropic.RateLimitError) fail('Rate limited by the API (429). Try again in a minute.');
-      if (e instanceof Anthropic.APIError) fail(`API error ${e.status}: ${e.message}`);
-      throw e;
+    const r = await lib.runDebrief({ client: new Anthropic(), record, pseudonym, log: m => console.error(m) }); // the client reads ANTHROPIC_API_KEY
+    const e = r.error;
+    if (e) {
+      r.errors = [e instanceof Anthropic.AuthenticationError ? 'The API key was not accepted (401). Check ANTHROPIC_API_KEY.'
+        : e instanceof Anthropic.PermissionDeniedError ? `This key may not use ${model} (403).`
+          : e instanceof Anthropic.RateLimitError ? 'Rate limited by the API (429). Try again in a minute.'
+            : e instanceof Anthropic.APIError ? `API error ${e.status}: ${e.message}` : `The API request failed: ${e.message}`];
     }
-    const cost = `${r.turns} request${r.turns > 1 ? 's' : ''}, ${r.usage.input + r.usage.cacheWrite + r.usage.cacheRead} input and ${r.usage.output} output tokens, about US$${r.cost.toFixed(3)}`;
-    if (!r.ok) fail(`No debrief: ${r.errors.join(' ')}\n(${cost})`, 2);
-    console.log(JSON.stringify({ trainee: pseudonym, record: record.id, note: 'Draft by Claude for the instructor. Training aid, not an official assessment.', ...r.debrief }, null, 2));
-    console.error(`Draft debrief: ${cost}.`);
+    if (r.ok) console.log(JSON.stringify({ trainee: pseudonym, record: record.id, model, retry: r.attempts > 1, note: 'Draft by Claude for the instructor. Training aid, not an official assessment.', ...r.debrief }, null, 2));
+    else console.error(`No debrief: ${r.errors.join(' ')}`);
+    console.error(`Run: ${lib.runSummary(r)}.`);
+    if (!r.ok) process.exit(2);
   }
 } finally {
   await vite.close();
