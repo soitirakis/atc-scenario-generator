@@ -4,7 +4,7 @@
 // scenario title, the record id and the date. Pseudonymisation is structural: the trainee field is the
 // pseudonymous id, and ids, callsigns, numbers and times are never rewritten. Only the free text of the
 // objective and the criteria (typed by the instructor) is searched for a name, as a whole word.
-import { GRADING } from './sim.js';
+import { GRADING, TYPES } from './sim.js';
 import { upgradeRecord } from './records.js';
 import { findingsOf, competencySummary, alertResponses } from './findings.js';
 import { fmtT } from './geo.js';
@@ -131,5 +131,13 @@ export function debriefContext(record, { pseudonym }) {
   for (const f of findings) byType[f.type] = (byType[f.type] || 0) + 1;
   for (const n of Object.values(byType)) pair(n, findings.length);
 
-  return { overview, run, numbers, pairs, ids, findingIds: new Set(findings.map(f => f.id)), findingCompetency: new Map(findings.map(f => [f.id, f.competency])), names, pseudonym };
+  // what validateDebrief needs to check the grouping and the order of observations: each finding's
+  // type, its kind (an inject finding's kind includes the inject type: a level bust is not a request) and aircraft
+  const injectType = id => (r.injects.find(i => i.id === id) || {}).type;
+  const findingInfo = new Map(findings.map(f => {
+    const inj = f.refs.find(id => /^I\d/.test(id));
+    return [f.id, { type: f.type, label: f.label, kind: inj ? `${f.type}:${injectType(inj)}` : f.type, what: inj ? `${f.label.toLowerCase()}, ${String(TYPES[injectType(inj)]).toLowerCase()}` : f.label.toLowerCase(), aircraft: f.aircraft }];
+  }));
+
+  return { overview, run, numbers, pairs, ids, findingIds: new Set(findings.map(f => f.id)), findingCompetency: new Map(findings.map(f => [f.id, f.competency])), findingInfo, names, pseudonym };
 }

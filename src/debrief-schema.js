@@ -9,7 +9,18 @@ import { normNumber, replaceableName, nameRegExp } from './debrief-tools.js';
 export const OBSERVED_COMPETENCIES = COMPETENCY_NAMES.filter(c => !NOT_OBSERVED.includes(c));
 
 /** Limits on the answer, checked by validateDebrief (structured outputs cannot express lengths). */
-export const DEBRIEF_LIMITS = { summaryChars: 1200, textChars: 600, items: 12 };
+export const DEBRIEF_LIMITS = { summaryChars: 1200, textChars: 600, items: 12, observations: 5 };
+
+/** Safety impact of a finding type, for the order of observations: a loss of separation, then STCA, then the rest. */
+export const SAFETY_RANK = { los: 0, stca_unresolved: 1 };
+const rankOf = type => SAFETY_RANK[type] ?? 2;
+
+/**
+ * Words that characterise the trainee instead of describing what happened ("loses the picture",
+ * "struggled", "careless"): judgements are the instructor's. A short list, not a guarantee; the eval
+ * plan (docs/DEBRIEF-EVAL.md) checks the rest by reading.
+ */
+export const CHARACTERISATION = /\b(lose|loses|lost|losing) (the|his|her|their) picture\b|\bstruggl\w*|\bcareless\w*|\bsloppy\b|\bhesitan\w*|\bnervous\w*|\bpanic\w*|\bcomplacen\w*|\boverwhelm\w*|\bexcellent\b|\bpoor(ly)?\b|\bweak(ness|ly)?\b|\b(good|great|bad) job\b|\blacks?\b|\blacking\b|\bunaware\b|\bfail(ed|s)? to notice\b/i;
 
 const cited = { type: 'array', items: { type: 'string' } };
 /** The answer's shape, sent as output_config.format; validateDebrief checks it again, with the ids. */
@@ -91,6 +102,8 @@ export function validateDebrief(d, ctx) {
   };
 
   if (ctx.findingIds.size && !d.observations.length) errors.push('There are findings, so there must be at least one observation explaining them.');
+  if (d.observations.length > L.observations) errors.push(`At most ${L.observations} observations; there are ${d.observations.length}. Keep the ${L.observations} with the most safety impact.`);
+  let lastRank = -1;
   d.observations.forEach((o, k) => {
     const where = `Observation ${k + 1}`;
     if (!shape(where, o, ['text', 'competency', 'evidence'])) return;
@@ -100,6 +113,18 @@ export function validateDebrief(d, ctx) {
     if (ev.length && !fs.length) errors.push(`${where}: it must cite at least one finding (F...): observations explain findings, they do not add new ones.`);
     if (!OBSERVED_COMPETENCIES.includes(o.competency)) errors.push(`${where}: competency must be one of: ${OBSERVED_COMPETENCIES.join(', ')}.`);
     else if (fs.length && !fs.some(id => ctx.findingCompetency.get(id) === o.competency)) errors.push(`${where}: competency "${o.competency}" is not the competency of any finding it cites (${[...new Set(fs.map(id => ctx.findingCompetency.get(id)))].join(', ')}).`);
+    const info = fs.map(id => [id, ctx.findingInfo && ctx.findingInfo.get(id)]).filter(([, x]) => x);
+    // findings of different kinds go together only as one chain of events: they share an aircraft
+    for (let x = 0; x < info.length; x++) for (let y = x + 1; y < info.length; y++) {
+      const [ia, a] = info[x], [ib, b] = info[y];
+      if (a.kind !== b.kind && !a.aircraft.some(c => b.aircraft.includes(c))) errors.push(`${where}: groups ${ia} (${a.what}) with ${ib} (${b.what}): findings of different kinds on different aircraft go in separate observations.`);
+    }
+    // ordered by safety impact: the most serious finding an observation cites sets its rank
+    if (info.length) {
+      const rank = Math.min(...info.map(([, x]) => rankOf(x.type)));
+      if (rank < lastRank) errors.push(`${where}: order the observations by safety impact: losses of separation first, then STCA alerts, then the rest.`);
+      lastRank = Math.max(lastRank, rank);
+    }
   });
   d.strengths.forEach((s, k) => {
     const where = `Strength ${k + 1}`;
@@ -115,6 +140,7 @@ export function validateDebrief(d, ctx) {
   });
 
   for (const [where, t] of texts) {
+    if (CHARACTERISATION.test(t)) errors.push(`${where}: "${t.match(CHARACTERISATION)[0]}" characterises the trainee; describe what happened and leave judgements to the instructor.`);
     if (SCORE.test(t)) errors.push(`${where}: no scores, ratings or percentages; explain the findings instead ("${t.match(SCORE)[0]}").`);
     errors.push(...numberErrors(where, t, ctx));
     // a name as a whole word, never inside an id, a callsign or a number; the pseudonym is not a name.

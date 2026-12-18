@@ -91,7 +91,10 @@ describe('validateDebrief', () => {
   });
   it('the prompt says to write "the trainee" and states the length limits', () => {
     expect(SYSTEM).toContain('Write "the trainee" in every text: never the id, and never a name.');
-    expect(SYSTEM).toContain(`the summary at most ${DEBRIEF_LIMITS.summaryChars} characters, every other text at most ${DEBRIEF_LIMITS.textChars} characters, and at most ${DEBRIEF_LIMITS.items} observations`);
+    expect(SYSTEM).toContain(`the summary at most ${DEBRIEF_LIMITS.summaryChars} characters, every other text at most ${DEBRIEF_LIMITS.textChars} characters, and at most ${DEBRIEF_LIMITS.items} strengths or focus items`);
+    expect(SYSTEM).toContain('Write at most 5 observations, ordered by safety impact: losses of separation first, then STCA alerts, then the rest.');
+    expect(SYSTEM).toContain('Never characterise the trainee');
+    expect(SYSTEM).toContain('Never present findings of different kinds as if they were one: a level bust is not a request.');
   });
   it('rejects the trainee\'s or instructor\'s name', () => {
     const d = good(); d.summary = 'ana pop lost separation once.'; d.next_focus[0].text = 'I. Ionescu should brief STCA.';
@@ -116,6 +119,39 @@ describe('validateDebrief', () => {
   it('parseDebrief: JSON or a plain error', () => {
     expect(parseDebrief('{"a":1}')).toEqual({ ok: true, value: { a: 1 } });
     expect(parseDebrief('Here is the debrief: {').errors[0]).toMatch(/^The answer is not valid JSON/);
+  });
+});
+
+describe('observations: what happened, at most 5, by safety impact, one kind of finding at a time', () => {
+  // fixture: F1 STCA and F5 loss of separation on ROT344 / UAE1839; F2 and F4 late assumes (THY2799, WZZ206);
+  // F10 late response to a level bust (UAE1839); F14 late response to an exit level coordination (WZZ605)
+  const obs = (text, competency, evidence) => ({ text, competency, evidence });
+  const stca = obs('STCA at 01:00; the first clearance came 40 s later and separation was lost at 03:01.', 'Separation & Conflict Resolution', ['F1', 'F5', 'S1', 'C4', 'E4']);
+  const assumes = obs('THY2799 and WZZ206 were assumed late.', 'Situational Awareness', ['F2', 'F4', 'E1', 'E2']);
+  const with_ = (...o) => ({ ...good(), observations: o });
+
+  it('pass: the STCA and the loss of separation of one pair together (one chain of events), two late assumes together (one kind)', () => {
+    expect(validateDebrief(with_(stca, assumes), ctx)).toEqual({ ok: true });
+  });
+  it('fail: a level bust grouped with a coordination answered late, on different aircraft (the F9 case of the first real run)', () => {
+    expect(errorsOf(with_(stca, obs('Two late responses: the level bust and one of the requests.', 'Situational Awareness', ['F10', 'F14'])))).toEqual([
+      'Observation 2: groups F10 (late response, level bust) with F14 (late response, exit level coordination): findings of different kinds on different aircraft go in separate observations.'
+    ]);
+  });
+  it('fail: a loss of separation after a late assume: order by safety impact', () => {
+    expect(errorsOf(with_(assumes, stca))).toEqual(['Observation 2: order the observations by safety impact: losses of separation first, then STCA alerts, then the rest.']);
+  });
+  it('fail: more than 5 observations', () => {
+    const late = id => obs('Assumed late.', 'Situational Awareness', [id]);
+    expect(errorsOf(with_(stca, late('F2'), late('F4'), late('F2'), late('F4'), late('F2')))).toEqual(['At most 5 observations; there are 6. Keep the 5 with the most safety impact.']);
+  });
+  it('fail: words that characterise the trainee; pass: describing what happened', () => {
+    for (const [t, w] of [['The trainee loses the picture after 03:01.', 'loses the picture'], ['The trainee struggled with the STCA.', 'struggled'], ['A careless transfer.', 'careless'], ['Excellent scan.', 'Excellent'], ['Poor coordination.', 'Poor'], ['The trainee lacks a scan.', 'lacks']]) {
+      const d = good(); d.summary = t;
+      expect(errorsOf(d), t).toEqual([`summary: "${w}" characterises the trainee; describe what happened and leave judgements to the instructor.`]);
+    }
+    const d = good(); d.summary = 'Separation was lost at 03:01, 40 s after the first clearance; callsign confusion was not part of this session.';
+    expect(validateDebrief(d, ctx)).toEqual({ ok: true });
   });
 });
 
