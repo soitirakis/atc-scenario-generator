@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import { createHash, randomBytes } from 'node:crypto';
 import { DEBRIEF_TOOLS, debriefContext } from '../src/debrief-tools.js';
-import { DEBRIEF_SCHEMA, validateDebrief, parseDebrief, OBSERVED_COMPETENCIES } from '../src/debrief-schema.js';
+import { DEBRIEF_SCHEMA, DEBRIEF_LIMITS, validateDebrief, parseDebrief, OBSERVED_COMPETENCIES } from '../src/debrief-schema.js';
 
 /**
  * model: pinned; every run uses it and records it in the output. No fallback model: a refusal stops.
@@ -30,7 +30,9 @@ Use only numbers that appear in what you read: times, measured values, limits, l
 
 Every observation cites at least one finding id (F...) plus any timeline event (E), clearance (C), inject (I) or STCA alert (S) ids it rests on, and names the competency of one of the findings it cites. Strengths cite the events, clearances or injects that went well, never a finding. next_focus names one to three competencies to work on next, from: ${OBSERVED_COMPETENCIES.join(', ')}. If the session has no findings, say so and keep the observations empty.
 
-The trainee is identified only by a pseudonymous id; call them "the trainee". Write in plain, operational English for an ATC instructor. Answer with the JSON object only.`;
+Lengths: the summary at most ${DEBRIEF_LIMITS.summaryChars} characters, every other text at most ${DEBRIEF_LIMITS.textChars} characters, and at most ${DEBRIEF_LIMITS.items} observations, strengths or focus items. Answers over these limits are rejected, so keep the summary to a few sentences.
+
+The overview gives the trainee as a pseudonymous id. Write "the trainee" in every text: never the id, and never a name. Write in plain, operational English for an ATC instructor. Answer with the JSON object only.`;
 
 /** Where the salt is kept when DEBRIEF_SALT is not set (gitignored). */
 export const SALT_FILE = '.debrief-salt';
@@ -61,6 +63,23 @@ export function pseudonymOf(trainee, salt) {
 
 /** US$ for a usage total, at DEBRIEF.price. */
 export const costOf = (u, price = DEBRIEF.price) => (u.input * price.input + u.cacheWrite * price.cacheWrite + u.cacheRead * price.cacheRead + u.output * price.output) / 1e6;
+
+/**
+ * Where a run writes: the debrief to `out` (stdout when none is given); a run whose answers were all
+ * rejected writes nothing there, and its last draft and the validator errors to <output>.rejected.json,
+ * <output> being `out` without .json, or the record file without .json when there is no `out`.
+ */
+export function outputPaths(recordFile, out = null) {
+  const base = (out || recordFile).replace(/\.json$/i, '');
+  return { out, rejected: `${base}.rejected.json` };
+}
+
+/** What <output>.rejected.json holds: the last draft, why it was rejected, and the run. */
+export const rejectedReport = (r, { pseudonym, record }) => ({
+  note: 'Rejected draft by Claude: it did not pass validateDebrief. Not a debrief; kept so the failed run can be inspected.',
+  trainee: pseudonym, record: record.id, model: r.model, attempts: r.attempts, turns: r.turns,
+  usage: r.usage, cost_usd: Number(r.cost.toFixed(4)), errors: r.errors, draft: r.draft
+});
 
 /** The line printed at the end of every run, whatever the outcome. */
 export function runSummary(r) {
@@ -122,7 +141,7 @@ export async function runDebrief({ client, record, pseudonym, config = DEBRIEF, 
     const p = parseDebrief(text), v = p.ok ? validateDebrief(p.value, ctx) : p;
     if (v.ok) return done({ ok: true, debrief: p.value });
     log(`answer ${attempts} rejected: ${v.errors.join(' | ')}`);
-    if (attempts > config.retries) return done({ ok: false, errors: v.errors });
+    if (attempts > config.retries) return done({ ok: false, errors: v.errors, draft: p.ok ? p.value : text }); // the last draft, for <output>.rejected.json
     messages.push({ role: 'user', content: `Your debrief was rejected:\n- ${v.errors.join('\n- ')}\nCorrect these and answer with the whole JSON object again.` });
   }
   return done({ ok: false, errors: [`No answer after ${config.turns} rounds of tool calls.`] });

@@ -1,7 +1,9 @@
 // AI debrief tools: what Claude may read from a session record, and nothing else. DOM-free, no
 // network; scripts/debrief.mjs sends DEBRIEF_TOOLS to the API and answers each call with run().
-// Never sent: the trainee's and instructor's names (the trainee is a pseudonymous id; any name in a
-// text is replaced), the instructor remarks, the radar snapshots, the record id and the date.
+// Never sent: the trainee's and instructor's names, the instructor remarks, the radar snapshots, the
+// scenario title, the record id and the date. Pseudonymisation is structural: the trainee field is the
+// pseudonymous id, and ids, callsigns, numbers and times are never rewritten. Only the free text of the
+// objective and the criteria (typed by the instructor) is searched for a name, as a whole word.
 import { GRADING } from './sim.js';
 import { upgradeRecord } from './records.js';
 import { findingsOf, competencySummary, alertResponses } from './findings.js';
@@ -27,16 +29,38 @@ export const normNumber = s => String(Number(String(s).replace(/,/g, '')));
 const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
+ * A name that can be replaced in free text: 2 characters or more and not digits only. A shorter or
+ * numeric name ("1", "A") would match ordinary words and numbers, so text holding it is dropped instead.
+ */
+export const replaceableName = n => n.length >= 2 && !/^\d+$/.test(n);
+/** The name as a whole word or phrase, any case, any spacing: not inside another word, id or number. */
+export const nameRegExp = n => new RegExp(`(?<![\\p{L}\\p{N}_])${n.split(/\s+/).map(escapeRe).join('\\s+')}(?![\\p{L}\\p{N}_])`, 'giu');
+
+/**
+ * Free text with the names taken out: a replaceable name becomes `pseudonym`; a text that holds any
+ * other name as a whole word is dropped (null). Everything else is returned as it is.
+ */
+export function freeText(text, names, pseudonym) {
+  let t = String(text);
+  for (const n of names) {
+    if (!nameRegExp(n).test(t)) continue;
+    if (!replaceableName(n)) return null;
+    t = t.replace(nameRegExp(n), pseudonym);
+  }
+  return t;
+}
+
+/**
  * Everything the debrief agent works with, for one record: the overview sent in the first message,
  * run(name, input) for the tools, and what validateDebrief needs (ids, findingIds, findingCompetency,
  * names). `pseudonym`: the trainee's id in everything sent (scripts/debrief-lib.mjs pseudonymOf).
  */
 export function debriefContext(record, { pseudonym }) {
   const r = upgradeRecord(record), findings = findingsOf(r);
-  const names = [r.trainee, r.instructor].map(n => String(n || '').trim()).filter(Boolean);
-  const nameRe = names.length ? new RegExp(names.map(escapeRe).sort((a, b) => b.length - a.length).join('|'), 'gi') : null;
-  // a name typed into an objective, a criterion or a title becomes the pseudonym
-  const scrub = v => (typeof v === 'string' ? (nameRe ? v.replace(nameRe, pseudonym) : v) : Array.isArray(v) ? v.map(scrub) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, scrub(x)])) : v);
+  // longest first, so "Ana Pop" goes before a shorter name inside it
+  const names = [r.trainee, r.instructor].map(n => String(n || '').trim().replace(/\s+/g, ' ')).filter(Boolean).sort((a, b) => b.length - a.length);
+  const criteria = r.scenario.criteria.map(c => freeText(c, names, pseudonym));
+  const objective = freeText(r.scenario.objective, names, pseudonym);
   const at = t => (t === null || t === undefined ? null : fmtT(t));
   const ids = new Set([...r.timeline, ...r.clearances, ...r.injects, ...r.alerts].map(x => x.id));
   const responses = new Map(alertResponses(r).map(x => [x.alert.id, x.response]));
@@ -49,16 +73,17 @@ export function debriefContext(record, { pseudonym }) {
   };
   const mentions = cs => e => e.text.split(/[\s/:·,()]+/).includes(cs);
 
-  const overview = scrub({
+  const overview = {
     trainee: pseudonym,
     session: { country: r.country, sector: `${r.sectorName} (${r.sector})`, band: r.sectorBand, traffic: r.scenario.difficulty, minutes: r.scenario.duration, completed: r.completed, elapsed: at(r.elapsedS), seed: r.seed },
-    objective: r.scenario.objective, criteria: r.scenario.criteria,
+    objective: objective ?? '(left out: may hold names)', criteria: criteria.filter(c => c !== null),
+    ...(objective === null || criteria.includes(null) ? { left_out: 'Parts of the objective or criteria were left out: they may hold names.' } : {}),
     statistics: r.stats,
     injects: r.injects.map(i => ({ id: i.id, type: i.type, label: i.label, minute: i.min, status: i.status, result: i.result ? i.result.state : null })),
     findings: findings.length,
     competencies: competencySummary(findings, r).map(c => ({ name: c.name, status: c.status, findings: c.findings, inject_objectives_met: c.injectsMet, inject_objectives_not_met: c.injectsNotMet })),
     alert_log: r.alerts.length ? 'recorded' : 'not in this record (saved before version 3): unresolved STCA alerts cannot be shown'
-  });
+  };
 
   const TOOLS = {
     list_findings: () => findings.map(finding),
@@ -88,7 +113,7 @@ export function debriefContext(record, { pseudonym }) {
   function run(name, input) {
     const fn = TOOLS[name];
     if (!fn) return { ok: false, content: JSON.stringify({ error: `Unknown tool ${name}.` }) };
-    const out = scrub(fn(input || {}));
+    const out = fn(input || {}); // system data only: ids, callsigns, numbers, times, rule texts
     return { ok: !(out && out.error), content: JSON.stringify(out) };
   }
 

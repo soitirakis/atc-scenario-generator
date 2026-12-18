@@ -4,8 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { findingsOf } from '../../src/findings.js';
 import { DEBRIEF_SCHEMA, validateDebrief, parseDebrief, OBSERVED_COMPETENCIES, DEBRIEF_LIMITS } from '../../src/debrief-schema.js';
-import { DEBRIEF_TOOLS, debriefContext } from '../../src/debrief-tools.js';
-import { runDebrief, pseudonymOf, debriefSalt, runSummary, costOf, DEBRIEF, SALT_FILE } from '../../scripts/debrief-lib.mjs';
+import { DEBRIEF_TOOLS, debriefContext, freeText, replaceableName } from '../../src/debrief-tools.js';
+import { runDebrief, pseudonymOf, debriefSalt, runSummary, costOf, outputPaths, rejectedReport, DEBRIEF, SALT_FILE, SYSTEM } from '../../scripts/debrief-lib.mjs';
 
 // The AI debrief without the network: the validator, the tools over the record, and the agent loop
 // against a mocked client (client.messages.create returns scripted responses).
@@ -82,9 +82,20 @@ describe('validateDebrief', () => {
     const d = good(); d.observations[0].text = 'Separation was lost; climb rate and 5 NM / 1000 ft minima were not kept.';
     expect(validateDebrief(d, ctx)).toEqual({ ok: true }); // a climb rate and the minima are not scores
   });
+  it('the pseudonym is not a name; a name is a whole word, not part of another one', () => {
+    const c = debriefContext({ ...structuredClone(fixture), trainee: 'Andrei' }, { pseudonym: 'T-test' });
+    const d = good(); d.summary = 'T-test lost separation once; Andreia is another trainee.';
+    expect(validateDebrief(d, c)).toEqual({ ok: true });
+    d.summary = 'ANDREI lost separation once.';
+    expect(validateDebrief(d, c).errors).toEqual(['summary: names a person; write "the trainee" instead.']);
+  });
+  it('the prompt says to write "the trainee" and states the length limits', () => {
+    expect(SYSTEM).toContain('Write "the trainee" in every text: never the id, and never a name.');
+    expect(SYSTEM).toContain(`the summary at most ${DEBRIEF_LIMITS.summaryChars} characters, every other text at most ${DEBRIEF_LIMITS.textChars} characters, and at most ${DEBRIEF_LIMITS.items} observations`);
+  });
   it('rejects the trainee\'s or instructor\'s name', () => {
     const d = good(); d.summary = 'ana pop lost separation once.'; d.next_focus[0].text = 'I. Ionescu should brief STCA.';
-    expect(errorsOf(d)).toEqual(['summary: names a person; refer to "the trainee" instead.', 'Next focus 1: names a person; refer to "the trainee" instead.']);
+    expect(errorsOf(d)).toEqual(['summary: names a person; write "the trainee" instead.', 'Next focus 1: names a person; write "the trainee" instead.']);
   });
   it('rejects a wrong shape: not an object, missing or unknown fields, too long, too many', () => {
     expect(errorsOf([])).toEqual(['The answer must be a JSON object.']);
@@ -142,6 +153,58 @@ describe('numbers: only those in the input, counts only as the session has them'
   it('the counts the input allows', () => {
     for (const p of ['2/3', '6/6', '1/5', '4/5', '1/4', '3/4', '3/14', '2/14', '1/14']) expect(ctx.pairs.has(p), p).toBe(true);
     expect(ctx.pairs.has('5/14')).toBe(false);
+  });
+});
+
+describe('pseudonymisation is structural: ids, callsigns, numbers and times are never rewritten', () => {
+  // The first real run had a trainee named "1": a text search put the pseudonym inside F1, C17 and UAE1839.
+  const OBJECTIVE = 'Help NAME keep the picture: 1 conflict, ROT flights, plan A, then sector C.';
+  const named = name => ({ ...structuredClone(fixture), trainee: name, instructor: 'I. Ionescu', remarks: `${name} rushed it. I. Ionescu`,
+    scenario: { ...structuredClone(fixture.scenario), title: `Suggested for ${name}`, objective: OBJECTIVE.replace('NAME', name), criteria: [...fixture.scenario.criteria, `${name} answers every request`] } });
+  const sent = c => [c.overview, ...['list_findings', 'get_events', 'get_clearances', 'get_aircraft', 'get_grading'].flatMap(n => ['THY2799', 'UAE1839', 'ROT344', 'WZZ605', 'BAW10'].map(cs => JSON.parse(c.run(n, { from: 0, to: 9999, callsign: cs, inject: 'I2' }).content)))];
+  const tools = c => JSON.stringify(sent(c).slice(1));
+  const strings = v => (typeof v === 'string' ? [v] : Array.isArray(v) ? v.flatMap(strings) : v && typeof v === 'object' ? Object.values(v).flatMap(strings) : []);
+  const baseline = debriefContext(named('Zed Quill'), { pseudonym: 'T-test' });
+
+  for (const name of ['1', 'A', 'C', 'ROT', 'Andrei']) it(`a trainee named "${name}": every id, callsign, number and time comes through unchanged, and the name is not sent`, () => {
+    const c = debriefContext(named(name), { pseudonym: 'T-6921b701' });
+    // the tool results are the same as for any other name, byte for byte
+    expect(tools(c)).toBe(tools(baseline));
+    const f = JSON.parse(c.run('list_findings', {}).content);
+    expect(f.map(x => x.id)).toEqual(['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12', 'F13', 'F14']);
+    expect(f[0]).toMatchObject({ aircraft: ['ROT344', 'UAE1839'], rests_on: ['S1', 'C4', 'E4'], time: '01:00', measured: { value: 40 } });
+    expect(JSON.parse(c.run('get_clearances', { callsign: 'WZZ605' }).content).map(x => x.id)).toEqual(['C11', 'C12']);
+    expect(JSON.stringify(sent(c))).not.toContain('T-6921b701' + '8'); // nothing glued to the pseudonym
+    // the overview: the same apart from the trainee and the free text
+    const { trainee, objective, criteria, left_out, ...rest } = c.overview, { trainee: t0, objective: o0, criteria: c0, left_out: l0, ...rest0 } = baseline.overview;
+    expect(rest).toEqual(rest0);
+    expect(trainee).toBe('T-6921b701');
+    // the name is never a value, and never a whole word in the free text; remarks and title are not sent
+    expect(strings(sent(c)).filter(v => v.toLowerCase() === name.toLowerCase())).toEqual([]);
+    for (const t of [objective, ...criteria]) expect(t).not.toMatch(new RegExp(`(?<![\\p{L}\\p{N}_])${name}(?![\\p{L}\\p{N}_])`, 'iu'));
+    expect(JSON.stringify(sent(c))).not.toMatch(/rushed|Suggested for|Ionescu/);
+    if (name === 'Andrei') expect(JSON.stringify(sent(c))).not.toMatch(/andrei/i); // a real name: nowhere at all
+  });
+
+  it('free text: a name of 2+ letters is replaced as a whole word, any case; a short or numeric one drops the text', () => {
+    expect(freeText('Help Andrei and ANDREI; Andreia stays.', ['Andrei'], 'T-x')).toBe('Help T-x and T-x; Andreia stays.');
+    expect(freeText('ROT flights and ROT344.', ['ROT'], 'T-x')).toBe('T-x flights and ROT344.');
+    expect(freeText('Ana  Pop keeps the picture.', ['Ana Pop'], 'T-x')).toBe('T-x keeps the picture.');
+    expect(freeText('1 conflict in sector 12.', ['1'], 'T-x')).toBeNull();
+    expect(freeText('Sector 12, FL310, UAE1839.', ['1'], 'T-x')).toBe('Sector 12, FL310, UAE1839.'); // "1" only inside numbers and ids: kept
+    expect(freeText('plan A', ['A'], 'T-x')).toBeNull();
+    expect([replaceableName('1'), replaceableName('A'), replaceableName('42'), replaceableName('Al'), replaceableName('ROT')]).toEqual([false, false, false, true, true]);
+  });
+  it('the overview says when free text was left out', () => {
+    const c = debriefContext(named('1'), { pseudonym: 'T-x' });
+    expect(c.overview.objective).toBe('(left out: may hold names)');
+    expect(c.overview.criteria).toEqual(fixture.scenario.criteria.concat(['T-x answers every request'.replace('T-x', '1')]).filter(t => !/^1 /.test(t)));
+    expect(c.overview.left_out).toBe('Parts of the objective or criteria were left out: they may hold names.');
+    expect(debriefContext(named('Andrei'), { pseudonym: 'T-x' }).overview).toMatchObject({ objective: 'Help T-x keep the picture: 1 conflict, ROT flights, plan A, then sector C.' });
+  });
+  it('a debrief for a trainee named "1" validates: the name check reads whole words, not digits in ids', async () => {
+    const c = debriefContext(named('1'), { pseudonym: 'T-6921b701' });
+    expect(validateDebrief(good(), c)).toEqual({ ok: true });
   });
 });
 
@@ -260,6 +323,18 @@ describe('the agent loop, with a mocked client', () => {
     expect(r.ok).toBe(false);
     expect(r.attempts).toBe(DEBRIEF.retries + 1);
     expect(r.errors[0]).toMatch(/^The answer is not valid JSON/);
+    expect(r.draft).toBe('not json'); // the last draft, as it came
+  });
+  it('rejected twice: <output>.rejected.json gets the last draft and the errors; the output is not written', async () => {
+    const bad = good(); bad.summary = 'x'.repeat(1300);
+    const r = await run(client(text(bad), text(bad)));
+    expect(r).toMatchObject({ ok: false, attempts: 2, draft: bad, errors: ['summary is longer than 1200 characters.'] });
+    const report = rejectedReport(r, { pseudonym: 'T-test', record: fixture });
+    expect(report).toMatchObject({ trainee: 'T-test', record: fixture.id, model: 'claude-opus-5-5', attempts: 2, errors: r.errors, draft: bad });
+    expect(report.note).toMatch(/^Rejected draft by Claude/);
+    expect(outputPaths('runs/easy.json', 'out/easy-debrief.json')).toEqual({ out: 'out/easy-debrief.json', rejected: 'out/easy-debrief.rejected.json' });
+    expect(outputPaths('runs/easy.json')).toEqual({ out: null, rejected: 'runs/easy.rejected.json' });
+    expect(read('.gitignore').split('\n')).toContain('*.rejected.json');
   });
   it('a refusal, an answer cut off, or too many tool rounds: no debrief', async () => {
     const refused = await run(client({ ...msg([], 'refusal'), stop_details: { category: 'cyber' } }));

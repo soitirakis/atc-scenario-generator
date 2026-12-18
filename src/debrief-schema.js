@@ -3,7 +3,7 @@
 // findings (src/findings.js): it never adds a finding or a score, and every observation cites ids
 // that exist in the record.
 import { COMPETENCY_NAMES, NOT_OBSERVED } from './competencies.js';
-import { normNumber } from './debrief-tools.js';
+import { normNumber, replaceableName, nameRegExp } from './debrief-tools.js';
 
 /** Competencies an observation or a focus may name: the ten, less the two the simulator cannot observe. */
 export const OBSERVED_COMPETENCIES = COMPETENCY_NAMES.filter(c => !NOT_OBSERVED.includes(c));
@@ -56,7 +56,8 @@ const isStr = v => typeof v === 'string';
  * Check an answer against the schema and the record. `ctx` (from debriefContext): numbers and pairs
  * (the numbers and N/M counts in the input; see numberErrors), findingIds (Set),
  * ids (Set of every timeline event, clearance, inject and STCA alert id), findingCompetency (Map id ->
- * competency), names (strings that must not appear: the trainee's and instructor's real names).
+ * competency), names (the trainee's and instructor's real names: none may appear as a whole word),
+ * pseudonym (the trainee's id, which is not a name).
  * Returns { ok: true } or { ok: false, errors } in plain words, which go back to Claude on a retry.
  */
 export function validateDebrief(d, ctx) {
@@ -116,7 +117,10 @@ export function validateDebrief(d, ctx) {
   for (const [where, t] of texts) {
     if (SCORE.test(t)) errors.push(`${where}: no scores, ratings or percentages; explain the findings instead ("${t.match(SCORE)[0]}").`);
     errors.push(...numberErrors(where, t, ctx));
-    for (const n of ctx.names) if (n && t.toLowerCase().includes(n.toLowerCase())) errors.push(`${where}: names a person; refer to "the trainee" instead.`);
+    // a name as a whole word, never inside an id, a callsign or a number; the pseudonym is not a name.
+    // A short or numeric name ("1", "A") cannot be told from ordinary text, and is never sent anyway.
+    const clean = ctx.pseudonym ? t.split(ctx.pseudonym).join(' ') : t;
+    if (ctx.names.some(n => replaceableName(n) && nameRegExp(n).test(clean))) errors.push(`${where}: names a person; write "the trainee" instead.`);
   }
   return errors.length ? { ok: false, errors } : { ok: true };
 }

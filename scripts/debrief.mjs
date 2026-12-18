@@ -2,7 +2,11 @@
 // AI debrief (optional): a draft debrief of one session record, written by Claude for the instructor.
 //
 //   ANTHROPIC_API_KEY=... npm run debrief -- session.json            draft debrief JSON on stdout
+//   ANTHROPIC_API_KEY=... npm run debrief -- session.json --out d.json   ... written to d.json
 //   npm run debrief -- session.json --dry-run                        what would be sent, no API call
+//
+// If every answer is rejected, nothing goes to stdout or --out: the last draft and the validator
+// errors go to <output>.rejected.json (d.rejected.json, or session.rejected.json without --out).
 //
 // The key comes from ANTHROPIC_API_KEY only. It is never written anywhere, and nothing under src/
 // talks to the API: the web app has no AI debrief. The model is pinned in DEBRIEF
@@ -16,9 +20,12 @@ import Anthropic from '@anthropic-ai/sdk';
 import { createServer } from 'vite';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const args = process.argv.slice(2), dry = args.includes('--dry-run'), file = args.find(a => !a.startsWith('--'));
+const args = process.argv.slice(2), dry = args.includes('--dry-run');
+const outAt = args.indexOf('--out'), outFile = outAt >= 0 ? args[outAt + 1] : null;
+const file = args.find((a, k) => !a.startsWith('--') && !(outAt >= 0 && k === outAt + 1)); // not the value of --out
+if (outAt >= 0 && (!outFile || outFile.startsWith('--'))) { console.error('--out needs a file name.'); process.exit(1); }
 const fail = (msg, code = 1) => { console.error(msg); process.exit(code); };
-if (!file) fail('Usage: npm run debrief -- <session-record.json> [--dry-run]');
+if (!file) fail('Usage: npm run debrief -- <session-record.json> [--out <debrief.json>] [--dry-run]');
 
 // the app's modules import JSON data, which plain Node does not load: Vite loads them, as in the tests
 const vite = await createServer({ root, configFile: false, logLevel: 'silent', appType: 'custom', server: { middlewareMode: true, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true } });
@@ -51,8 +58,17 @@ try {
           : e instanceof Anthropic.RateLimitError ? 'Rate limited by the API (429). Try again in a minute.'
             : e instanceof Anthropic.APIError ? `API error ${e.status}: ${e.message}` : `The API request failed: ${e.message}`];
     }
-    if (r.ok) console.log(JSON.stringify({ trainee: pseudonym, record: record.id, model, retry: r.attempts > 1, note: 'Draft by Claude for the instructor. Training aid, not an official assessment.', ...r.debrief }, null, 2));
-    else console.error(`No debrief: ${r.errors.join(' ')}`);
+    const paths = lib.outputPaths(file, outFile);
+    if (r.ok) {
+      const json = JSON.stringify({ trainee: pseudonym, record: record.id, model, retry: r.attempts > 1, note: 'Draft by Claude for the instructor. Training aid, not an official assessment.', ...r.debrief }, null, 2) + '\n';
+      if (paths.out) { fs.writeFileSync(paths.out, json); console.error(`Wrote ${paths.out}.`); } else process.stdout.write(json);
+    } else {
+      console.error(`No debrief: ${r.errors.join(' ')}`);
+      if (r.draft !== undefined) {
+        fs.writeFileSync(paths.rejected, JSON.stringify(lib.rejectedReport(r, { pseudonym, record }), null, 2) + '\n');
+        console.error(`The last draft and the validator errors are in ${paths.rejected}${paths.out ? `; ${paths.out} was not written` : ''}.`);
+      }
+    }
     console.error(`Run: ${lib.runSummary(r)}.`);
     if (!r.ok) process.exit(2);
   }
