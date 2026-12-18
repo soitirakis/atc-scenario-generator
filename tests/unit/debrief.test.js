@@ -155,6 +155,35 @@ describe('observations: what happened, at most 5, by safety impact, one kind of 
   });
 });
 
+describe('every id named in an observation\'s text is in its evidence', () => {
+  // busy2-debrief.json, observation 5: cited F11 (a level request) and wrote "(a Communication finding, F7)"
+  // without citing F7, so the rule on findings of different kinds never saw it
+  const obs = (text, competency, evidence) => ({ text, competency, evidence });
+  const late = obs('THY2799 was assumed 70 s after it was transferred (F2).', 'Situational Awareness', ['F2', 'E1', 'C1']);
+  const with_ = (...o) => ({ ...good(), observations: o });
+
+  it('pass: the ids the text names are all cited', () => {
+    expect(validateDebrief(with_(obs('STCA S1 at 01:00; first clearance C4 after 40 s; separation lost at 03:01 (F1, F5).', 'Separation & Conflict Resolution', ['F1', 'F5', 'S1', 'C4', 'E4']), late), ctx)).toEqual({ ok: true });
+  });
+  it('fail: a finding named in passing but not cited (the busy2.json case)', () => {
+    const o = obs('THY2799 was assumed late. Separately, THY2605 was transferred at FL340 (a Coordination finding, F7).', 'Situational Awareness', ['F2', 'E1']);
+    expect(errorsOf(with_(o))).toEqual(['Observation 1: the text names F7 but the evidence does not cite it; cite every id the text names.']);
+  });
+  it('closing the loophole: cited, the same text breaks the rule on different kinds, as it should', () => {
+    const o = obs('THY2799 was assumed late. Separately, THY2605 was transferred at FL340 (a Coordination finding, F7).', 'Situational Awareness', ['F2', 'F7', 'E1']);
+    expect(errorsOf(with_(o))).toEqual(['Observation 1: groups F2 (late assume) with F7 (wrong exit level): findings of different kinds on different aircraft go in separate observations.']);
+  });
+  it('fail: an event, clearance, inject or alert named but not cited, or not in the record at all; strengths too', () => {
+    expect(errorsOf(with_(obs('First clearance C4 after the alert S1 (F1).', 'Separation & Conflict Resolution', ['F1', 'S1'])))).toEqual(['Observation 1: the text names C4 but the evidence does not cite it; cite every id the text names.']);
+    expect(errorsOf(with_(obs('See E404 (F2).', 'Situational Awareness', ['F2'])))).toEqual(['Observation 1: the text names E404 but the evidence does not cite it; cite every id the text names (and E404 is not in this record).']);
+    const d = good(); d.strengths[0].text = 'The level request was answered after 30 s (I4, I5).';
+    expect(errorsOf(d)).toEqual(['Strength 1: the text names I5 but the evidence does not cite it; cite every id the text names.']);
+  });
+  it('levels, callsigns and other words with digits are not ids', () => {
+    expect(validateDebrief(with_(obs('THY2605 at FL340 (F7); agreed FL110.', 'Coordination', ['F7', 'E6'])), ctx)).toEqual({ ok: true });
+  });
+});
+
 describe('numbers: only those in the input, counts only as the session has them', () => {
   const summary = t => { const d = good(); d.summary = t; return errorsOf(d); };
   it('pass: "N of M" and "N/M" when they are counts in the overview', () => {

@@ -11,6 +11,9 @@ export const OBSERVED_COMPETENCIES = COMPETENCY_NAMES.filter(c => !NOT_OBSERVED.
 /** Limits on the answer, checked by validateDebrief (structured outputs cannot express lengths). */
 export const DEBRIEF_LIMITS = { summaryChars: 1200, textChars: 600, items: 12, observations: 5 };
 
+/** An id of the record or of a finding, as written in a text: F7, E12, C4, I2, S1 (not FL340 or a callsign). */
+export const MENTIONED_ID = /(?<![\w-])[FECIS][1-9]\d*(?![\w-])/g;
+
 /** Safety impact of a finding type, for the order of observations: a loss of separation, then STCA, then the rest. */
 export const SAFETY_RANK = { los: 0, stca_unresolved: 1 };
 const rankOf = type => SAFETY_RANK[type] ?? 2;
@@ -93,6 +96,10 @@ export function validateDebrief(d, ctx) {
   const evidence = (where, x) => {
     if (!Array.isArray(x.evidence) || !x.evidence.length || !x.evidence.every(isStr)) { errors.push(`${where}: evidence must list at least one id.`); return []; }
     for (const id of x.evidence) if (!known(id)) errors.push(`${where}: "${id}" is not a finding or an event in this record.`);
+    // every id the text names is cited, so the rules on findings (kinds, competency, order) see it
+    if (isStr(x.text)) for (const id of new Set(x.text.match(MENTIONED_ID) || [])) {
+      if (!x.evidence.includes(id)) errors.push(`${where}: the text names ${id} but the evidence does not cite it; cite every id the text names${known(id) ? '' : ` (and ${id} is not in this record)`}.`);
+    }
     return x.evidence;
   };
   const shape = (where, x, keys) => {
