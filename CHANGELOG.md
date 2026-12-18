@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Grading
+- A pilot request is answered by a reply or by any clearance on its subject (a level clearance, partial or not, for a level request; a heading or a direct for a deviation or a direct), timed to that transmission: a level request cleared by "climb FL380" was graded "not answered". Not-met reasons say what happened ("no clearance or reply within 60 s (requested FL380)"). A deviation less than 30 s after its request is not counted against the trainee.
+
 ### Injects and grading
 - Injects the trainee must answer on one aircraft pick only a flight on their frequency that stays long enough to answer; with none they wait (up to 5 min, logged for the instructor) or fire with nothing to act on. An objective is not graded when its aircraft could not be cleared or left first.
 - The STCA response time in findings counts from when the trainee could first clear either aircraft (session records version 4, `clearableAt`).

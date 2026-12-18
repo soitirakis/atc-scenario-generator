@@ -13,7 +13,7 @@ This document describes what each test layer covers, and why it is there.
 | `tests/unit/cmdline.test.js` | command line shorthand, malformed input, callsign completion | 17 |
 | `tests/unit/country.test.js` | Romania data integrity and the country loader | 15 |
 | `tests/unit/geo.test.js` | projection, AIP coordinate parsing, plane geometry, the seeded RNG | 12 |
-| `tests/unit/grading.test.js` | per-inject objectives: a pass and a fail case for every inject type, the debrief data; inject targeting (only aircraft on the frequency that stay long enough, over every sector; waiting, skipping, Fire now; not graded when the aircraft was not clearable or left first) | 45 |
+| `tests/unit/grading.test.js` | per-inject objectives: a pass and a fail case for every inject type, the debrief data; inject targeting (only aircraft on the frequency that stay long enough, over every sector; waiting, skipping, Fire now; not graded when the aircraft was not clearable or left first); request responses (a reply or a clearance on the subject, partial levels, "unable", late, another subject, a clearance that did not go out, the counts and findings, deviation and direct requests, a CB cell built right ahead) | 60 |
 | `tests/unit/link.test.js` | two-window protocol, what the trainee snapshot contains, trainee commands | 14 |
 | `tests/unit/nets.test.js` | APW, CLAM, RAM and MTCD on plain data and in the simulator | 21 |
 | `tests/unit/performance.test.js` | OpenAP WRAP conversion, ISA airspeeds, wind | 12 |
@@ -39,7 +39,7 @@ This document describes what each test layer covers, and why it is there.
 | `tests/e2e/scenario-files.spec.js` | export, reload and import round trip, the library in both windows, invalid files | 3 × 2 viewports |
 | `tests/e2e/practice-mode.spec.js` | Practice / Instructor switch: Practice for a first-time visitor and what it shows and hides (instructor-only priorities and log lines, the briefing on the Scenario tab, the debrief's record tools), Instructor shows everything, the switch survives a reload both ways, no overflow at 400 px, the same traffic in both modes, no switch in the two-window roles | 3 × 2 viewports |
 | `tests/e2e/exercise-brief.spec.js` | exercise brief in the instructor window: every section, every inject finds a flight, the ten competencies, the live session untouched, PDF export, load limit setting, out of date after a change, no overflow at 400 px | 1 × 2 viewports |
-| **Total** | 25 unit files, 7 end-to-end files | 559 unit, 45 end-to-end × 2 viewports |
+| **Total** | 25 unit files, 7 end-to-end files | 574 unit, 45 end-to-end × 2 viewports |
 <!-- test-counts:end -->
 
 The counts come from the test runners: `node scripts/test-counts.mjs` rewrites them, and CI fails if they differ (`--check`). The coverage gate (`npm run test:coverage`, `vite.config.js`) requires 85% per file on `src/sim.js`, `src/scenario.js`, `src/cmdline.js`, `src/records.js`, `src/pdf.js`, `src/progress.js`, `src/charts.js`, `src/recommend.js`, `src/exercise.js`, `src/findings.js`, `src/phraseology.js`, `src/voice.js`, `src/nets/*.js` and `src/tools/*.js`.

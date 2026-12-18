@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import RO from '../../data/RO/index.js';
 import { loadCountry } from '../../src/country.js';
-import { Sim, GRADING, RADIO, CIVMIL, TARGETING, TYPES } from '../../src/sim.js';
+import { Sim, GRADING, RADIO, CIVMIL, TARGETING, TYPES, RESPONSES } from '../../src/sim.js';
+import { buildRecord } from '../../src/records.js';
+import { findingsOf } from '../../src/findings.js';
 import { buildLocalScenario } from '../../src/scenario.js';
 import { pip } from '../../src/geo.js';
 
@@ -207,11 +209,11 @@ describe('inject grading', () => {
     expect(r.state).toBe('met');
     expect(r.t).toBe(16);
   });
-  it('CLIMB_REQUEST not met: no answer within 60 s', () => {
+  it('CLIMB_REQUEST not met: no answer within 60 s, with the level asked for', () => {
     const { sim, inj } = fired('CLIMB_REQUEST');
     const r = settle(sim, inj);
     expect(r.state).toBe('not met');
-    expect(r.reason).toMatch(/not answered within 60 s/);
+    expect(r.reason).toBe(`no clearance or reply within 60 s (requested FL${String(inj.g.req.value).padStart(3, '0')})`);
   });
 
   it('COORD_REQUEST met: answered in time and the aircraft leaves at the agreed level', () => {
@@ -235,11 +237,13 @@ describe('inject grading', () => {
     expect(r.state).toBe('not met');
     expect(r.reason).toMatch(/left at FL\d+, agreed FL\d+/);
   });
-  it('COORD_REQUEST not met: not answered within 60 s', () => {
-    const { sim, inj } = fired('COORD_REQUEST');
+  it('COORD_REQUEST not met: no reply to the next sector within 60 s; a level clearance to the aircraft is not that reply', () => {
+    const { sim, inj, a } = fired('COORD_REQUEST');
+    run(sim, 5);
+    expect(sim.clearLevel(a.id, inj.g.req.value)).toMatchObject({ ok: true }); // to the aircraft, not to the next sector
     const r = settle(sim, inj);
     expect(r.state).toBe('not met');
-    expect(r.reason).toMatch(/not answered within 60 s/);
+    expect(r.reason).toBe('no reply to the next sector within 60 s');
   });
 
   it('LATE_TRANSFER met: assumed within 30 s of its first call', () => {
@@ -374,7 +378,7 @@ describe('inject grading', () => {
     const { sim, inj } = fired('OAT_FORMATION');
     const r = settle(sim, inj, CIVMIL.coordS + 2);
     expect(r.state).toBe('not met');
-    expect(r.reason).toBe('coordination: not answered within 60 s');
+    expect(r.reason).toBe('coordination: no reply within 60 s');
   });
   it('OAT_FORMATION not met: one of your aircraft inside 5 NM / 2000 ft of the non-RVSM formation', () => {
     const { sim, inj, a } = fired('OAT_FORMATION');
@@ -489,6 +493,150 @@ describe('inject targeting: only an aircraft the trainee can answer', () => {
     const { sim, inj } = fired('CLIMB_REQUEST');
     run(sim, GRADING.CLIMB_REQUEST.answerS + 2);
     expect(inj.result).toMatchObject({ state: 'not met' });
+  });
+});
+
+describe('a request is answered by a reply or by a clearance on its subject', () => {
+  // busy2.json: "DLH753 requests climb FL380 (ride report)" at 17:00, "DLH753 climb FL380" at 17:14
+  // (readback at 17:16) was graded "not answered within 60 s"
+  const FL = n => `FL${String(n).padStart(3, '0')}`;
+  const free = sim => { for (let i = 0; i < 30 && sim.freqBusy(); i++) sim.step(); };
+  const levelRequest = () => { const x = fired('CLIMB_REQUEST'); return { ...x, req: x.inj.g.req }; };
+  /** Step until `s` seconds after the request. */
+  const at = (sim, req, s) => { while (sim.t < req.t + s) sim.step(); };
+
+  it('the busy2.json case: the requested level cleared 14 s after the request: met in 14 s, by that clearance', () => {
+    const { sim, inj, a, req } = levelRequest();
+    at(sim, req, 14);
+    expect(sim.clearLevel(a.id, req.value)).toMatchObject({ ok: true });
+    expect(req).toMatchObject({ answeredAt: req.t + 14, answeredBy: `climb ${FL(req.value)}` });
+    expect(a.req).toBeNull();
+    const r = settle(sim, inj, 4); // the readback comes later; the response is the transmission
+    expect(r).toMatchObject({ state: 'met', t: 14, reason: `answered after 14 s (climb ${FL(req.value)})` });
+  });
+  it('a partial level answers it too, and the reason says what was asked', () => {
+    const { sim, inj, a, req } = levelRequest();
+    at(sim, req, 10);
+    expect(a.fl).toBeLessThan(req.value - 10); // FL(value - 10) is on the way up
+    sim.clearLevel(a.id, req.value - 10);
+    expect(settle(sim, inj, 2)).toMatchObject({ state: 'met', t: 10, reason: `answered after 10 s (climb ${FL(req.value - 10)}, requested ${FL(req.value)})` });
+  });
+  it('"unable" (the reply) answers it', () => {
+    const { sim, inj, a, req } = levelRequest();
+    at(sim, req, 20);
+    sim.answer(a.id, false);
+    expect(settle(sim, inj, 2)).toMatchObject({ state: 'met', t: 20, reason: 'answered after 20 s (unable)' });
+  });
+  it('fail: no answer within the limit is decided at the limit; a clearance after it does not change that', () => {
+    const { sim, inj, a, req } = levelRequest();
+    at(sim, req, GRADING.CLIMB_REQUEST.answerS + 1);
+    expect(inj.result).toMatchObject({ state: 'not met', reason: `no clearance or reply within 60 s (requested ${FL(req.value)})` });
+    at(sim, req, 75);
+    expect(a.req).toBe(req); // still open: a request lapses after 2 min
+    sim.clearLevel(a.id, req.value);
+    expect(req).toMatchObject({ answeredAt: req.t + 75 }); // answered for the statistics, after the limit
+    expect(inj.result.state).toBe('not met');
+  });
+  it('fail: a clearance on another subject (a heading) does not answer a level request', () => {
+    const { sim, inj, a, req } = levelRequest();
+    run(sim, 5);
+    sim.turn(a.id, 90);
+    expect(a.req).toBe(req);
+    expect(settle(sim, inj).state).toBe('not met');
+  });
+  it('fail: a clearance that did not go out (frequency busy: "say again") does not answer it', () => {
+    const { sim, inj, a, req } = levelRequest();
+    const b = sim.ac.find(x => x !== a && sim.onFreq(x) && !x.rcf);
+    sim.clearLevel(b.id, Math.round(b.cfl) - 20); // busy now
+    expect(sim.clearLevel(a.id, req.value)).toMatchObject({ ok: false });
+    expect(a.req).toBe(req);
+    expect(settle(sim, inj).state).toBe('not met');
+  });
+  it('counts once: in the statistics as answered, with its response time; a reply afterwards finds nothing open', () => {
+    const { sim, a, req } = levelRequest();
+    const before = { ...sim.stats };
+    at(sim, req, 14);
+    sim.clearLevel(a.id, req.value);
+    free(sim);
+    expect(sim.answer(a.id, true)).toEqual({ ok: false, msg: 'No open request' });
+    expect(sim.stats.reqAnswered - before.reqAnswered).toBe(1);
+    expect(sim.stats.reqTimeSum - before.reqTimeSum).toBe(14);
+  });
+  it('the findings follow: none for a request answered in time; a late response says what was asked', () => {
+    const ok = levelRequest();
+    at(ok.sim, ok.req, 14); ok.sim.clearLevel(ok.a.id, ok.req.value); settle(ok.sim, ok.inj, 2);
+    const rec = buildRecord(ok.sim, { country: 'RO', savedAt: '2026-12-18T23:00:00.000Z' });
+    expect(findingsOf(rec).filter(f => f.refs.includes('I1'))).toEqual([]);
+    const late = levelRequest();
+    settle(late.sim, late.inj);
+    const f = findingsOf(buildRecord(late.sim, { country: 'RO', savedAt: '2026-12-18T23:00:00.000Z' })).find(x => x.refs.includes('I1'));
+    expect(f).toMatchObject({ type: 'late_response', measured: null, text: `Level request: no clearance or reply within 60 s (requested ${FL(late.req.value)}).` });
+  });
+
+  describe('weather deviation and direct requests (the pseudo-pilot asks)', () => {
+    const asked = (kind, value) => {
+      const scn = buildLocalScenario(C, cfg); scn.injects = [];
+      const sim = new Sim(C); sim.load(scn);
+      run(sim, 20);
+      const a = sim.ac.find(x => sim.onFreq(x) && !x.req && !x.rcf);
+      expect(sim.pilotRequest(a.id, kind, value)).toEqual({ ok: true });
+      return { sim, a, req: a.req };
+    };
+    const point = sim => Object.keys(C.points).find(k => C.points[k].role === 'I');
+    for (const [kind, value] of [['wx', 20], ['direct', null]]) {
+      it(`${kind}: answered by a heading or by a direct`, () => {
+        for (const clear of [(sim, a) => sim.turn(a.id, (Math.round(a.hdg) + 20) % 360), (sim, a) => sim.direct(a.id, point(sim))]) {
+          const { sim, a, req } = asked(kind, value ?? point(null));
+          run(sim, 8);
+          expect(clear(sim, a)).toMatchObject({ ok: true });
+          expect(req).toMatchObject({ answeredAt: req.t + 8 });
+          expect(req.answeredBy).toMatch(/^(turn heading \d{3}|direct [A-Z]+)$/);
+        }
+      });
+      it(`${kind}: not answered by a level clearance`, () => {
+        const { sim, a, req } = asked(kind, value ?? point(null));
+        run(sim, 8);
+        sim.clearLevel(a.id, Math.round(a.cfl) - 20);
+        expect(a.req).toBe(req);
+        expect(req.answeredAt).toBeUndefined();
+      });
+    }
+    it('a heading that answers a deviation lets the aircraft resume its route once clear of the cell', () => {
+      const { sim, a } = asked('wx', 20);
+      const cell = { x: 0, y: 0, r: 10 }; a.wxAsked = cell;
+      sim.turn(a.id, (Math.round(a.hdg) + 20) % 360);
+      expect(a.wxCleared).toBe(cell);
+    });
+  });
+
+  describe('a CB cell built right ahead of an aircraft', () => {
+    // the cell of the weather inject, moved in front of one of our aircraft: `ahead` NM from it
+    const cellAhead = ahead => {
+      const { sim, inj } = fired('WEATHER_CELL');
+      const cell = inj.g.cell, a = sim.ac.find(x => sim.onFreq(x) && x.fl > 200 && !x.req && !x.rcf && x.mode === 'nav');
+      const h = a.hdg * Math.PI / 180;
+      cell.x = a.x + Math.sin(h) * (cell.r + ahead); cell.y = a.y - Math.cos(h) * (cell.r + ahead); cell.vx = 0; cell.vy = 0;
+      only(sim, a); // no other aircraft asks around the moved cell
+      return { sim, inj, cell, a };
+    };
+    it('pass: request and deviation in the same seconds (no time to answer): not a request, not a deviation on its own', () => {
+      const { sim, cell, a } = cellAhead(8);
+      const before = { ...sim.stats };
+      run(sim, 2);
+      expect(a.mode).toBe('hdg');
+      expect(sim.stats.reqs - before.reqs).toBe(0);
+      expect(sim.stats.selfDev - before.selfDev).toBe(0);
+      expect(cell.selfDevs).toEqual([]);
+      expect(sim.logs.some(l => l.text === `${a.cs} deviating for weather (no time to answer the request)`)).toBe(true);
+    });
+    it(`fail: the request open ${RESPONSES.minAnswerS} s or more, unanswered, when the aircraft turns on its own`, () => {
+      const { sim, inj, cell, a } = cellAhead(20); // about 80 s to the turn: past the 30 s, inside the 2 min a request lasts
+      run(sim, 2);
+      expect(a.req).toMatchObject({ kind: 'wx' });
+      for (let i = 0; i < 900 && a.mode === 'nav'; i++) sim.step();
+      expect(cell.selfDevs.map(d => d.cs)).toEqual([a.cs]);
+      expect(settle(sim, inj)).toMatchObject({ state: 'not met', reason: expect.stringMatching(new RegExp(`^${a.cs} deviated with its request unanswered`)) });
+    });
   });
 });
 

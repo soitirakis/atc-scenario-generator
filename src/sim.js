@@ -120,6 +120,19 @@ export const TARGETING = {
   retryS: 60,
   maxDelayS: 300
 };
+/**
+ * A pilot request is answered by a reply (Approve, Unable) or by a clearance on its subject that goes
+ * out to that aircraft: for a level request any level clearance (the requested level or a partial
+ * one), for a weather deviation or a direct a heading or a direct. The response time runs from the
+ * request to that transmission. Coordination with the next sector or the military is answered by a
+ * reply only. A deviation counts against the trainee only if its request was open at least
+ * minAnswerS when the aircraft turned on its own.
+ */
+export const RESPONSES = {
+  subjects: { climb: /^(climb|descend) FL/, descend: /^(climb|descend) FL/, wx: /^(turn heading|direct) /, direct: /^(direct|turn heading) / },
+  minAnswerS: 30
+};
+
 /** When an inject is due: its minute, or later while it waits for an aircraft (TARGETING). */
 export const injectDue = inj => inj.dueAt ?? inj.min * 60;
 
@@ -561,8 +574,14 @@ export class Sim {
         if (ahead && dc < cell.r + 10 && a.mode === 'nav') {
           const side = rel > 0 ? -30 : 30;
           a.mode = 'hdg'; a.thdg = (a.hdg + side + 360) % 360; a.wxCleared = cell;
-          if (a.req && a.req.kind === 'wx') { if (a.req.cell) a.req.cell.selfDevs.push({ cs: a.cs, t: this.t }); this.stats.reqMissed++; a.req = null; }
-          if (this.onFreq(a)) { this.stats.selfDev++; this.log(`${a.cs} deviating for weather without clearance`, 'a'); }
+          // a request the aircraft overtakes before it could be answered (the cell built right ahead of it)
+          // is not the trainee's: it is not counted as a request, a missed one or a deviation on its own
+          const tooSoon = a.req && a.req.kind === 'wx' && this.t - a.req.t < RESPONSES.minAnswerS;
+          if (tooSoon) { this.stats.reqs--; a.req = null; this.log(`${a.cs} deviating for weather (no time to answer the request)`, 'w'); }
+          else {
+            if (a.req && a.req.kind === 'wx') { if (a.req.cell) a.req.cell.selfDevs.push({ cs: a.cs, t: this.t }); this.stats.reqMissed++; a.req = null; }
+            if (this.onFreq(a)) { this.stats.selfDev++; this.log(`${a.cs} deviating for weather without clearance`, 'a'); }
+          }
         }
       }
       for (const z of this.tsa) {
@@ -1025,12 +1044,19 @@ export class Sim {
     // they could not clear it (TARGETING keeps this from happening, except when the instructor fires one)
     if (TARGETING.minStayS[inj.type] !== undefined && g.onFreqAtFire === false) return { none: true, reason: `${a.cs} was not on your frequency` };
     const leftFirst = () => ({ none: true, reason: `${a.cs} left before it could be answered` });
+    // a request's response (RESPONSES), with what answered it: "answered after 14 s (climb FL380)";
+    // a partial level says so: "(climb FL380, requested FL400)"
     const answered = (req, limit) => {
+      const level = req.kind === 'climb' || req.kind === 'descend';
       if (req.answeredAt !== undefined) {
-        const s = req.answeredAt - req.t;
-        return s <= limit ? { ok: true, s } : fail(s, `answered after ${s} s, limit ${limit} s`);
+        const s = req.answeredAt - req.t, m = level && /FL(\d+)/.exec(req.answeredBy || '');
+        const by = req.answeredBy ? ` (${req.answeredBy}${m && +m[1] !== req.value ? `, requested FL${fmtFL(req.value)}` : ''})` : '';
+        return s <= limit ? { ok: true, s, by } : fail(s, `answered after ${s} s${by}, limit ${limit} s`);
       }
-      if (this.t - req.t > limit) return fail(null, `not answered within ${limit} s`);
+      if (this.t - req.t > limit) {
+        const none = req.kind === 'coord' ? 'no reply to the next sector' : req.kind === 'mil' ? 'no reply' : 'no clearance or reply';
+        return fail(null, `${none} within ${limit} s${level ? ` (requested FL${fmtFL(req.value)})` : ''}`);
+      }
       return null;
     };
     switch (inj.type) {
@@ -1042,7 +1068,7 @@ export class Sim {
       }
       case 'CLIMB_REQUEST': {
         const r = answered(g.req, L.answerS);
-        if (r && r.ok) return met(r.s, `answered after ${r.s} s`);
+        if (r && r.ok) return met(r.s, `answered after ${r.s} s${r.by}`);
         if (r) return r;
         return gone ? leftFirst() : null;
       }
@@ -1256,6 +1282,12 @@ export class Sim {
       this.log(`${a.cs} say again? (${what})`, 'w'); return { ok: false, msg: `${a.cs} asks you to say again` };
     }
     this.stats.cmds++; this.log(`${a.cs} ${what}`); this.clr(a, what);
+    // a clearance on the subject of an open request answers it, now: the response time is to this transmission
+    const req = a.req;
+    if (req && RESPONSES.subjects[req.kind] && RESPONSES.subjects[req.kind].test(what)) {
+      if (req.kind === 'wx' && /^turn heading/.test(what)) a.wxCleared = a.wxAsked; // resumes own navigation once clear of the cell
+      this.respond(a, what);
+    }
     // a correction cancels what this aircraft was about to do on a wrong readback
     for (const p of this.radioActs) if (p.a === a && !p.done && (p.kind === 'any' || p.kind === (alt && alt.kind))) { p.done = true; p.inj.g.correctedAt = this.t; this.mark(`${a.cs} corrected`, 'ok'); }
     const trap = this.radioTrap(a, alt, what, fn);
@@ -1447,13 +1479,23 @@ export class Sim {
     this.log(`${a.cs} transferred${a.xfl !== null ? ` at FL${fmtFL(a.cfl)}` : ''}`); this.clr(a, `transfer at FL${fmtFL(a.cfl)}`);
     return { ok: true };
   }
-  _closeReq(a, kinds) {
-    if (a.req && kinds.includes(a.req.kind)) { this.stats.reqAnswered++; this.stats.reqTimeSum += this.t - a.req.t; a.req = null; return true; }
-    return false;
+  /**
+   * Close the open request of `a` as answered at this second (RESPONSES): by a reply ("approved",
+   * "unable", "acknowledged") or by the clearance text that answered it. The grading reads answeredAt
+   * and answeredBy; the debrief counts it in "requests answered".
+   */
+  respond(a, by) {
+    const r = a.req;
+    if (!r) return false;
+    this.stats.reqAnswered++; this.stats.reqTimeSum += this.t - r.t;
+    r.answeredAt = this.t; r.answeredBy = by;
+    if (r.cell) r.cell.answers.push(this.t - r.t);
+    a.req = null;
+    return true;
   }
   clearLevel(id, fl) {
     const a = this.get(id); const dir = a && fl > a.fl ? 'climb' : 'descend';
-    const set = (a, v) => { if (a.bust) a.bustFixedAt = this.t; a.cfl = v; a.sfl = v; a.bust = false; a.vr = null; this._closeReq(a, ['climb', 'descend']); };
+    const set = (a, v) => { if (a.bust) a.bustFixedAt = this.t; a.cfl = v; a.sfl = v; a.bust = false; a.vr = null; };
     return this._cmd(id, `${dir} FL${fmtFL(fl)}`, a => set(a, fl), {
       kind: 'level', what: `${dir} FL${fmtFL(fl)}`,
       // the pilot reads back 1000 ft off and sets that in the Mode S selected level; the clearance stands
@@ -1463,7 +1505,7 @@ export class Sim {
   turn(id, hdg) {
     const v = ((Math.round(hdg) % 360) + 360) % 360;
     const hdgText = h => `turn heading ${String(h || 360).padStart(3, '0')}`;
-    const set = (a, h) => { a.mode = 'hdg'; a.thdg = h; a.atcHdg = true; if (this._closeReq(a, ['wx'])) a.wxCleared = a.wxAsked; };
+    const set = (a, h) => { a.mode = 'hdg'; a.thdg = h; a.atcHdg = true; };
     return this._cmd(id, hdgText(v), a => set(a, v), {
       kind: 'heading', what: hdgText(v),
       wrong: d => { const h = (v + 30 * d + 360) % 360; return { what: hdgText(h), apply: a => set(a, h) }; }
@@ -1516,10 +1558,9 @@ export class Sim {
     if (!coord && !this.onFreq(a)) return { ok: false, msg: `${a.cs} is not on your frequency` };
     if (!coord && a.rcf) return { ok: false, msg: `${a.cs}: no reply` };
     if (!coord && this.freqBusy()) return this.sayAgain(a);
-    this.stats.reqAnswered++; this.stats.reqTimeSum += this.t - r.t;
-    r.answeredAt = this.t; r.approved = approve;
+    this.respond(a, r.kind === 'mil' ? 'acknowledged' : approve ? 'approved' : 'unable');
+    r.approved = approve;
     this.clr(a, `${r.kind === 'mil' ? 'acknowledged' : approve ? 'approved' : 'refused'}: ${r.text}`);
-    if (r.cell) r.cell.answers.push(this.t - r.t);
     if (!coord) this.stats.cmds++;
     if (r.kind === 'mil') this.log(`${a.cs} coordination with the military acknowledged`);
     else if (coord) {
@@ -1533,7 +1574,6 @@ export class Sim {
       this.log(`${a.cs} ${what}`);
       this.queueReadback(a, what);
     } else { this.log(`${a.cs} unable, ${r.text.replace('requests ', '')}`); this.queueReadback(a, 'roger'); }
-    a.req = null;
     return { ok: true };
   }
   ackEmergency(id) {
