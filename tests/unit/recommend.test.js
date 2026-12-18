@@ -192,7 +192,7 @@ describe('records of every version', () => {
   });
   it('version 1, 2 and 3 records, and a mix of them, give the same suggestion', () => {
     const v3 = fixture.map(upgradeRecord), s = suggestScenario(v3, 'Ana Pop', countries);
-    expect(v3.every(r => r.schemaVersion === 3)).toBe(true);
+    expect(v3.every(r => r.schemaVersion === 4)).toBe(true); // the current version
     for (const list of [fixture.map(asV2), fixture.map(asV1), fixture.map((r, k) => [asV1, asV2, upgradeRecord][k % 3](r))]) expect(suggestScenario(list, 'Ana Pop', countries)).toEqual(s);
   });
 });

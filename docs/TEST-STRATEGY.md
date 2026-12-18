@@ -13,15 +13,15 @@ This document describes what each test layer covers, and why it is there.
 | `tests/unit/cmdline.test.js` | command line shorthand, malformed input, callsign completion | 17 |
 | `tests/unit/country.test.js` | Romania data integrity and the country loader | 15 |
 | `tests/unit/geo.test.js` | projection, AIP coordinate parsing, plane geometry, the seeded RNG | 12 |
-| `tests/unit/grading.test.js` | per-inject objectives: a pass and a fail case for every inject type, the debrief data | 39 |
+| `tests/unit/grading.test.js` | per-inject objectives: a pass and a fail case for every inject type, the debrief data; inject targeting (only aircraft on the frequency that stay long enough, over every sector; waiting, skipping, Fire now; not graded when the aircraft was not clearable or left first) | 45 |
 | `tests/unit/link.test.js` | two-window protocol, what the trainee snapshot contains, trainee commands | 14 |
 | `tests/unit/nets.test.js` | APW, CLAM, RAM and MTCD on plain data and in the simulator | 21 |
 | `tests/unit/performance.test.js` | OpenAP WRAP conversion, ISA airspeeds, wind | 12 |
 | `tests/unit/radio.test.js` | readbacks, the busy frequency, one transmission per command line, similar callsigns | 13 |
-| `tests/unit/records.test.js` | session record builder and validator, the clearance log, version 3 ids and the STCA alert log (which changes no traffic), import of single records and bundles, storage unavailable | 27 |
+| `tests/unit/records.test.js` | session record builder and validator, the clearance log, version 3 ids and the STCA alert log (which changes no traffic), version 4 `clearableAt`, import of single records and bundles, storage unavailable | 30 |
 | `tests/unit/progress.test.js` | a trainee's progress from fixture records: grouping by name, per inject type (seen, met rate, median, trend), separation and routine per session, the weakest objectives in plain words | 15 |
 | `tests/unit/charts.test.js` | inline SVG charts for the Progress view: bars, closest pair against 5 NM, last-sessions squares, escaping; the exercise brief's traffic profile (expected vertical movements, load limit, peak, inject marks) | 9 |
-| `tests/unit/findings.test.js` | findings from a fixture record worked out in the header comment: a fail and a pass case for every finding type, settings, competencies from the ICAO names and the inject types' own, `validateFindings` (ids not in the record, aircraft not named, duplicates), the per-competency counts, sessions from the simulator, version 2 records | 44 |
+| `tests/unit/findings.test.js` | findings from a fixture record worked out in the header comment: a fail and a pass case for every finding type, settings, competencies from the ICAO names and the inject types' own, `validateFindings` (ids not in the record, aircraft not named, duplicates), the per-competency counts, sessions from the simulator, version 2 records | 49 |
 | `tests/unit/exercise.test.js` | exercise brief from a fixture scenario and a hand-written trace (worked out in the header comment): traffic per minute and the peak, conflicts and STCA, injects near the peak, objectives and the ten competencies, events, each warning and its setting, keyword hints with the matched word; the assumes change no trajectory; a headless run of the fixture and of every library scenario; the PDF brief | 40 |
 | `tests/unit/recommend.test.js` | suggest next scenario: each rule (repeat the weakest, traffic level up and down, sector not flown recently, overlapping injects), its reasons, and a valid scenario file over 400 generated histories | 19 |
 | `tests/unit/phraseology.test.js` | spoken ICAO phraseology: digits and niner, numbers, levels, headings, points, callsigns and telephony (every operator covered), every clearance form, readback errors, requests, voice per callsign, rate to fit the slot | 17 |
@@ -39,7 +39,7 @@ This document describes what each test layer covers, and why it is there.
 | `tests/e2e/scenario-files.spec.js` | export, reload and import round trip, the library in both windows, invalid files | 3 × 2 viewports |
 | `tests/e2e/practice-mode.spec.js` | Practice / Instructor switch: Practice for a first-time visitor and what it shows and hides (instructor-only priorities and log lines, the briefing on the Scenario tab, the debrief's record tools), Instructor shows everything, the switch survives a reload both ways, no overflow at 400 px, the same traffic in both modes, no switch in the two-window roles | 3 × 2 viewports |
 | `tests/e2e/exercise-brief.spec.js` | exercise brief in the instructor window: every section, every inject finds a flight, the ten competencies, the live session untouched, PDF export, load limit setting, out of date after a change, no overflow at 400 px | 1 × 2 viewports |
-| **Total** | 25 unit files, 7 end-to-end files | 545 unit, 45 end-to-end × 2 viewports |
+| **Total** | 25 unit files, 7 end-to-end files | 559 unit, 45 end-to-end × 2 viewports |
 <!-- test-counts:end -->
 
 The counts come from the test runners: `node scripts/test-counts.mjs` rewrites them, and CI fails if they differ (`--check`). The coverage gate (`npm run test:coverage`, `vite.config.js`) requires 85% per file on `src/sim.js`, `src/scenario.js`, `src/cmdline.js`, `src/records.js`, `src/pdf.js`, `src/progress.js`, `src/charts.js`, `src/recommend.js`, `src/exercise.js`, `src/findings.js`, `src/phraseology.js`, `src/voice.js`, `src/nets/*.js` and `src/tools/*.js`.
@@ -161,12 +161,13 @@ During refactors that should not change behaviour, the same idea is applied more
 ## Findings
 
 **What.**
-- **Every type, both ways:** `tests/fixtures/findings-record.json` is a version 3 record with hand-written events, clearances, injects and STCA alerts. The header comment of `tests/unit/findings.test.js` lists the fourteen findings it gives (time, type, the ids they rest on, aircraft, measured value and limit) and the entries that give none: an alert resolved in time, one not on our traffic, the pseudo-pilot's own "say again", an "unable", a met inject, a pending one.
+- **Every type, both ways:** `tests/fixtures/findings-record.json` is a version 4 record with hand-written events, clearances, injects and STCA alerts. The header comment of `tests/unit/findings.test.js` lists the fourteen findings it gives (time, type, the ids they rest on, aircraft, measured value and limit) and the entries that give none: an alert resolved in time, one not on our traffic, the pseudo-pilot's own "say again", an "unable", a met inject, a pending one.
 - **Evidence:** every finding passes `validateFindings`; tests break it (an id not in the record, an aircraft its entries do not name, a duplicate id, an unknown type or competency) and check each error.
 - **STCA response time:** a pass and a fail case for both conditions: a good clearance at 10 s with the alert still showing at 120 s, a clearance at the limit, an alert that ends on its own, and no finding for those; no clearance within 60 s, a clearance at 61 s, and a loss of separation after a clearance in time or with none, each a finding. What is not a response (assume, transfer, a clearance that did not go through, one to another aircraft) is checked too.
 - **Summary:** the ten names in the exercise brief's order, with the counts and statuses as worked out in the header, "not observed by the simulator" and "not exercised in this session"; counts only.
 - **Records of every version:** `progress.js` and `recommend.js` call `upgradeRecord` for every record (a spy on it), and version 1, 2 and 3 records, or a mix, give the same progress, trainees and suggestion.
 - **From the simulator:** a whole session's findings validate against its record, and the late assumes, late transfers, wrong exit levels and losses of separation match the record's statistics. A version 2 record gets findings too, with ids by position.
+- **STCA response from when the trainee can act:** counted from the later of the alert's start and `clearableAt`, pass and fail for a clearance and for no clearance, and a version 3 record counting from the alert's start.
 - **Record version 3:** ids by position, the alert log (each loss of separation on the timeline has its alert), and a session with and without the alert log has the same traffic and debrief.
 - **PDF:** the findings section, the count per competency, and every cited id findable in the PDF.
 

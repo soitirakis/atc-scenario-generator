@@ -152,7 +152,7 @@ export function buildDebriefPdf(rec, o = {}) {
   para('Counts from the findings and the inject grading only; no score.', 8, 'italic', MUTED);
 
   // the clearances the findings cite, and every STCA alert on our traffic (and any other one cited) with its response
-  const cited = new Set(findings.flatMap(f => f.refs)), responses = new Map(alertResponses(rv3).map(x => [x.alert.id, x.response]));
+  const cited = new Set(findings.flatMap(f => f.refs)), responses = new Map(alertResponses(rv3).map(x => [x.alert.id, x]));
   const cClr = rv3.clearances.filter(c => cited.has(c.id)), cAl = rv3.alerts.filter(a => a.ours || cited.has(a.id));
   if (cClr.length) {
     y += 2; para('Cited clearances', 10, 'bold');
@@ -160,7 +160,7 @@ export function buildDebriefPdf(rec, o = {}) {
   }
   if (cAl.length) {
     y += 2; para('STCA alerts on your traffic, with the response time', 10, 'bold');
-    for (const a of cAl) para(alertWords(a, responses.get(a.id) || null), 8.5, 'normal', INK, M + 2, CW - 2);
+    for (const a of cAl) { const x = responses.get(a.id); para(alertWords(a, x ? x.response : null, undefined, x ? x.from : a.t), 8.5, 'normal', INK, M + 2, CW - 2); }
   }
 
   heading('Debrief statistics');
