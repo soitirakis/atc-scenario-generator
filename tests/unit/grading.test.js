@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import RO from '../../data/RO/index.js';
 import { loadCountry } from '../../src/country.js';
-import { Sim, GRADING, RADIO, CIVMIL } from '../../src/sim.js';
+import { Sim, GRADING, RADIO, CIVMIL, TARGETING, TYPES } from '../../src/sim.js';
 import { buildLocalScenario } from '../../src/scenario.js';
 import { pip } from '../../src/geo.js';
 
@@ -416,3 +416,79 @@ describe('inject grading', () => {
     expect(go()).toEqual(go());
   });
 });
+
+describe('inject targeting: only an aircraft the trainee can answer', () => {
+  // the first real debrief: a level bust on ROT344, transferred 14 s before; a request from THY2536, transferred
+  const routine = sim => { for (const a of sim.ac) { if (a.ctl === 'pend' || a.noXfer) sim.assume(a.id); if (a.ctl === 'ass' && a.tExit !== null && a.tExit <= 45) sim.transfer(a.id); } };
+  const types = Object.keys(TARGETING.minStayS);
+
+  it('every inject that needs a response picks an aircraft on the frequency that stays long enough, over every sector', () => {
+    let checked = 0;
+    for (const sector of Object.keys(C.sectors)) {
+      const scn = buildLocalScenario(C, { ...cfg, sector, difficulty: 'advanced' });
+      scn.injects = types.map((type, k) => ({ min: 2 + k * 4, type, text: '' }));
+      const sim = new Sim(C); sim.load(scn);
+      const fire = sim.fireInject.bind(sim);
+      sim.fireInject = (inj, o) => {
+        fire(inj, o);
+        const a = inj.g && inj.g.ac;
+        if (!a || inj.status !== 'fired') return;
+        checked++;
+        expect(['pend', 'ass'], `${sector} ${inj.type} ${a.cs}`).toContain(a.ctl);
+        expect(a.tExit === null || a.tExit >= TARGETING.minStayS[inj.type], `${sector} ${inj.type} ${a.cs} leaves in ${a.tExit} s`).toBe(true);
+      };
+      while (!sim.ended) { routine(sim); sim.step(); }
+    }
+    expect(checked).toBeGreaterThan(Object.keys(C.sectors).length * 2);
+  }, 120_000);
+  it('none qualifies: the inject waits a minute at a time, tells the instructor, then fires with nothing to act on', () => {
+    const scn = buildLocalScenario(C, cfg);
+    scn.injects = [{ min: 2, type: 'LEVEL_BUST', text: '' }];
+    const sim = new Sim(C); sim.load(scn);
+    run(sim, 100);
+    for (const a of sim.ac) a.ctl = 'xfer'; // all transferred: nothing the trainee can clear
+    sim.computeInbound = () => {};
+    run(sim, 30);
+    const inj = sim.scenario.injects[0];
+    expect(inj).toMatchObject({ status: 'pending', dueAt: 180 });
+    expect(sim.logs.find(l => l.who === 'i' && /^Inject Level bust waits 01:00: no aircraft on your frequency stays 02:00/.test(l.text))).toBeTruthy();
+    expect(sim.priorities().find(p => p.instr).h).toBe('Inject in 00:50');
+    run(sim, TARGETING.maxDelayS);
+    expect(inj).toMatchObject({ status: 'fired', firedAt: 120 + TARGETING.maxDelayS, target: null, result: null });
+    expect(sim.logs.some(l => l.who === 'i' && /^Inject Level bust skipped after 05:00/.test(l.text))).toBe(true);
+  });
+  it('the instructor\'s Fire now does not wait: with no aircraft staying long enough it takes one on the frequency', () => {
+    const scn = buildLocalScenario(C, cfg);
+    scn.injects = [{ min: 20, type: 'COMLOSS', text: '' }];
+    const sim = new Sim(C); sim.load(scn);
+    run(sim, 10);
+    expect(sim.injectPool('COMLOSS')).toEqual([]); // nothing stays 15 min
+    expect(sim.fireNow(0)).toBe(true);
+    const inj = sim.scenario.injects[0];
+    expect(inj.status).toBe('fired');
+    expect(['pend', 'ass']).toContain(inj.g.ac.ctl);
+    expect(inj.g.onFreqAtFire).toBe(true);
+  });
+  it('not graded: an aircraft that was not on the frequency (fired by the instructor anyway)', () => {
+    const { sim, inj, a } = fired('LEVEL_BUST');
+    inj.g.onFreqAtFire = false;
+    run(sim, 2);
+    expect(inj.result).toBeNull();
+    expect(sim.timeline.at(-1).text).toBe(`Level bust: not graded (${a.cs} was not on your frequency)`);
+  });
+  it('not graded: the aircraft left before it could be answered, inside the limit', () => {
+    for (const type of ['LEVEL_BUST', 'CLIMB_REQUEST', 'EMERGENCY_DESCENT']) {
+      const { sim, inj, a } = fired(type);
+      sim.ac = sim.ac.filter(x => x !== a);
+      run(sim, 2);
+      expect(inj.result, type).toBeNull();
+      expect(sim.timeline.some(e => e.text === `${TYPES[type]}: not graded (${a.cs} left before it could be answered)`), type).toBe(true);
+    }
+  });
+  it('still not met when the limit passes with no answer while the aircraft is there', () => {
+    const { sim, inj } = fired('CLIMB_REQUEST');
+    run(sim, GRADING.CLIMB_REQUEST.answerS + 2);
+    expect(inj.result).toMatchObject({ state: 'not met' });
+  });
+});
+

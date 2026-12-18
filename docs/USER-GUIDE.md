@@ -151,6 +151,8 @@ The **AIP data** tab lists the source of every file, the eAIP edition and the ne
 
 Injects fire at their minute and run in the simulation. Each has one measurable objective, graded live (instructor window) and in the debrief.
 
+**Which aircraft.** An inject you must answer on one aircraft (level bust, level request, emergency descent, radio failure, CB cell, COMLOSS) picks only a flight on your frequency (pending or assumed) that stays in the sector long enough to answer: never one already transferred or about to leave. If there is none, it waits a minute at a time, up to 5 minutes, and the instructor log says so; after that it fires with nothing to act on and is not graded. **Fire now** in the instructor window does not wait. An objective is not graded either when its aircraft leaves before it could be answered.
+
 | Inject | Graded on |
 |---|---|
 | Level request | answered within 60 s |

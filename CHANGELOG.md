@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Injects and grading
+- Injects the trainee must answer on one aircraft pick only a flight on their frequency that stays long enough to answer; with none they wait (up to 5 min, logged for the instructor) or fire with nothing to act on. An objective is not graded when its aircraft could not be cleared or left first.
+- The STCA response time in findings counts from when the trainee could first clear either aircraft (session records version 4, `clearableAt`).
+
 ### Practice mode
 - Practice / Instructor switch in the top bar of the single window, remembered in the browser, Practice for a first-time visitor: Practice shows the sector, traffic, Start, radar, priorities, command line, voice and the debrief, and hides the instructor's tools. Only the view changes.
 

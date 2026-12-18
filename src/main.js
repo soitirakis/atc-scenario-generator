@@ -7,7 +7,7 @@
 import { COUNTRIES } from '../data/countries.js';
 import { loadCountry, sectorLabel } from './country.js';
 import { fmtFL, fmtT, dist } from './geo.js';
-import { Sim, TYPES, DIFF } from './sim.js';
+import { Sim, TYPES, DIFF, injectDue } from './sim.js';
 import { buildLocalScenario, buildClaudePrompt, parseClaudeScenario, exportScenario, validateScenarioFile, DURATIONS, INJECT_TEXT } from './scenario.js';
 import { suggestScenario } from './recommend.js';
 import { Voice } from './voice.js';
@@ -194,7 +194,7 @@ function updatePanel(force) {
   const pred = sim.stca.filter(c => c.level === 'pred').length, los = sim.stca.filter(c => c.level === 'los').length;
   $('stStca').innerHTML = los ? `<span style="color:var(--alert)">${los} LoS</span>` : `<span style="color:${pred ? 'var(--warn)' : 'var(--text)'}">${pred}</span>`;
   const next = scn.injects.find(i => i.status === 'pending');
-  if (ROLE !== 'trainee') $('stNext').textContent = next ? fmtT(next.min * 60 - sim.t) : '—';
+  if (ROLE !== 'trainee') $('stNext').textContent = next ? fmtT(Math.max(0, injectDue(next) - sim.t)) : '—';
 
   const pr = sim.priorities().filter(p => !(p.instr && practice()));
   $('prio').innerHTML = pr.length ? pr.slice(0, 10).map(it => `<div class="pi p${it.p}" data-ac="${it.ac ? it.ac.id : ''}"><span class="lvl">P${it.p}</span><div class="t"><b>${esc(it.h)}</b><span>${esc(it.s)}</span></div><div class="acts">${actButtons(it)}</div></div>`).join('') : '<div class="empty">No open items. Keep scanning the sector.</div>';

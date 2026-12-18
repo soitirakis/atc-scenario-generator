@@ -109,6 +109,20 @@ const REQUEST_TIMEOUT_S = 120;
 // A crossing only counts if the flight stays on the other side for at least crossS (gates sit on the border).
 export const ROUTINE = { assumeGraceS: 60, warnS: 120, xflShare: 0.65, minStayS: 90, crossS: 60 };
 
+/**
+ * Injects the trainee must answer on one aircraft pick only an aircraft on their frequency (pending or
+ * assumed) that stays in the sector at least minStayS seconds (its response limit plus a margin): never
+ * one already transferred, or about to leave. With none, the inject waits retryS and tries again, up to
+ * maxDelayS after its time, then fires with nothing to act on (not graded); the instructor log says so.
+ */
+export const TARGETING = {
+  minStayS: { LEVEL_BUST: 120, CLIMB_REQUEST: 120, EMERGENCY_DESCENT: 90, RADIO_FAILURE: 180, WEATHER_CELL: 180, COMLOSS: 900 },
+  retryS: 60,
+  maxDelayS: 300
+};
+/** When an inject is due: its minute, or later while it waits for an aircraft (TARGETING). */
+export const injectDue = inj => inj.dueAt ?? inj.min * 60;
+
 export class Sim {
   constructor(country) {
     this.C = country;
@@ -451,7 +465,7 @@ export class Sim {
     this.target = DIFF[scenario.difficulty].count;
     this.wind = scenario.wind ? normaliseWind(scenario.wind) : [];
     this.stats = { losCount: 0, losSec: 0, minSep: null, reqs: 0, reqAnswered: 0, reqTimeSum: 0, reqMissed: 0, selfDev: 0, tsaInf: 0, cmds: 0, emgAckT: null, lateAssume: 0, lateXfer: 0, wrongXfl: 0 };
-    for (const inj of scenario.injects) { inj.status = 'pending'; inj.firedAt = null; inj.target = null; inj.result = null; inj.g = null; }
+    for (const inj of scenario.injects) { inj.status = 'pending'; inj.firedAt = null; inj.target = null; inj.result = null; inj.g = null; inj.dueAt = null; }
 
     const nC = scenario.conflicts;
     for (let i = 0; i < nC; i++) this.placeConflict(4 + i * Math.max(3, (scenario.duration - 8) / Math.max(1, nC)));
@@ -588,7 +602,7 @@ export class Sim {
     this.stcaScan();
     this.netsScan();
     this.gradeInjects();
-    for (const inj of this.scenario.injects) if (inj.status === 'pending' && this.t >= inj.min * 60) this.fireInject(inj);
+    for (const inj of this.scenario.injects) if (inj.status === 'pending' && this.t >= injectDue(inj)) this.fireInject(inj);
     if (this.t % 5 === 0) this.computeInbound();
     if (this.t >= this.scenario.duration * 60) this.ended = true;
   }
@@ -630,8 +644,9 @@ export class Sim {
   /**
    * STCA alert log for the session record: one entry per alert, from the scan that first shows it
    * (prediction or loss) to the one that no longer does. It records the loss of separation if there
-   * is one, the closest lateral distance while separation was lost, and whether either aircraft was
-   * on our frequency. Only records: nothing in the simulation reads it, and it never calls this.rng.
+   * is one, the closest lateral distance while separation was lost, whether either aircraft was on our
+   * frequency, and from when (clearableAt: the first scan of the alert in which the trainee could clear
+   * either aircraft). Only records: nothing in the simulation reads it, and it never calls this.rng.
    */
   logAlerts(res) {
     const seen = new Set();
@@ -639,7 +654,7 @@ export class Sim {
       seen.add(c.key);
       let e = this.alertOpen.get(c.key);
       if (!e) {
-        e = { a: c.a.cs, b: c.b.cs, t: this.t, predAt: null, losAt: null, end: null, minNM: null, minFt: null, vminFt: vMin(c.a, c.b), ours: false };
+        e = { a: c.a.cs, b: c.b.cs, t: this.t, predAt: null, losAt: null, end: null, minNM: null, minFt: null, vminFt: vMin(c.a, c.b), ours: false, clearableAt: null };
         this.alertOpen.set(c.key, e); this.alerts.push(e);
       }
       if (c.level === 'pred' && e.predAt === null) e.predAt = this.t;
@@ -647,7 +662,7 @@ export class Sim {
         if (e.losAt === null) e.losAt = this.t;
         if (e.minNM === null || c.dh < e.minNM) { e.minNM = c.dh; e.minFt = c.dv; }
       }
-      if (this.onFreq(c.a) || this.onFreq(c.b)) e.ours = true;
+      if (this.onFreq(c.a) || this.onFreq(c.b)) { e.ours = true; if (e.clearableAt === null) e.clearableAt = this.t; }
     }
     for (const [k, e] of this.alertOpen) if (!seen.has(k)) { e.end = this.t; this.alertOpen.delete(k); }
   }
@@ -735,9 +750,27 @@ export class Sim {
     return this.ac.filter(a => a.lastIn && !a.emg && !a.rcf && !a.bust && a.fl > floor);
   }
 
-  fireInject(inj) {
-    inj.status = 'fired'; inj.firedAt = this.t;
-    const C = this.C, sec = this.sector, pool = this.sectorAircraft();
+  /** Aircraft an inject of this type may act on (TARGETING): on our frequency and staying long enough to answer. */
+  injectPool(type) {
+    const stay = TARGETING.minStayS[type], pool = this.sectorAircraft();
+    return stay === undefined ? pool : pool.filter(a => this.onFreq(a) && (a.tExit === null || a.tExit >= stay));
+  }
+
+  fireInject(inj, { now = false } = {}) {
+    const C = this.C, sec = this.sector, strict = this.injectPool(inj.type);
+    // the instructor's Fire now takes what there is: an aircraft on the frequency, else any in the sector
+    // (judge() does not grade one the trainee could not clear, or one that leaves before it is answered)
+    const pool = strict.length || !now ? strict : (s => (s.some(a => this.onFreq(a)) ? s.filter(a => this.onFreq(a)) : s))(this.sectorAircraft());
+    if (!pool.length && TARGETING.minStayS[inj.type] !== undefined && !now) {
+      const waited = this.t - inj.min * 60, end = this.scenario.duration * 60;
+      if (waited + TARGETING.retryS <= TARGETING.maxDelayS && this.t + TARGETING.retryS < end) {
+        inj.dueAt = this.t + TARGETING.retryS;
+        this.log(`Inject ${TYPES[inj.type]} waits ${fmtT(TARGETING.retryS)}: no aircraft on your frequency stays ${fmtT(TARGETING.minStayS[inj.type])} in ${sec.name}`, 'w', 'i');
+        return;
+      }
+      this.log(`Inject ${TYPES[inj.type]} skipped after ${fmtT(waited)}: no aircraft on your frequency stays long enough to answer it`, 'w', 'i');
+    }
+    inj.status = 'fired'; inj.firedAt = this.t; inj.dueAt = null;
     const tgt = pool.length ? pool[Math.floor(this.rng() * pool.length)] : null;
     switch (inj.type) {
       case 'CLIMB_REQUEST': {
@@ -751,7 +784,7 @@ export class Sim {
         this.log(`${t2.cs} leaving FL${fmtFL(t2.cfl)} without clearance — selected FL${fmtFL(t2.sfl)}`, 'a'); break;
       }
       case 'WEATHER_CELL': {
-        const t2 = tgt || this.ac[0]; if (!t2) break; inj.target = t2.cs;
+        const t2 = tgt || (now ? this.ac[0] : null); if (!t2) break; inj.target = t2.cs; // the cell goes ahead of one of your flights
         const ahead = 55 + this.rng() * 20, r = 12 + this.rng() * 8;
         const x = t2.x + Math.sin(t2.hdg * D2R) * ahead, y = t2.y - Math.cos(t2.hdg * D2R) * ahead;
         const drift = this.rng() * 360 * D2R;
@@ -878,6 +911,7 @@ export class Sim {
     if (!inj.target) this.log(`Inject ${TYPES[inj.type]}: ${inj.type === 'OAT_FORMATION' && !this.C.military ? 'no military data for this country' : inj.type === 'MILITARY_TSA' || inj.type === 'TSA_EXTENSION' ? 'no military area over or near the sector' : 'no suitable aircraft in sector'}`, 'w', 'i');
     // graded only when the inject found something to act on
     if (inj.g) inj.result = { state: 'pending', t: null, reason: GRADING[inj.type].text, at: null };
+    if (inj.g && inj.g.ac) inj.g.onFreqAtFire = this.onFreq(inj.g.ac); // judge(): not graded if the trainee could not clear it
     this.mark(`${TYPES[inj.type]}${inj.target ? ' · ' + inj.target : ''} fired${inj.g ? '' : ', no suitable aircraft'}`);
   }
 
@@ -987,6 +1021,10 @@ export class Sim {
     const stcaWith = x => this.stca.find(c => c.a === x || c.b === x);
     const other = (c, x) => (c.a === x ? c.b : c.a).cs;
     const clock = t => fmtT(t);
+    // an inject the trainee must answer on an aircraft that was not on their frequency is not graded:
+    // they could not clear it (TARGETING keeps this from happening, except when the instructor fires one)
+    if (TARGETING.minStayS[inj.type] !== undefined && g.onFreqAtFire === false) return { none: true, reason: `${a.cs} was not on your frequency` };
+    const leftFirst = () => ({ none: true, reason: `${a.cs} left before it could be answered` });
     const answered = (req, limit) => {
       if (req.answeredAt !== undefined) {
         const s = req.answeredAt - req.t;
@@ -998,14 +1036,15 @@ export class Sim {
     switch (inj.type) {
       case 'LEVEL_BUST': {
         if (a.bustFixedAt !== undefined) { const s = a.bustFixedAt - t0; return s <= L.reclearS ? met(s, `re-cleared after ${s} s`) : fail(s, `re-cleared after ${s} s, limit ${L.reclearS} s`); }
-        if (el > L.reclearS || gone) return fail(null, `not re-cleared within ${L.reclearS} s`);
+        if (el > L.reclearS) return fail(null, `not re-cleared within ${L.reclearS} s`);
+        if (gone) return leftFirst();
         return null;
       }
       case 'CLIMB_REQUEST': {
         const r = answered(g.req, L.answerS);
         if (r && r.ok) return met(r.s, `answered after ${r.s} s`);
         if (r) return r;
-        return gone ? fail(null, 'left frequency before an answer') : null;
+        return gone ? leftFirst() : null;
       }
       case 'COORD_REQUEST': {
         const r = answered(g.req, L.answerS);
@@ -1026,7 +1065,8 @@ export class Sim {
       case 'EMERGENCY_DESCENT': {
         const ack = a.emgAckAt === undefined ? null : a.emgAckAt - t0;
         if (ack !== null && ack > L.ackS) return fail(ack, `acknowledged after ${ack} s, limit ${L.ackS} s`);
-        if (ack === null && (el > L.ackS || gone)) return fail(null, `not acknowledged within ${L.ackS} s`);
+        if (ack === null && el > L.ackS) return fail(null, `not acknowledged within ${L.ackS} s`);
+        if (ack === null && gone) return leftFirst();
         const c = gone ? null : stcaWith(a);
         if (c) return fail(ack, `STCA with ${other(c, a)} at FL${fmtFL(a.fl)}, ${clock(this.t)}`);
         if (ack !== null && (gone || a.fl <= L.untilFL + 0.5)) return met(ack, `acknowledged after ${ack} s, no STCA ${gone ? `until it left at FL${fmtFL(a.fl)}` : 'in the descent'}`);
@@ -1107,8 +1147,8 @@ export class Sim {
   fireNow(index) {
     const inj = this.scenario.injects[index];
     if (!inj || (inj.status !== 'pending' && inj.status !== 'held')) return false;
-    inj.min = Math.ceil(this.t / 60);
-    this.fireInject(inj);
+    inj.min = Math.ceil(this.t / 60); inj.dueAt = null;
+    this.fireInject(inj, { now: true }); // the instructor's choice: it does not wait for an aircraft
     return true;
   }
   /** Instructor: hold a pending inject (it will not fire on time) or release it. */
@@ -1540,8 +1580,8 @@ export class Sim {
       if (a.req) items.push({ p: a.req.kind === 'mil' ? 1 : a.req.kind === 'wx' || a.req.kind === 'coord' ? 2 : 3, ac: a, h: `${a.cs} ${a.req.text}`, s: `Waiting ${this.t - a.req.t} s`, act: 'req' });
       if (a.popupUntil > this.t) items.push({ p: 2, ac: a, h: `${a.cs} uncoordinated`, s: `Entering at FL${fmtFL(a.fl)}. Check conflicts and accept or turn.` });
     }
-    const next = this.scenario.injects.find(i => i.status === 'pending');
-    if (next && next.min * 60 - this.t < 120) items.push({ p: 3, h: `Inject in ${fmtT(next.min * 60 - this.t)}`, s: TYPES[next.type] + ' (instructor view)', instr: true });
+    const next = this.scenario.injects.filter(i => i.status === 'pending').sort((a, b) => injectDue(a) - injectDue(b))[0];
+    if (next && injectDue(next) - this.t < 120) items.push({ p: 3, h: `Inject in ${fmtT(Math.max(0, injectDue(next) - this.t))}`, s: TYPES[next.type] + ' (instructor view)', instr: true });
     return items.sort((a, b) => a.p - b.p);
   }
 

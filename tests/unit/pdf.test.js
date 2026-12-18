@@ -192,7 +192,8 @@ describe('findings section', () => {
       'S1  ROT344 / UAE1839: from 01:00 to 05:44; first clearance after 40 s (C4 UAE1839 descend FL300), within 60 s; separation lost 03:01, closest 0.08 NM / 300 ft',
       'S2  KLM5 / AUA7: from 05:00 to 05:30; no clearance to either aircraft',
       'S3  THY2536 / WZZ605: from 08:20 to 10:20; first clearance after 10 s (C7 THY2536 climb FL370), within 60 s',
-      'S6  BAW10 / SWR20: from 17:40 to the end of the session; first clearance after 70 s (C10 SWR20 turn heading 200), over 60 s'
+      'S6  BAW10 / SWR20: from 17:40 to the end of the session; first clearance after 70 s (C10 SWR20 turn heading 200), over 60 s',
+      'S7  KLM88 / TAP77: from 18:20 to the end of the session; first clearance after 45 s (C13 KLM88 turn heading 090), counted from 19:10 (first on your frequency), within 60 s'
     ]) expect(has(out, t), t).toBe(true);
     expect(has(out, 'S4  ')).toBe(false); // not our traffic, not cited
   });
