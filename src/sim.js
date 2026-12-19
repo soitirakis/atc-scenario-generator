@@ -1556,6 +1556,8 @@ export class Sim {
     if (!a || !a.req) return { ok: false, msg: 'No open request' };
     const r = a.req, coord = r.kind === 'coord' || r.kind === 'mil'; // coordination with the next sector or the military, not the aircraft
     if (!coord && !this.onFreq(a)) return { ok: false, msg: `${a.cs} is not on your frequency` };
+    // the next sector's coordination is about a flight still yours: once handed on, a reply is too late
+    if (r.kind === 'coord' && !this.onFreq(a)) return { ok: false, msg: `${a.cs} is no longer yours: the next sector's request has lapsed` };
     if (!coord && a.rcf) return { ok: false, msg: `${a.cs}: no reply` };
     if (!coord && this.freqBusy()) return this.sayAgain(a);
     this.respond(a, r.kind === 'mil' ? 'acknowledged' : approve ? 'approved' : 'unable');

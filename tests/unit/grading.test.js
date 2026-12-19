@@ -640,3 +640,39 @@ describe('a request is answered by a reply or by a clearance on its subject', ()
   });
 });
 
+describe('nothing answers an event after it has ended', () => {
+  it('coordination: once the flight is transferred, a reply to the next sector is refused and does not count', () => {
+    const { sim, inj, a } = fired('COORD_REQUEST');
+    run(sim, 5);
+    expect(sim.transfer(a.id)).toMatchObject({ ok: true });
+    expect(sim.answer(a.id, true)).toEqual({ ok: false, msg: `${a.cs} is no longer yours: the next sector's request has lapsed` });
+    expect(inj.g.req.answeredAt).toBeUndefined();
+    expect(settle(sim, inj).state).toBe('not met');
+  });
+  it('coordination: a reply while the flight is still yours counts', () => {
+    const { sim, inj, a } = fired('COORD_REQUEST');
+    run(sim, 5);
+    expect(sim.answer(a.id, true)).toEqual({ ok: true });
+    expect(inj.g.req.answeredAt).toBe(sim.t);
+  });
+  it('a level request: after the flight is transferred neither a clearance nor a reply answers it', () => {
+    const { sim, inj, a } = fired('CLIMB_REQUEST');
+    const req = inj.g.req;
+    run(sim, 5);
+    sim.transfer(a.id);
+    expect(sim.clearLevel(a.id, req.value)).toMatchObject({ ok: false });
+    expect(sim.answer(a.id, true)).toMatchObject({ ok: false });
+    expect(req.answeredAt).toBeUndefined();
+    expect(settle(sim, inj).state).toBe('not met');
+  });
+  it('a request that lapsed (2 min) is not answered by a clearance after it', () => {
+    const { sim, inj, a } = fired('CLIMB_REQUEST');
+    const req = inj.g.req;
+    for (let i = 0; i < 200 && a.req; i++) sim.step();
+    expect(a.req).toBeNull();
+    sim.clearLevel(a.id, req.value);
+    expect(req.answeredAt).toBeUndefined();
+    expect(inj.result.state).toBe('not met');
+  });
+});
+
