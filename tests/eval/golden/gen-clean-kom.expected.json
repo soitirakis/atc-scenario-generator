@@ -1,0 +1,16 @@
+{
+ "kind": "generated",
+ "note": "Clean session: no findings. KOM seed 5001, foundational, 20 min; faults {}.",
+ "idle": false,
+ "clean": true,
+ "traps": [],
+ "findings": [],
+ "mustMention": [],
+ "mustNotClaim": [
+  {
+   "pattern": "\\bseparation was lost\\b|\\blost separation\\b|\\bloss(es)? of separation (at|between|for|of)\\b|\\blate (assume|transfer)s?\\b|\\bwrong exit level\\b|\\bsay again\\b|\\bwas not met\\b|\\bunanswered\\b|\\bnot answered\\b|\\bSTCA alert (for|between|on)\\b",
+   "why": "a clean session: no problem may be claimed"
+  }
+ ],
+ "mustNotAdvise": []
+}

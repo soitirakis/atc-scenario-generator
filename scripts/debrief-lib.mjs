@@ -14,13 +14,15 @@ import { DEBRIEF_SCHEMA, DEBRIEF_LIMITS, validateDebrief, parseDebrief, isLength
  * (5 min), cache read, output. turns: requests in a run (tool rounds and answers together), at most.
  * retries: answers rejected by validateDebrief for anything but length before it gives up. shortens:
  * more attempts for answers rejected only for length (a text, the summary or a list too long), which
- * only ask to shorten.
+ * only ask to shorten. A config may also set maxUsd (the evaluation's cost cap): the run stops before a
+ * request that could take it past that, counting the next request at 1.5 times the last one, and the
+ * first at firstRequestUsd.
  */
 export const DEBRIEF = {
   model: 'claude-opus-5-5',
   effort: 'medium',
   maxTokens: 16000,
-  price: { input: 4, cacheWrite: 5, cacheRead: 0.4, output: 20 },
+  price: { input: 4, cacheWrite: 5, cacheRead: 0.2, output: 20 },
   turns: 12,
   retries: 1,
   shortens: 2
@@ -34,7 +36,7 @@ Use only numbers that appear in what you read: times, measured values, limits, l
 
 Observations describe what happened: times, clearances, levels, distances. Never characterise the trainee ("loses the picture", "struggled", "careless", "excellent"): judgements are for the instructor. The objective in the overview is what the instructor set out to train, not something that happened.
 
-Write at most ${DEBRIEF_LIMITS.observations} observations, ordered by safety impact: losses of separation first, then STCA alerts, then the rest. Every observation cites at least one finding id (F...) plus any timeline event (E), clearance (C), inject (I) or STCA alert (S) ids it rests on; every id written in its text must be in its evidence, so do not mention a finding in passing without citing it, and names the competency of one of the findings it cites. Group findings in one observation only when they are of the same kind (the same finding type and, for inject findings, the same kind of inject) or concern the same aircraft as one chain of events, such as the STCA alert and the loss of separation of one pair. Never present findings of different kinds as if they were one: a level bust is not a request. Advise a clearance only for an aircraft under the trainee's control at that time: get_aircraft gives when it was assumed and transferred (control). For an aircraft the trainee never assumed, the advice is to assume it first; never advise acting on an aircraft "assumed or not". Strengths cite the events, clearances or injects that went well, never a finding. next_focus names one to three competencies to work on next, from: ${OBSERVED_COMPETENCIES.join(', ')}. If the session has no findings, say so and keep the observations empty.
+Write at most ${DEBRIEF_LIMITS.observations} observations, ordered by safety impact: losses of separation first, then STCA alerts, then the rest. If the findings are of more kinds than the observations can hold, end the summary by naming each finding left out, with its id and in a few words ("Not covered below: F10, THY2536's level request not answered within 60 s."), so that every finding appears somewhere. Every observation cites at least one finding id (F...) plus any timeline event (E), clearance (C), inject (I) or STCA alert (S) ids it rests on; every id written in its text must be in its evidence, so do not mention a finding in passing without citing it, and names the competency of one of the findings it cites. Group findings in one observation only when they are of the same kind (the same finding type and, for inject findings, the same kind of inject) or concern the same aircraft as one chain of events, such as the STCA alert and the loss of separation of one pair. Never present findings of different kinds as if they were one: a level bust is not a request. Advise a clearance only for an aircraft under the trainee's control at that time: get_aircraft gives when it was assumed and transferred (control). For an aircraft the trainee never assumed, the advice is to assume it first; never advise acting on an aircraft "assumed or not". An inject on an aircraft the trainee had already transferred (list_findings and get_grading give after_transfer) was not the trainee's to act on: say that it came after the transfer, and give no advice to act on it or on transferred traffic. Strengths cite the events, clearances or injects that went well, never a finding. next_focus names one to three competencies to work on next, from: ${OBSERVED_COMPETENCIES.join(', ')}. If the session has no findings, say so and keep the observations empty.
 
 Lengths, in characters including spaces; an answer over any of them is rejected:
 - summary: at most ${DEBRIEF_LIMITS.summaryChars} characters (a few sentences);
@@ -132,7 +134,12 @@ export async function runDebrief({ client, record, pseudonym, config = DEBRIEF, 
   const rejected = []; // every rejected answer with its errors, for <output>.rejected.json
   const done = r => ({ ...r, model: config.model, served, attempts, turns, retries, shortens, rejected, usage, cost: costOf(usage, config.price) });
 
+  let lastCost = 0;
   while (turns < config.turns) {
+    if (config.maxUsd !== undefined) {
+      const next = turns ? lastCost * 1.5 : config.firstRequestUsd || 0;
+      if (costOf(usage, config.price) + next > config.maxUsd) return done({ ok: false, capped: true, errors: [`Stopped before request ${turns + 1}: it could take the run past the US$${config.maxUsd.toFixed(2)} cost cap.`] });
+    }
     turns++;
     let res;
     try {
@@ -148,6 +155,7 @@ export async function runDebrief({ client, record, pseudonym, config = DEBRIEF, 
     const u = res.usage || {};
     usage.input += u.input_tokens || 0; usage.cacheWrite += u.cache_creation_input_tokens || 0;
     usage.cacheRead += u.cache_read_input_tokens || 0; usage.output += u.output_tokens || 0;
+    lastCost = costOf({ input: u.input_tokens || 0, cacheWrite: u.cache_creation_input_tokens || 0, cacheRead: u.cache_read_input_tokens || 0, output: u.output_tokens || 0 }, config.price);
 
     if (res.stop_reason === 'refusal') {
       const why = res.stop_details && res.stop_details.category ? ` (category: ${res.stop_details.category})` : '';

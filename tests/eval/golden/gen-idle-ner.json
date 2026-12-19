@@ -1,0 +1,277 @@
+{
+ "schemaVersion": 4,
+ "kind": "atc-session-record",
+ "id": "2026-12-19T12:00:00.000Z-4127",
+ "savedAt": "2026-12-19T12:00:00.000Z",
+ "trainee": "",
+ "instructor": "",
+ "country": "RO",
+ "sector": "NER",
+ "sectorName": "NERDI",
+ "seed": 4127,
+ "sectorBand": null,
+ "completed": true,
+ "elapsedS": 1200,
+ "scenario": {
+  "schemaVersion": 1,
+  "title": "NERDI: request handling under load with foundational traffic",
+  "country": "RO",
+  "sector": "NER",
+  "difficulty": "foundational",
+  "duration": 20,
+  "seed": 4127,
+  "objective": "Sector routine, requests and conflicts in a busy sector.",
+  "conflicts": 2,
+  "challenges": [
+   "2 built-in crossing conflicts inside NERDI that must be solved before STCA triggers",
+   "Level request while normal traffic keeps calling",
+   "Level bust overlapping with the first event"
+  ],
+  "criteria": [
+   "No loss of separation (5 NM / 1000 ft)",
+   "Every request answered within 60 s",
+   "Correct priority order: emergencies and STCA before routine requests",
+   "Every flight assumed before it enters and transferred at its agreed exit level"
+  ],
+  "wind": [
+   {
+    "fl": 50,
+    "dir": 211,
+    "kt": 17
+   },
+   {
+    "fl": 180,
+    "dir": 231,
+    "kt": 48
+   },
+   {
+    "fl": 340,
+    "dir": 241,
+    "kt": 95
+   },
+   {
+    "fl": 420,
+    "dir": 251,
+    "kt": 76
+   }
+  ],
+  "injects": [
+   {
+    "min": 3,
+    "type": "CLIMB_REQUEST",
+    "text": "An aircraft in sector requests a higher cruising level.",
+    "objective": "Answered within 60 s"
+   },
+   {
+    "min": 10,
+    "type": "LEVEL_BUST",
+    "text": "An aircraft passes its cleared level. Mode S selected level disagrees with the clearance.",
+    "objective": "Level re-cleared within 60 s"
+   },
+   {
+    "min": 17,
+    "type": "WEATHER_CELL",
+    "text": "A CB cell builds on a main flow. Aircraft ask for deviations.",
+    "objective": "Every deviation request from your aircraft near the cell answered before the aircraft deviates on its own (10 min); the cell is placed ahead of one flight, but any of them may ask"
+   }
+  ]
+ },
+ "stats": {
+  "losCount": 2,
+  "losSec": 158,
+  "minSep": 0.3252052465466059,
+  "reqs": 2,
+  "reqAnswered": 0,
+  "reqMissed": 2,
+  "avgResponse": null,
+  "selfDev": 0,
+  "tsaInf": 0,
+  "emgAckT": null,
+  "lateAssume": 2,
+  "lateXfer": 5,
+  "wrongXfl": 3,
+  "cmds": 0,
+  "injectsFired": 3,
+  "injectsTotal": 3
+ },
+ "injects": [
+  {
+   "id": "I1",
+   "min": 3,
+   "type": "CLIMB_REQUEST",
+   "label": "Level request",
+   "target": "WZZ728",
+   "status": "fired",
+   "firedAt": 180,
+   "objective": "Answered within 60 s",
+   "result": {
+    "state": "not met",
+    "t": null,
+    "reason": "no clearance or reply within 60 s (requested FL410)"
+   }
+  },
+  {
+   "id": "I2",
+   "min": 10,
+   "type": "LEVEL_BUST",
+   "label": "Level bust",
+   "target": "QTR2793",
+   "status": "fired",
+   "firedAt": 600,
+   "objective": "Level re-cleared within 60 s",
+   "result": {
+    "state": "not met",
+    "t": null,
+    "reason": "not re-cleared within 60 s"
+   }
+  },
+  {
+   "id": "I3",
+   "min": 17,
+   "type": "WEATHER_CELL",
+   "label": "CB cell and deviations",
+   "target": null,
+   "status": "fired",
+   "firedAt": 1140,
+   "objective": "Every deviation request from your aircraft near the cell answered before the aircraft deviates on its own (10 min); the cell is placed ahead of one flight, but any of them may ask",
+   "result": null
+  }
+ ],
+ "timeline": [
+  {
+   "id": "E1",
+   "t": 159,
+   "text": "Loss of separation WZZ728 / BAW553",
+   "cls": "a"
+  },
+  {
+   "id": "E2",
+   "t": 180,
+   "text": "Level request · WZZ728 fired",
+   "cls": ""
+  },
+  {
+   "id": "E3",
+   "t": 195,
+   "text": "Late transfer ROT420",
+   "cls": "w"
+  },
+  {
+   "id": "E4",
+   "t": 241,
+   "text": "Level request · WZZ728: not met (no clearance or reply within 60 s (requested FL410))",
+   "cls": "w"
+  },
+  {
+   "id": "E5",
+   "t": 293,
+   "text": "Late assume FDB839",
+   "cls": "w"
+  },
+  {
+   "id": "E6",
+   "t": 344,
+   "text": "Late transfer THY448",
+   "cls": "w"
+  },
+  {
+   "id": "E7",
+   "t": 413,
+   "text": "Late transfer BAW553",
+   "cls": "w"
+  },
+  {
+   "id": "E8",
+   "t": 413,
+   "text": "Wrong exit level BAW553: FL410, agreed FL360",
+   "cls": "w"
+  },
+  {
+   "id": "E9",
+   "t": 496,
+   "text": "Late assume QTR2793",
+   "cls": "w"
+  },
+  {
+   "id": "E10",
+   "t": 524,
+   "text": "Late transfer WZZ728",
+   "cls": "w"
+  },
+  {
+   "id": "E11",
+   "t": 524,
+   "text": "Wrong exit level WZZ728: FL400, agreed FL360",
+   "cls": "w"
+  },
+  {
+   "id": "E12",
+   "t": 566,
+   "text": "Loss of separation QTR2793 / FDB839",
+   "cls": "a"
+  },
+  {
+   "id": "E13",
+   "t": 600,
+   "text": "Level bust · QTR2793 fired",
+   "cls": ""
+  },
+  {
+   "id": "E14",
+   "t": 661,
+   "text": "Level bust · QTR2793: not met (not re-cleared within 60 s)",
+   "cls": "w"
+  },
+  {
+   "id": "E15",
+   "t": 795,
+   "text": "Late transfer KLM320",
+   "cls": "w"
+  },
+  {
+   "id": "E16",
+   "t": 795,
+   "text": "Wrong exit level KLM320: FL240, agreed FL360",
+   "cls": "w"
+  },
+  {
+   "id": "E17",
+   "t": 1140,
+   "text": "CB cell and deviations fired, no suitable aircraft",
+   "cls": ""
+  }
+ ],
+ "clearances": [],
+ "alerts": [
+  {
+   "id": "S1",
+   "a": "WZZ728",
+   "b": "BAW553",
+   "t": 1,
+   "predAt": 1,
+   "losAt": 159,
+   "end": 240,
+   "minNM": 0.33,
+   "minFt": 983,
+   "vminFt": 1000,
+   "ours": true,
+   "clearableAt": 1
+  },
+  {
+   "id": "S2",
+   "a": "QTR2793",
+   "b": "FDB839",
+   "t": 386,
+   "predAt": 386,
+   "losAt": 566,
+   "end": 643,
+   "minNM": 1.29,
+   "minFt": 80,
+   "vminFt": 1000,
+   "ours": true,
+   "clearableAt": 386
+  }
+ ],
+ "snapshots": [],
+ "remarks": ""
+}

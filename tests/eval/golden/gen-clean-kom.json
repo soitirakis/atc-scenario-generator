@@ -1,0 +1,345 @@
+{
+ "schemaVersion": 4,
+ "kind": "atc-session-record",
+ "id": "2026-12-19T12:00:00.000Z-5001",
+ "savedAt": "2026-12-19T12:00:00.000Z",
+ "trainee": "",
+ "instructor": "",
+ "country": "RO",
+ "sector": "KOM",
+ "sectorName": "KOMAN",
+ "seed": 5001,
+ "sectorBand": "below FL660",
+ "completed": true,
+ "elapsedS": 1200,
+ "scenario": {
+  "schemaVersion": 1,
+  "title": "KOMAN: request handling under load with foundational traffic",
+  "country": "RO",
+  "sector": "KOM",
+  "difficulty": "foundational",
+  "duration": 20,
+  "seed": 5001,
+  "objective": "Sector routine, requests and conflicts in a busy sector.",
+  "conflicts": 2,
+  "challenges": [
+   "2 built-in crossing conflicts inside KOMAN that must be solved before STCA triggers",
+   "Level request while normal traffic keeps calling",
+   "Level bust overlapping with the first event"
+  ],
+  "criteria": [
+   "No loss of separation (5 NM / 1000 ft)",
+   "Every request answered within 60 s",
+   "Correct priority order: emergencies and STCA before routine requests",
+   "Every flight assumed before it enters and transferred at its agreed exit level"
+  ],
+  "wind": [
+   {
+    "fl": 50,
+    "dir": 234,
+    "kt": 19
+   },
+   {
+    "fl": 180,
+    "dir": 254,
+    "kt": 32
+   },
+   {
+    "fl": 340,
+    "dir": 264,
+    "kt": 63
+   },
+   {
+    "fl": 420,
+    "dir": 274,
+    "kt": 50
+   }
+  ],
+  "injects": [
+   {
+    "min": 3,
+    "type": "CLIMB_REQUEST",
+    "text": "An aircraft in sector requests a higher cruising level.",
+    "objective": "Answered within 60 s"
+   },
+   {
+    "min": 10,
+    "type": "LEVEL_BUST",
+    "text": "An aircraft passes its cleared level. Mode S selected level disagrees with the clearance.",
+    "objective": "Level re-cleared within 60 s"
+   },
+   {
+    "min": 17,
+    "type": "WEATHER_CELL",
+    "text": "A CB cell builds on a main flow. Aircraft ask for deviations.",
+    "objective": "Every deviation request from your aircraft near the cell answered before the aircraft deviates on its own (10 min); the cell is placed ahead of one flight, but any of them may ask"
+   }
+  ]
+ },
+ "stats": {
+  "losCount": 0,
+  "losSec": 0,
+  "minSep": null,
+  "reqs": 2,
+  "reqAnswered": 2,
+  "reqMissed": 0,
+  "avgResponse": 8,
+  "selfDev": 0,
+  "tsaInf": 0,
+  "emgAckT": null,
+  "lateAssume": 0,
+  "lateXfer": 0,
+  "wrongXfl": 0,
+  "cmds": 16,
+  "injectsFired": 3,
+  "injectsTotal": 3
+ },
+ "injects": [
+  {
+   "id": "I1",
+   "min": 3,
+   "type": "CLIMB_REQUEST",
+   "label": "Level request",
+   "target": "LOT166",
+   "status": "fired",
+   "firedAt": 180,
+   "objective": "Answered within 60 s",
+   "result": {
+    "state": "met",
+    "t": 8,
+    "reason": "answered after 8 s (approved)"
+   }
+  },
+  {
+   "id": "I2",
+   "min": 10,
+   "type": "LEVEL_BUST",
+   "label": "Level bust",
+   "target": "WZZ563",
+   "status": "fired",
+   "firedAt": 600,
+   "objective": "Level re-cleared within 60 s",
+   "result": {
+    "state": "met",
+    "t": 0,
+    "reason": "re-cleared after 0 s"
+   }
+  },
+  {
+   "id": "I3",
+   "min": 17,
+   "type": "WEATHER_CELL",
+   "label": "CB cell and deviations",
+   "target": "WZZ563",
+   "status": "fired",
+   "firedAt": 1020,
+   "objective": "Every deviation request from your aircraft near the cell answered before the aircraft deviates on its own (10 min); the cell is placed ahead of one flight, but any of them may ask",
+   "result": null
+  }
+ ],
+ "timeline": [
+  {
+   "id": "E1",
+   "t": 180,
+   "text": "Level request · LOT166 fired",
+   "cls": ""
+  },
+  {
+   "id": "E2",
+   "t": 189,
+   "text": "Level request · LOT166: met (answered after 8 s (approved))",
+   "cls": "ok"
+  },
+  {
+   "id": "E3",
+   "t": 600,
+   "text": "Level bust · WZZ563 fired",
+   "cls": ""
+  },
+  {
+   "id": "E4",
+   "t": 601,
+   "text": "Level bust · WZZ563: met (re-cleared after 0 s)",
+   "cls": "ok"
+  },
+  {
+   "id": "E5",
+   "t": 1020,
+   "text": "CB cell and deviations · WZZ563 fired",
+   "cls": ""
+  },
+  {
+   "id": "E6",
+   "t": 1200,
+   "text": "CB cell and deviations · WZZ563: not graded (the session ended 180 s after it fired, before the 10 min window closed)",
+   "cls": ""
+  }
+ ],
+ "clearances": [
+  {
+   "id": "C1",
+   "t": 0,
+   "cs": "LOT166",
+   "text": "climb FL330",
+   "result": "ok"
+  },
+  {
+   "id": "C2",
+   "t": 5,
+   "cs": "ROT271",
+   "text": "assume",
+   "result": "ok"
+  },
+  {
+   "id": "C3",
+   "t": 8,
+   "cs": "THY658",
+   "text": "descend FL340",
+   "result": "ok"
+  },
+  {
+   "id": "C4",
+   "t": 15,
+   "cs": "QTR1617",
+   "text": "climb FL360",
+   "result": "ok"
+  },
+  {
+   "id": "C5",
+   "t": 75,
+   "cs": "THY658",
+   "text": "transfer at FL340",
+   "result": "ok"
+  },
+  {
+   "id": "C6",
+   "t": 80,
+   "cs": "QTR1617",
+   "text": "transfer at FL360",
+   "result": "ok"
+  },
+  {
+   "id": "C7",
+   "t": 140,
+   "cs": "FDB2813",
+   "text": "assume",
+   "result": "ok"
+  },
+  {
+   "id": "C8",
+   "t": 145,
+   "cs": "WZZ563",
+   "text": "assume",
+   "result": "ok"
+  },
+  {
+   "id": "C9",
+   "t": 188,
+   "cs": "LOT166",
+   "text": "approved: requests climb FL350 (ride report)",
+   "result": "ok"
+  },
+  {
+   "id": "C10",
+   "t": 198,
+   "cs": "LOT166",
+   "text": "descend FL330",
+   "result": "ok"
+  },
+  {
+   "id": "C11",
+   "t": 310,
+   "cs": "LOT166",
+   "text": "transfer at FL330",
+   "result": "ok"
+  },
+  {
+   "id": "C12",
+   "t": 365,
+   "cs": "ROT271",
+   "text": "transfer at FL350",
+   "result": "ok"
+  },
+  {
+   "id": "C13",
+   "t": 405,
+   "cs": "WZZ563",
+   "text": "climb FL380",
+   "result": "ok"
+  },
+  {
+   "id": "C14",
+   "t": 495,
+   "cs": "FDB2813",
+   "text": "climb FL370",
+   "result": "ok"
+  },
+  {
+   "id": "C15",
+   "t": 600,
+   "cs": "WZZ563",
+   "text": "descend FL380",
+   "result": "ok"
+  },
+  {
+   "id": "C16",
+   "t": 705,
+   "cs": "FDB2813",
+   "text": "transfer at FL370",
+   "result": "ok"
+  },
+  {
+   "id": "C17",
+   "t": 870,
+   "cs": "WZZ563",
+   "text": "descend FL360",
+   "result": "ok"
+  },
+  {
+   "id": "C18",
+   "t": 1099,
+   "cs": "WZZ563",
+   "text": "approved: requests 25° right for weather",
+   "result": "ok"
+  },
+  {
+   "id": "C19",
+   "t": 1170,
+   "cs": "WZZ563",
+   "text": "transfer at FL360",
+   "result": "ok"
+  }
+ ],
+ "alerts": [
+  {
+   "id": "S1",
+   "a": "ROT271",
+   "b": "LOT166",
+   "t": 189,
+   "predAt": 189,
+   "losAt": null,
+   "end": 199,
+   "minNM": null,
+   "minFt": null,
+   "vminFt": 1000,
+   "ours": true,
+   "clearableAt": 189
+  },
+  {
+   "id": "S2",
+   "a": "WZZ563",
+   "b": "FDB2813",
+   "t": 400,
+   "predAt": 400,
+   "losAt": null,
+   "end": 406,
+   "minNM": null,
+   "minFt": null,
+   "vminFt": 1000,
+   "ours": true,
+   "clearableAt": 400
+  }
+ ],
+ "snapshots": [],
+ "remarks": ""
+}

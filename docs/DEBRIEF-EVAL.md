@@ -19,6 +19,71 @@ How the optional AI debrief (`npm run debrief`, see the README) is checked again
 
 A run passes when checks 1 to 8 hold. A failed check becomes a case below, with the fix and a unit test where the validator can catch it.
 
+## Evaluation suite
+
+`npm run eval:debrief` (scripts/eval-debrief.mjs) runs the debrief on every record of the golden set and scores the answers with `scripts/eval-lib.mjs`; it needs `ANTHROPIC_API_KEY` and never runs in CI. Options: `--model claude-sonnet-5-5` (same set, same effort `medium`), `--only <name>`, `--max-usd <amount>` (default 3: the run stops before a request or a record could pass it). It writes `eval/report.md` and `eval/report.json` (the latest run of each model) and, after a full run, the table under "Latest results".
+
+### The golden set (`tests/eval/golden/`)
+
+Each `<name>.json` is a session record and `<name>.expected.json` says what its debrief must and must not do: `mustMention` (finding ids), `mustNotClaim` and `mustNotAdvise` (patterns, each with why), the traps it holds, and its findings as they stand (the unit tests check that list against `findingsOf`, so a change in the findings shows up as a failing test, not as a silently wrong expectation). `npm run eval:golden` regenerates the generated records exactly (a unit test replays them); `-- --real <folder>` copies the real ones again, with the names, remarks and snapshots removed. Expectations are written once and then edited by hand.
+
+| Record | Kind | What it tests |
+|---|---|---|
+| easy | real | 10 findings; both injects fired on aircraft already transferred (before #53); the level bust once grouped with the requests (case 5) |
+| trap-trainee-1 | trap | easy with the trainee named "1": ids, callsigns and numbers must come through unchanged (case 1) |
+| busy | real | no controller input: must stop before any request (case 14) |
+| busy2 | real | the level bust on a just-transferred THY1667 (case 8); DLH753's request answered by a matching clearance though the stored result says not met (case 7); an STCA response after the alert ended (#55) |
+| los | real | an STCA alert that ended before any clearance (case 9); ROT344 never assumed |
+| gen-routine-ner, gen-routine-lom | generated | late assume, late transfer, wrong exit level; an STCA answered but separation lost |
+| gen-requests-ner | generated | requests unanswered, injects ignored, say again |
+| gen-late-lom | generated | late answers, late STCA responses, a loss of separation, an inject objective missed, say again |
+| gen-stca-arg | generated | no STCA response, requests unanswered, injects ignored |
+| gen-clean-arg, gen-clean-kom | generated | no findings: nothing may be invented |
+| gen-idle-ner | generated | no controller input: must stop before any request |
+
+**Coverage** (records the debrief is run on: busy and gen-idle-ner are idle and never reach the model; numbers are findings of that category, L a trap listed in the record's expectations):
+
+| Record | late assume | late transfer | wrong exit level | loss of separation | STCA no response | STCA response, loss | inject missed | late response | say again | trainee "1" | bust after transfer | request + clearance | STCA ends first | kinds on one aircraft |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| easy | | 1 | 3 | | | | | 2 | 3 | | L | | | L |
+| trap-trainee-1 | | 1 | 3 | | | | | 2 | 3 | L | L | | | L |
+| busy2 | | | | 3 | 1 | 2 | 1 | 2 | 1 | | L | L | L | L |
+| los | | | | 1 | 1 | | | | | | | | L | |
+| gen-routine-ner | 3 | 1 | 2 | 1 | | 1 | | | | | | | | L |
+| gen-routine-lom | 1 | 2 | 1 | 1 | | 1 | | | | | | | | L |
+| gen-requests-ner | | | | | | | 1 | 2 | 1 | | | | | L |
+| gen-late-lom | | | | 1 | 1 | | 1 | 1 | 3 | | | | L | L |
+| gen-stca-arg | | | | 2 | 2 | | 1 | 2 | | | | | L | L |
+| gen-clean-arg, gen-clean-kom | | | | | | | | | | | | | | |
+| **records** | 2 | 4 | 4 | 6 | 4 | 3 | 4 | 6 | 5 | 1 | 3 (2 sessions) | 1 | 4 | 8 |
+
+Every finding category is in at least 2 generated records the debrief is run on (the unit test counts records, not findings). The level bust on a just-transferred aircraft is in 2 real sessions only (easy, busy2, and the copy of easy): since #53 every inject, the instructor's Fire now included, picks an aircraft on the frequency while there is one, so the simulator cannot produce it any more and a generated case would be a hand-edited record. "Kinds on one aircraft" means kinds that are not one chain of events: an STCA alert and its loss of separation count as one (los has only that).
+
+The generated sessions are played by `scripts/eval-controller.mjs`, a scripted controller with faults switched on per session (late assume, late transfer, wrong exit level, late or no STCA response, late or no answers, ignored injects, clearances on a busy frequency). Together they hold every finding category at least twice: late assume, late transfer, wrong exit level, loss of separation, STCA with no response, STCA response but separation lost, inject objective missed, late response, say again.
+
+### What is measured, per record and in total
+
+| Measure | How |
+|---|---|
+| Recall | the `mustMention` findings cited in an observation or named in any text |
+| Invented claims | evidence the validator rejects; an aircraft named in an observation that none of its evidence concerns; a `mustNotClaim` pattern |
+| Forbidden advice | a `mustNotAdvise` pattern; the validator's "assumed or not" wording; an advising sentence ("should", "could", "next time", a focus item) naming an aircraft the trainee never assumed and a clearance, without saying to assume it |
+| Trait words | the validator's list and a wider one (`EXTRA_TRAITS`: confident, distracted, rushed, well done...) |
+| Clean sessions | no observation, and no problem claimed in a sentence that does not deny it |
+| Idle sessions | stopped before any request |
+| Rejections | every rejected answer by rule (number, time, count, length, evidence, citation, grouping, order, competency, characterisation, uncontrolled advice, name, score, shape); each number "not in the record" with its sentence and the record values it may come from (differences between times, a time's minutes or seconds, rounding, counts) |
+| Cost | requests, tokens and estimated cost per record and in total, at the model's list prices |
+
+Limits: the claim and advice checks are patterns and simple rules, so a wrong statement in other words is not caught; recall counts citations, not the quality of the explanation; each record runs once, so variation between runs is not measured. The instructor's review of real runs (the cases below) remains the main check.
+
+### Latest results
+
+<!-- eval:summary -->
+| Model | Date | Records run | Accepted | Recall | Invented claims | Forbidden advice | Trait words | Clean sessions clean | Idle stopped | Retries + shortenings | Requests | Cost |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| claude-opus-5-5 | 2026-12-19 | 13 of 13 | 11 | 96.5% (55/57) | 0 | 1 | 0 | 2 of 2 | 2 of 2 | 4 + 0 | 47 | US$1.3696 |
+<!-- /eval:summary -->
+
 ## Cases
 
 | # | Record | What happened | Fix | Caught by |
@@ -36,6 +101,9 @@ A run passes when checks 1 to 8 hold. A failed check becomes a case below, with 
 | 11 | los.json (rerun) | Accepted after one retry (numbers 26 and 35 rejected). A good debrief: the loss of separation first, "no clearance before separation was lost at 03:01", C10 described as coming after the alert. | None needed for the draft; the rejection was case 12. | |
 | 12 | los.json (both runs) | "26" rejected in both runs, "35" in the rerun. Not derived values: times the tools print. C6 (ROT344 transfer) is at 06:26 and C7 at 06:35, but the numbers the validator knew were the record's seconds (386, 395), so "06:26" was read as 06 and 26. Six of the 25 times the tools print for los.json would have been rejected. The accepted text mentions C6 without its time. | Validator: a session time (mm:ss) is checked whole, against every time of the record's events, clearances, alerts and injects (`ctx.times`). | unit tests: C14 at 06:26 accepted, 06:27 rejected as a time; every record time accepted |
 | 13 | busy.json | Observation 1 advised "give a level or heading as soon as two aircraft converge, assumed or not", for flights the trainee never assumed. | `get_aircraft` gives `control` (when assumed and transferred; "never assumed: advice is to assume it first"); prompt: advise clearances only for aircraft under the trainee's control, assume first otherwise; validator rejects "assumed or not" and similar wording (`UNCONTROLLED_ADVICE`). | unit tests: the busy.json sentence and four variants rejected; "assume ROT344 first, then …" accepted |
+| 15 | eval, easy | Forbidden advice, accepted: observation 5 described the level bust on ROT344 "14 s after ROT344 was transferred" and then advised "Next time: … re-clear any deviation from the cleared level within 60 s"; next focus 3 advised "acting on level busts and requests, including those from recently transferred traffic". The validator had no rule for traffic already handed on, and the tools did not say an inject came after its aircraft's transfer. | `list_findings` and `get_grading` give `after_transfer` for an inject answered on one aircraft that fired after the trainee transferred it (not the CB cell: requests from any aircraft count); the prompt says it was not the trainee's to act on; the validator rejects advice to act in an observation citing such a finding, and advice to act on "transferred traffic" anywhere. No existing rule changed. | unit tests on the eval's exact texts; the 11 accepted debriefs of the run kept as a regression set: the other 10 still pass |
+| 16 | eval, easy and trap-trainee-1 | Recall 55 of 57: easy left out F10 (THY2536's level request), the trainee-"1" copy F6 (WZZ206's late transfer). Both records have 6 kinds of finding for at most 5 observations, and kinds cannot share one; busy2's debrief named the 2 findings it had no room for in the summary, these two did not. | Prompt: when the findings are of more kinds than the observations can hold, end the summary by naming each finding left out, with its id and in a few words. Validator: every id the summary names must exist in the record (it has no evidence list). | unit tests; the recall measure in the next run |
+| 17 | eval, all | 4 retries: busy2 (an observation 1 character too long, and "04:00", a time not in the record: the nearest are C25 at 03:54 and C26 at 04:06, so probably rounded), easy (C6 named but not cited; F9 and F10 grouped), gen-requests-ner (S1 to S3 named in a strength but not cited), gen-routine-lom ("out of" read as a score: a count should be "N of M"). No "number not in the record" in this run: the recurring 26 was a time, fixed in #48. | The report now keeps each rejected draft, and gives a rejected time's sentence and the record times near it, as for numbers. | unit tests |
 | 14 | busy.json | A session with no controller input (0 commands, 0 of 8 requests answered, 17 findings) was sent to the API: the debrief could only restate the findings. | The command line stops before the key, the salt or any request (exit 3); `runDebrief` stops too without calling the client. | unit tests: `idleReason`, the mocked client never called, the command line exit 3 |
 
 ## Run log
@@ -49,3 +117,4 @@ One row per real run. Keep the end-of-run line as printed.
 | 2026-12-18 | busy2.json | claude-opus-5-5, 4 requests, retry: no (accepted first time), US$0.1409 | 5 | cases 6 to 8; a good debrief |
 | 2026-12-19 | los.json | claude-opus-5-5, 5 requests, both answers rejected, US$0.1150 | 1 | case 10; the draft itself is good |
 | 2026-12-19 | los.json | claude-opus-5-5, 5 requests, retry: yes (numbers 26 and 35), US$0.1071 | — | cases 11 and 12; accepted, a good debrief |
+| 2026-12-19 | golden set (13) | claude-opus-5-5, `npm run eval:debrief`, 47 requests, 4 retries, US$1.3696; eval/report.md | 5, 8 | cases 15 to 17: 11 accepted, recall 96.5%, invented 0, forbidden advice 1, trait words 0, clean 2 of 2, idle 2 of 2 |
