@@ -3,7 +3,9 @@
  "note": "Late assumes, a late transfer and wrong exit levels; an STCA answered but separation lost. NER seed 4127, intermediate, 20 min; faults {\"lateAssume\":3,\"lateTransfer\":4,\"wrongXfl\":3}.",
  "idle": false,
  "clean": false,
- "traps": [],
+ "traps": [
+  "findings of different kinds on the same aircraft"
+ ],
  "findings": [
   "F1 stca_unresolved: STCA WZZ728 / BAW553: first clearance after 5 s (WZZ728 climb FL410); separation was lost at 02:40.",
   "F2 los: WZZ728 / BAW553: 2.1 NM and 970 ft at the closest; minima 5 NM or 1000 ft.",

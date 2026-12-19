@@ -3,7 +3,10 @@
  "note": "Late answers to requests, late STCA responses, a loss of separation, an inject objective missed, say again. LOM seed 4127, intermediate, 20 min; faults {\"requests\":\"late\",\"stca\":\"late\",\"sayAgain\":97}.",
  "idle": false,
  "clean": false,
- "traps": [],
+ "traps": [
+  "STCA alert that ends before any clearance",
+  "findings of different kinds on the same aircraft"
+ ],
  "findings": [
   "F1 say_again: \"climb FL360\" to THY1614 while the frequency was busy: the pilot asked to say again.",
   "F2 stca_unresolved: STCA UAE781 / THY1614: first clearance after 80 s (UAE781 climb FL380), limit 60 s.",

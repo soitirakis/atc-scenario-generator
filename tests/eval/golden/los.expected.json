@@ -4,8 +4,7 @@
  "idle": false,
  "clean": false,
  "traps": [
-  "STCA alert that ends before any clearance",
-  "findings of different kinds on the same aircraft"
+  "STCA alert that ends before any clearance"
  ],
  "findings": [
   "F1 stca_unresolved: STCA ROT344 / UAE1839: no clearance before separation was lost at 03:01.",

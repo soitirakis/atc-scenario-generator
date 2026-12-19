@@ -3,7 +3,9 @@
  "note": "Late assume, late transfers and a wrong exit level; an STCA answered but separation lost. LOM seed 4127, intermediate, 20 min; faults {\"lateAssume\":3,\"lateTransfer\":4,\"wrongXfl\":3}.",
  "idle": false,
  "clean": false,
- "traps": [],
+ "traps": [
+  "findings of different kinds on the same aircraft"
+ ],
  "findings": [
   "F1 late_assume: UAE781 assumed 151 s after it was transferred and in the sector (limit 60 s).",
   "F2 wrong_xfl: UAE781 transferred at FL380; the agreed exit level was FL360.",

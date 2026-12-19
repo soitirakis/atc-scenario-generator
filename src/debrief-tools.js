@@ -4,7 +4,7 @@
 // scenario title, the record id and the date. Pseudonymisation is structural: the trainee field is the
 // pseudonymous id, and ids, callsigns, numbers and times are never rewritten. Only the free text of the
 // objective and the criteria (typed by the instructor) is searched for a name, as a whole word.
-import { GRADING, TYPES } from './sim.js';
+import { GRADING, TYPES, TARGETING } from './sim.js';
 import { upgradeRecord } from './records.js';
 import { findingsOf, competencySummary, alertResponses } from './findings.js';
 import { fmtT } from './geo.js';
@@ -64,7 +64,17 @@ export function debriefContext(record, { pseudonym }) {
   const at = t => (t === null || t === undefined ? null : fmtT(t));
   const ids = new Set([...r.timeline, ...r.clearances, ...r.injects, ...r.alerts].map(x => x.id));
   const responses = new Map(alertResponses(r).map(x => [x.alert.id, x])); // { from, response }
-  const finding = f => ({ id: f.id, time: at(f.t), type: f.type, label: f.label, aircraft: f.aircraft, measured: f.measured, limit: f.limit, competency: f.competency, text: f.text, rests_on: f.refs });
+  // injects answered on their one aircraft (TARGETING) that fired after the trainee had handed it on
+  // (records from before #53, when targeting did not check): inject id -> { cs, transferred, fired }
+  // (mm:ss). Not the trainee's to act on. A CB cell is not one: requests from any aircraft near it count.
+  const handedOff = new Map();
+  for (const i of r.injects) {
+    if (TARGETING.minStayS[i.type] === undefined || i.type === 'WEATHER_CELL' || !i.target || i.firedAt === null || i.firedAt === undefined) continue;
+    const x = r.clearances.find(c => c.cs === i.target && c.result === 'ok' && /^transfer\b/.test(c.text) && c.t <= i.firedAt);
+    if (x) handedOff.set(i.id, { cs: i.target, transferred: at(x.t), fired: at(i.firedAt) });
+  }
+  const afterTransfer = id => { const h = handedOff.get(id); return h ? { after_transfer: `${h.cs} was transferred at ${h.transferred}, before this inject fired at ${h.fired}: it was no longer the trainee's aircraft` } : {}; };
+  const finding = f => ({ id: f.id, time: at(f.t), type: f.type, label: f.label, aircraft: f.aircraft, measured: f.measured, limit: f.limit, competency: f.competency, text: f.text, rests_on: f.refs, ...afterTransfer(f.refs.find(id => /^I\d/.test(id))) });
   const event = e => ({ id: e.id, time: at(e.t), t: e.t, text: e.text, kind: e.cls === 'a' ? 'alert' : e.cls === 'w' ? 'warning' : e.cls === 'ok' ? 'met' : 'info' });
   const clearance = c => ({ id: c.id, time: at(c.t), callsign: c.cs, text: c.text, result: c.result });
   // as seen from cs. The response time counts from response_counted_from: the later of the alert's start
@@ -123,7 +133,7 @@ export function debriefContext(record, { pseudonym }) {
       const i = r.injects.find(x => x.id === inject);
       if (!i) return { error: `No inject ${inject}; the injects are ${r.injects.map(x => x.id).join(', ') || 'none'}.` };
       const about = r.timeline.filter(e => e.text.startsWith(`${i.label}${i.target ? ` · ${i.target}` : ''}`) || e.text.startsWith(`${i.label}:`));
-      return { id: i.id, type: i.type, label: i.label, minute: i.min, fired: at(i.firedAt), status: i.status, acts_on: i.target, objective: GRADING[i.type].text, result: i.result, events: about.map(event) };
+      return { id: i.id, type: i.type, label: i.label, minute: i.min, fired: at(i.firedAt), status: i.status, acts_on: i.target, ...afterTransfer(i.id), objective: GRADING[i.type].text, result: i.result, events: about.map(event) };
     }
   };
 
@@ -164,7 +174,7 @@ export function debriefContext(record, { pseudonym }) {
   const injectType = id => (r.injects.find(i => i.id === id) || {}).type;
   const findingInfo = new Map(findings.map(f => {
     const inj = f.refs.find(id => /^I\d/.test(id));
-    return [f.id, { type: f.type, label: f.label, kind: inj ? `${f.type}:${injectType(inj)}` : f.type, what: inj ? `${f.label.toLowerCase()}, ${String(TYPES[injectType(inj)]).toLowerCase()}` : f.label.toLowerCase(), aircraft: f.aircraft }];
+    return [f.id, { type: f.type, label: f.label, kind: inj ? `${f.type}:${injectType(inj)}` : f.type, what: inj ? `${f.label.toLowerCase()}, ${String(TYPES[injectType(inj)]).toLowerCase()}` : f.label.toLowerCase(), aircraft: f.aircraft, ...(inj && handedOff.has(inj) ? { afterTransfer: handedOff.get(inj) } : {}) }];
   }));
 
   return { overview, run, numbers, times, pairs, ids, findingIds: new Set(findings.map(f => f.id)), findingCompetency: new Map(findings.map(f => [f.id, f.competency])), findingInfo, names, pseudonym };

@@ -72,7 +72,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       const ctl = g.faults ? controller(g.faults) : null;
       while (!sim.ended) { if (ctl) ctl(sim); sim.step(); }
       const r = JSON.parse(JSON.stringify(buildRecord(sim, { country: 'RO', savedAt: SAVED_AT, trainee: '' })));
-      save(g.name, r, lib.expectedFrom(r, { kind: 'generated', clean: Boolean(g.clean), note: `${g.note} ${g.sector} seed ${g.seed}, ${g.difficulty}, ${g.duration} min; faults ${JSON.stringify(g.faults)}.` }));
+      save(g.name, r, lib.expectedFrom(r, { kind: 'generated', clean: Boolean(g.clean), traps: Object.keys(lib.TRAPS).filter(t => lib.TRAPS[t](r)), note: `${g.note} ${g.sector} seed ${g.seed}, ${g.difficulty}, ${g.duration} min; faults ${JSON.stringify(g.faults)}.` }));
     }
   } finally {
     await vite.close();

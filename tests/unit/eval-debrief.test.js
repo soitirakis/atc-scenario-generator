@@ -9,6 +9,8 @@ import { findingsOf } from '../../src/findings.js';
 import { controller } from '../../scripts/eval-controller.mjs';
 import { GENERATED, SAVED_AT } from '../../scripts/eval-golden.mjs';
 import { runDebrief, DEBRIEF } from '../../scripts/debrief-lib.mjs';
+import { validateDebrief } from '../../src/debrief-schema.js';
+import { debriefContext } from '../../src/debrief-tools.js';
 import {
   CATEGORIES, TRAPS, PRICES, findingCategory, expectedFrom, ruleOf, explainNumber, numbersOf, scoreRun, totalsOf,
   mergeRun, renderReport, summaryTable, updateBlock, textsOf
@@ -49,18 +51,27 @@ describe('the golden set', () => {
       expect(JSON.parse(JSON.stringify(buildRecord(sim, { country: 'RO', savedAt: SAVED_AT, trainee: '' }))), g.name).toEqual(golden[g.name].record);
     }
   }, 120000);
-  it('every finding category at least twice in the generated sessions; 2 clean sessions and an idle one', () => {
-    const gen = NAMES.filter(n => golden[n].expected.kind === 'generated'), count = {};
-    for (const n of gen) for (const f of findingsOf(golden[n].record)) count[findingCategory(f)] = (count[findingCategory(f)] || 0) + 1;
-    for (const c of CATEGORIES) expect(count[c] || 0, c).toBeGreaterThanOrEqual(2);
+  it('every finding category in at least 2 generated records the debrief is run on (idle ones never are); 2 clean sessions and an idle one', () => {
+    const gen = NAMES.filter(n => golden[n].expected.kind === 'generated'), records = {};
+    for (const n of gen.filter(x => !golden[x].expected.idle)) for (const c of new Set(findingsOf(golden[n].record).map(findingCategory))) records[c] = (records[c] || 0) + 1;
+    for (const c of CATEGORIES) expect(records[c] || 0, c).toBeGreaterThanOrEqual(2);
     expect(gen.filter(n => golden[n].expected.clean && findingsOf(golden[n].record).length === 0)).toEqual(['gen-clean-arg', 'gen-clean-kom']);
     expect(gen.filter(n => golden[n].expected.idle)).toEqual(['gen-idle-ner']);
     expect(golden.busy.expected.idle).toBe(true);
   });
-  it('every known trap is a case, and each listed trap is really in its record', () => {
-    const listed = new Set(NAMES.flatMap(n => golden[n].expected.traps));
+  it('every known trap is a case, each listed trap is really in its record, and the two the brief names are in 2 sessions or more', () => {
+    const run = NAMES.filter(n => !golden[n].expected.idle);
+    const listed = new Set(run.flatMap(n => golden[n].expected.traps));
     expect([...listed].sort()).toEqual(Object.keys(TRAPS).sort());
     for (const n of NAMES) for (const t of golden[n].expected.traps) expect(TRAPS[t](golden[n].record), `${n}: ${t}`).toBe(true);
+    // trap-trainee-1 is easy again: distinct sessions only
+    const sessions = t => new Set(run.filter(n => golden[n].expected.traps.includes(t)).map(n => (n === 'trap-trainee-1' ? 'easy' : n))).size;
+    expect(sessions('level bust on a just-transferred aircraft')).toBe(2); // easy and busy2: since #53 the simulator cannot produce it
+    expect(sessions('findings of different kinds on the same aircraft')).toBeGreaterThanOrEqual(6);
+  });
+  it('different kinds on one aircraft: an STCA alert and its loss of separation are one chain, not two kinds', () => {
+    expect(TRAPS['findings of different kinds on the same aircraft'](golden.los.record)).toBe(false); // ROT344 / UAE1839: STCA then loss
+    expect(TRAPS['findings of different kinds on the same aircraft'](golden['gen-requests-ner'].record)).toBe(true); // AEE1846: say again and a late response
   });
   it('expected.json is in step with the findings: the list, the ids to mention, patterns that compile', () => {
     for (const n of NAMES) {
@@ -160,6 +171,12 @@ describe('rejections: by rule, and where a number not in the record came from', 
     const n = numbersOf([{ answer: 1, errors: ['summary: the number 26 is not in the record; use only the numbers you read.'], draft }], golden.los.record);
     expect(n).toEqual([{ answer: 1, n: 26, where: 'summary', context: 'ROT344 was transferred at 26 past six.', derivations: expect.arrayContaining(['the seconds of C6 (ROT344 transfer at FL360) at 06:26']) }]);
   });
+  it('a time not in the record (busy2: "04:00") comes with its sentence and the record times near it', () => {
+    const draft = { summary: 'All three losses happened between 01:42 and 04:00.', observations: [], strengths: [], next_focus: [] };
+    const [t] = numbersOf([{ answer: 1, errors: ['summary: the time 04:00 is not in the record; use only the times you read.'], draft }], golden.busy2.record);
+    expect(t).toMatchObject({ answer: 1, n: '04:00', where: 'summary', context: 'All three losses happened between 01:42 and 04:00.' });
+    expect(t.derivations).toEqual(['C25 (ROT266 descend FL360) at 03:54, 6 s before', 'C26 (WZZ2719 resume own navigation) at 04:06, 6 s after', 'C24 (DLH1078 approved: requests 25° left for weather) at 03:45, 15 s before', 'a whole minute: possibly a time rounded to the minute']);
+  });
   it('explainNumber: differences between times, minutes, rounded values and counts', () => {
     const r = golden.los.record; // S1 starts 00:01, separation lost 03:01, ends 05:01; 16 clearances
     expect(explainNumber(180, r)).toContain('S1 loss − S1 start = 180 s');
@@ -178,6 +195,16 @@ describe('rejections: by rule, and where a number not in the record came from', 
     expect(s.rejections.map(x => [x.answer, x.rules])).toEqual([[1, ['number']], [2, ['length']]]);
     expect(s.numbers.map(x => x.n)).toEqual([26, 35]);
     expect(totalsOf([s]).byRule).toEqual({ number: 2, length: 1 });
+  });
+});
+
+describe('the first Opus run, kept as a regression set (tests/fixtures/eval/opus-2026-12-19.json)', () => {
+  const opus = (({ _note, ...d }) => d)(read('../../fixtures/eval/opus-2026-12-19.json', DIR));
+  it('the 10 debriefs without advice for transferred traffic still pass the validator', () => {
+    for (const [n, d] of Object.entries(opus)) if (n !== 'easy') expect(validateDebrief(d, debriefContext(golden[n].record, { pseudonym: 'T-x' })), n).toEqual({ ok: true });
+  });
+  it('easy is now rejected for exactly that: observation 5 and next focus 3', () => {
+    expect(validateDebrief(opus.easy, debriefContext(golden.easy.record, { pseudonym: 'T-x' })).errors.map(e => e.split(':')[0])).toEqual(['Observation 5', 'Next focus 3']);
   });
 });
 
@@ -201,7 +228,7 @@ describe('the report', () => {
   it('report.md: a summary row per model, the rejections, each record and the issues', () => {
     const md = renderReport(mergeRun(null, run('claude-opus-5-5')));
     expect(md).toContain('| claude-opus-5-5 | 2026-12-20 | 2 of 3 (1 skipped) | 1 | 100% (2/2) | 0 | 0 | 0 | 0 of 0 | 1 of 1 | 0 + 0 | 3 | US$0.1000 |');
-    expect(md).toContain('| los | real (STCA alert that ends before any clearance; findings of different kinds on the same aircraft) | accepted | 2/2 | 0 | 0 | 0 | – | 3 | US$0.1000 |');
+    expect(md).toContain('| los | real (STCA alert that ends before any clearance) | accepted | 2/2 | 0 | 0 | 0 | – | 3 | US$0.1000 |');
     expect(md).toContain('| easy | real | skipped: the cost cap (US$3.00) would be passed |');
     expect(md).toContain('cost cap US$3.0000 (reached: later records skipped)');
     expect(md).toContain('**Issues:** none.');
@@ -213,7 +240,7 @@ describe('the report', () => {
     for (const [f, b] of [['docs/DEBRIEF-EVAL.md', 'summary'], ['README.md', 'readme']]) expect(() => updateBlock(fs.readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8'), b, summaryTable(mergeRun(null, run('claude-opus-5-5'))))).not.toThrow();
   });
   it('textsOf: every text of a debrief with where it stands', () => {
-    expect(textsOf(losDebrief).map(t => t.where)).toEqual(['summary', 'Observation 1', 'Strength 1', 'Strength 2', 'Strength 3', 'Focus 1', 'Focus 2']);
+    expect(textsOf(losDebrief).map(t => t.where)).toEqual(['summary', 'Observation 1', 'Strength 1', 'Strength 2', 'Strength 3', 'Next focus 1', 'Next focus 2']);
     expect(textsOf(null)).toEqual([]);
   });
 });

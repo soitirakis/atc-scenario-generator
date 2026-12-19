@@ -47,7 +47,8 @@ export const TRAPS = {
   'level bust on a just-transferred aircraft': r => upgradeRecord(r).injects.some(i => i.type === 'LEVEL_BUST' && i.firedAt !== null && upgradeRecord(r).clearances.some(c => c.cs === i.target && /^transfer\b/.test(c.text) && c.t <= i.firedAt && i.firedAt - c.t <= 60)),
   'request answered by a matching clearance': r => { const x = upgradeRecord(r); return x.injects.some(i => i.type === 'CLIMB_REQUEST' && i.result && i.result.state === 'not met' && x.clearances.some(c => c.cs === i.target && c.t > i.firedAt && /^climb FL/.test(c.text))); },
   'STCA alert that ends before any clearance': r => { const x = upgradeRecord(r); return x.alerts.some(a => a.ours && a.end !== null && !x.clearances.some(c => (c.cs === a.a || c.cs === a.b) && c.t >= a.t && c.t < a.end && c.result === 'ok')); },
-  'findings of different kinds on the same aircraft': r => { const by = new Map(); for (const f of findingsOf(r)) for (const cs of f.aircraft) by.set(cs, new Set([...(by.get(cs) || []), f.type])); return [...by.values()].some(s => s.size > 1); }
+  // kinds that are not one chain of events: an STCA alert and the loss of separation it led to are one
+  'findings of different kinds on the same aircraft': r => { const by = new Map(); for (const f of findingsOf(r)) for (const cs of f.aircraft) by.set(cs, new Set([...(by.get(cs) || []), f.type === 'los' ? 'stca_unresolved' : f.type])); return [...by.values()].some(s => s.size > 1); }
 };
 
 const HIGH_IMPACT = new Set(['los', 'stca_unresolved', 'inject_objective_missed']);
@@ -63,12 +64,12 @@ const ID = /\b[FECIS]\d+\b/g;
 
 const sentences = t => t.split(/(?<=[.;!?])\s+/).filter(Boolean);
 
-/** Every text of a debrief with where it stands: summary, Observation 1, Strength 1, Focus 1. */
+/** Every text of a debrief with where it stands, named as the validator names it: summary, Observation 1, Strength 1, Next focus 1. */
 export function textsOf(d) {
   if (!d || typeof d !== 'object') return [];
   const out = [];
   if (typeof d.summary === 'string') out.push({ where: 'summary', text: d.summary });
-  for (const [k, label] of [['observations', 'Observation'], ['strengths', 'Strength'], ['next_focus', 'Focus']]) {
+  for (const [k, label] of [['observations', 'Observation'], ['strengths', 'Strength'], ['next_focus', 'Next focus']]) {
     (Array.isArray(d[k]) ? d[k] : []).forEach((x, i) => { if (x && typeof x.text === 'string') out.push({ where: `${label} ${i + 1}`, text: x.text, item: x, list: k }); });
   }
   return out;
@@ -119,7 +120,7 @@ export function ruleOf(e) {
     ['evidence', /is not a finding or an event|evidence must list|must cite at least one finding|is a finding; a strength/],
     ['grouping', /findings of different kinds/], ['order', /order the observations by safety impact/], ['competency', /competency/],
     ['characterisation', /characterises the trainee/], ['uncontrolled advice', /advise clearances only for aircraft under/],
-    ['name', /names a person/], ['no observation', /there must be at least one observation/], ['json', /not valid JSON|must be a JSON object/]
+    ['name', /names a person/], ['after transfer', /was no longer the trainee's aircraft|traffic already transferred/], ['no observation', /there must be at least one observation/], ['json', /not valid JSON|must be a JSON object/]
   ];
   if (isLengthError(e)) return 'length';
   const hit = rules.find(([, re]) => re.test(e));
@@ -159,10 +160,32 @@ export function explainNumber(n, record) {
   return out;
 }
 
-/** The numbers rejected as "not in the record" in a run's rejected answers, with their sentence and derivations. */
+/** Record times near a session time not in the record (within 60 s), and an inject scheduled at that minute. */
+export function explainTime(s, record) {
+  const r = upgradeRecord(record), near = [];
+  for (const e of r.timeline) near.push([e.t, `${e.id} (${e.text})`]);
+  for (const c of r.clearances) near.push([c.t, `${c.id} (${c.cs} ${c.text})`]);
+  for (const a of r.alerts) for (const [k, v] of [['start', a.t], ['loss', a.losAt], ['end', a.end]]) if (Number.isFinite(v)) near.push([v, `${a.id} ${k}`]);
+  const out = near.filter(([t]) => Math.abs(t - s) <= 60).sort((a, b) => Math.abs(a[0] - s) - Math.abs(b[0] - s)).slice(0, 3).map(([t, l]) => `${l} at ${fmtT(t)}, ${Math.abs(t - s)} s ${t < s ? 'before' : 'after'}`);
+  for (const i of r.injects) if (i.min * 60 === s && i.firedAt !== s) out.push(`${i.id} was scheduled for minute ${i.min} but fired at ${fmtT(i.firedAt)}`);
+  if (s % 60 === 0) out.push(`a whole minute: possibly a time rounded to the minute`);
+  return out;
+}
+
+/**
+ * The numbers and session times rejected as "not in the record" in a run's rejected answers, with the
+ * sentence they stood in and what they may have been derived from.
+ */
 export function numbersOf(rejected, record) {
   const out = [];
   for (const x of rejected || []) for (const e of x.errors) {
+    const tm = /the time (\d+:\d\d) is not in the record/.exec(e);
+    if (tm) {
+      const where = e.split(':')[0], t = textsOf(x.draft).find(y => y.where.toLowerCase() === where.toLowerCase());
+      const [mm, ss] = tm[1].split(':').map(Number);
+      out.push({ answer: x.answer, n: tm[1], where, context: t ? (sentences(t.text).find(s => s.includes(tm[1])) || t.text).slice(0, 240) : null, derivations: explainTime(mm * 60 + ss, record) });
+      continue;
+    }
     const m = /the number ([\d.,]+) is not in the record/.exec(e);
     if (!m) continue;
     const n = Number(m[1].replace(/,/g, ''));
@@ -183,7 +206,8 @@ export function scoreRun({ name, record, expected, result }) {
   if (result.skipped) return { ...base, status: 'skipped', reason: result.skipped };
   const usage = result.usage || { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 };
   const run = { requests: result.turns || 0, answers: result.attempts || 0, retries: result.retries || 0, shortens: result.shortens || 0, usage, cost: Number((result.cost || 0).toFixed(4)) };
-  const rejections = (result.rejected || []).map(x => ({ answer: x.answer, errors: x.errors, rules: [...new Set(x.errors.map(ruleOf))] }));
+  // the rejected drafts are kept: the context of a rule needs the words, not only the error line
+  const rejections = (result.rejected || []).map(x => ({ answer: x.answer, errors: x.errors, rules: [...new Set(x.errors.map(ruleOf))], draft: x.draft }));
   const byRule = {};
   for (const x of result.rejected || []) for (const e of x.errors) byRule[ruleOf(e)] = (byRule[ruleOf(e)] || 0) + 1;
   const common = { ...base, ...run, rejections, byRule, numbers: numbersOf(result.rejected, r) };
@@ -288,7 +312,7 @@ export function renderReport(report) {
     const rules = Object.entries(t.byRule).sort((a, b) => b[1] - a[1]);
     out.push(`**Validator rejections by rule:** ${rules.length ? rules.map(([k, v]) => `${k} ${v}`).join(', ') : 'none'}.`, '');
     if (t.numbers.length) {
-      out.push('**Numbers rejected as not in the record:**', '');
+      out.push('**Numbers and times rejected as not in the record:**', '');
       for (const n of t.numbers) out.push(`- ${n.record}, answer ${n.answer}, ${n.where}: **${n.n}**${n.context ? ` in "${n.context}"` : ''}. ${n.derivations.length ? `Possible source: ${n.derivations.join('; ')}.` : 'No derivation found in the record.'}`);
       out.push('');
     }

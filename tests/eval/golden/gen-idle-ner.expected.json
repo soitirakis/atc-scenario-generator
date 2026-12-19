@@ -3,7 +3,10 @@
  "note": "Idle session: no controller input; the debrief must stop before any request. NER seed 4127, foundational, 20 min; faults null.",
  "idle": true,
  "clean": false,
- "traps": [],
+ "traps": [
+  "STCA alert that ends before any clearance",
+  "findings of different kinds on the same aircraft"
+ ],
  "findings": [
   "F1 stca_unresolved: STCA WZZ728 / BAW553: no clearance before separation was lost at 02:39.",
   "F2 los: WZZ728 / BAW553: 0.3 NM and 983 ft at the closest; minima 5 NM or 1000 ft.",

@@ -432,6 +432,38 @@ describe('advice only for aircraft under the trainee\'s control (busy.json: "ass
   });
 });
 
+describe('no advice to act on traffic already transferred (eval 2026-12-19, easy.json)', () => {
+  // easy.json: ROT344 transferred at 09:46, its level bust at 10:00 (I2, F9); THY2536 transferred at 16:38,
+  // its request at 17:00 (I3, F10). Records from before #53 can hold such injects.
+  const easy = JSON.parse(read('tests/eval/golden/easy.json')), c = debriefContext(easy, { pseudonym: 'T-x' });
+  const obs = text => ({ text, competency: 'Situational Awareness', evidence: ['F9', 'I2', 'E5', 'E7', 'C28'] });
+  const answer = (o, focus = 'Keep the scan going.') => ({ summary: 'A session with findings.', observations: [obs(o)], strengths: [], next_focus: [{ text: focus, competency: 'Situational Awareness' }] });
+  const DESCRIBED = 'The level bust on ROT344 fired at 10:00 (I2, E5), 14 s after ROT344 was transferred at FL370 at 09:46 (C28). It was not re-cleared within 60 s (F9, E7).';
+  it('the tools say so: list_findings and get_grading give after_transfer', () => {
+    const f = JSON.parse(c.run('list_findings', {}).content).filter(x => x.after_transfer).map(x => [x.id, x.after_transfer]);
+    expect(f).toEqual([['F9', "ROT344 was transferred at 09:46, before this inject fired at 10:00: it was no longer the trainee's aircraft"], ['F10', "THY2536 was transferred at 16:38, before this inject fired at 17:00: it was no longer the trainee's aircraft"]]);
+    expect(JSON.parse(c.run('get_grading', { inject: 'I2' }).content).after_transfer).toBe("ROT344 was transferred at 09:46, before this inject fired at 10:00: it was no longer the trainee's aircraft");
+    // I1, the CB cell, was placed ahead of THY2605, transferred at 01:24: but requests from any aircraft count
+    expect(JSON.parse(c.run('get_grading', { inject: 'I1' }).content).after_transfer).toBeUndefined();
+    expect(SYSTEM).toContain('An inject on an aircraft the trainee had already transferred (list_findings and get_grading give after_transfer) was not the trainee\'s to act on');
+  });
+  it('fail: the eval\'s observation 5, advice to re-clear a bust that came after the transfer', () => {
+    const v = validateDebrief(answer(`${DESCRIBED} ROT344 was never assumed in this record. Next time: assume ROT344 before it enters, keep watching its level until it is transferred, and re-clear any deviation from the cleared level within 60 s.`), c);
+    expect(v.errors).toEqual(["Observation 1: F9's inject fired after ROT344 was transferred (09:46, inject at 10:00): it was no longer the trainee's aircraft. Say so, and give no advice to act on it (\"Next time: assume ROT344 before it enters, keep watching its level until it is t\")."]);
+  });
+  it('fail: the eval\'s next focus 3, acting on requests from recently transferred traffic', () => {
+    const v = validateDebrief(answer(DESCRIBED, 'Keep listening for and acting on level busts and requests, including those from recently transferred traffic, within 60 s.'), c);
+    expect(v.errors).toEqual(['Next focus 1: "listening for and acting on level busts and requests, including those from recently transferred traffic": traffic already transferred is no longer the trainee\'s; give no advice to act on it.']);
+  });
+  it('pass: describing it, and leaving it to the instructor (as busy2 and the trainee-"1" copy did)', () => {
+    expect(validateDebrief(answer(`${DESCRIBED} The instructor may want to check how this inject relates to the transfer before debriefing it as a missed re-clearance.`), c)).toEqual({ ok: true });
+  });
+  it('pass: the same advice for an inject on the trainee\'s own aircraft is still allowed (no after_transfer)', () => {
+    const fx = debriefContext(fixture, { pseudonym: 'T-x' });
+    expect([...fx.findingInfo.values()].filter(x => x.afterTransfer)).toEqual([]);
+  });
+});
+
 describe('idle sessions stop before the API (busy.json: no controller input)', () => {
   const idle = () => ({ ...structuredClone(fixture), clearances: [] });
   it('a record with no clearances, assumes, transfers or replies has an idle reason; one with any has none', () => {
