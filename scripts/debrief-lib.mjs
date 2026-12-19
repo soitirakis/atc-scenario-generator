@@ -1,17 +1,20 @@
 // AI debrief agent (scripts/debrief.mjs): Claude reads a session record through the tools in
 // src/debrief-tools.js and answers in the JSON of src/debrief-schema.js, which validateDebrief checks
-// before anything is printed; a rejected answer gets one retry with the reasons. The client is passed
+// before anything is printed; a rejected answer gets one retry with the reasons, and one rejected only
+// for length up to two attempts that only ask to shorten (DEBRIEF). The client is passed
 // in, so the unit tests run this with a mock and no network.
 import fs from 'node:fs';
 import { createHash, randomBytes } from 'node:crypto';
 import { DEBRIEF_TOOLS, debriefContext } from '../src/debrief-tools.js';
-import { DEBRIEF_SCHEMA, DEBRIEF_LIMITS, validateDebrief, parseDebrief, OBSERVED_COMPETENCIES } from '../src/debrief-schema.js';
+import { DEBRIEF_SCHEMA, DEBRIEF_LIMITS, validateDebrief, parseDebrief, isLengthError, OBSERVED_COMPETENCIES } from '../src/debrief-schema.js';
 
 /**
  * model: pinned; every run uses it and records it in the output. No fallback model: a refusal stops.
  * price: US$ per million tokens for that model (Anthropic API list prices): input, cache write
- * (5 min), cache read, output. turns: tool rounds before the agent must answer. retries: answers
- * rejected by validateDebrief before it gives up.
+ * (5 min), cache read, output. turns: requests in a run (tool rounds and answers together), at most.
+ * retries: answers rejected by validateDebrief for anything but length before it gives up. shortens:
+ * more attempts for answers rejected only for length (a text, the summary or a list too long), which
+ * only ask to shorten.
  */
 export const DEBRIEF = {
   model: 'claude-opus-5-5',
@@ -19,7 +22,8 @@ export const DEBRIEF = {
   maxTokens: 16000,
   price: { input: 4, cacheWrite: 5, cacheRead: 0.4, output: 20 },
   turns: 12,
-  retries: 1
+  retries: 1,
+  shortens: 2
 };
 
 export const SYSTEM = `You draft a debrief of one simulated en-route ATC training session for the instructor, who reviews and edits it before using it. It is a drafting aid, not an assessment.
@@ -32,7 +36,12 @@ Observations describe what happened: times, clearances, levels, distances. Never
 
 Write at most ${DEBRIEF_LIMITS.observations} observations, ordered by safety impact: losses of separation first, then STCA alerts, then the rest. Every observation cites at least one finding id (F...) plus any timeline event (E), clearance (C), inject (I) or STCA alert (S) ids it rests on; every id written in its text must be in its evidence, so do not mention a finding in passing without citing it, and names the competency of one of the findings it cites. Group findings in one observation only when they are of the same kind (the same finding type and, for inject findings, the same kind of inject) or concern the same aircraft as one chain of events, such as the STCA alert and the loss of separation of one pair. Never present findings of different kinds as if they were one: a level bust is not a request. Strengths cite the events, clearances or injects that went well, never a finding. next_focus names one to three competencies to work on next, from: ${OBSERVED_COMPETENCIES.join(', ')}. If the session has no findings, say so and keep the observations empty.
 
-Lengths: the summary at most ${DEBRIEF_LIMITS.summaryChars} characters, every other text at most ${DEBRIEF_LIMITS.textChars} characters, and at most ${DEBRIEF_LIMITS.items} strengths or focus items. Answers over these limits are rejected, so keep the summary to a few sentences.
+Lengths, in characters including spaces; an answer over any of them is rejected:
+- summary: at most ${DEBRIEF_LIMITS.summaryChars} characters (a few sentences);
+- each observation text: at most ${DEBRIEF_LIMITS.textChars} characters;
+- each strength text: at most ${DEBRIEF_LIMITS.textChars} characters;
+- each next_focus text: at most ${DEBRIEF_LIMITS.textChars} characters;
+- at most ${DEBRIEF_LIMITS.observations} observations, and at most ${DEBRIEF_LIMITS.items} strengths and ${DEBRIEF_LIMITS.items} focus items.
 
 The overview gives the trainee as a pseudonymous id. Write "the trainee" in every text: never the id, and never a name. Write in plain, operational English for an ATC instructor. Answer with the JSON object only.`;
 
@@ -80,7 +89,9 @@ export function outputPaths(recordFile, out = null) {
 export const rejectedReport = (r, { pseudonym, record }) => ({
   note: 'Rejected draft by Claude: it did not pass validateDebrief. Not a debrief; kept so the failed run can be inspected.',
   trainee: pseudonym, record: record.id, model: r.model, attempts: r.attempts, turns: r.turns,
-  usage: r.usage, cost_usd: Number(r.cost.toFixed(4)), errors: r.errors, draft: r.draft
+  usage: r.usage, cost_usd: Number(r.cost.toFixed(4)), errors: r.errors, draft: r.draft,
+  // every answer that was rejected, in order, with why: the last one is `draft`
+  rejected: r.rejected
 });
 
 /** The line printed at the end of every run, whatever the outcome. */
@@ -89,7 +100,7 @@ export function runSummary(r) {
   return [
     `model ${r.model}${served.length ? ` (responses from ${[...new Set(served)].join(', ')})` : ''}`,
     `${r.turns} request${r.turns === 1 ? '' : 's'}`,
-    `${r.attempts > 1 ? `retry: yes (${r.attempts} answers)` : 'retry: no'}`,
+    `${r.attempts > 1 ? `retry: yes (${r.attempts} answers${r.shortens ? `, ${r.shortens} only to shorten` : ''})` : 'retry: no'}`,
     `input ${r.usage.input + r.usage.cacheWrite + r.usage.cacheRead} tokens (${r.usage.cacheRead} cache read, ${r.usage.cacheWrite} cache write), output ${r.usage.output} tokens`,
     `estimated cost US$${r.cost.toFixed(4)} at ${r.model} list prices`
   ].join(' · ');
@@ -105,8 +116,9 @@ export async function runDebrief({ client, record, pseudonym, config = DEBRIEF, 
   const ctx = debriefContext(record, { pseudonym });
   const messages = [{ role: 'user', content: `Session overview (JSON):\n${JSON.stringify(ctx.overview, null, 1)}\n\nDraft the debrief.` }];
   const usage = { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 }, served = [];
-  let attempts = 0, turns = 0;
-  const done = r => ({ ...r, model: config.model, served, attempts, turns, usage, cost: costOf(usage, config.price) });
+  let attempts = 0, turns = 0, retries = 0, shortens = 0;
+  const rejected = []; // every rejected answer with its errors, for <output>.rejected.json
+  const done = r => ({ ...r, model: config.model, served, attempts, turns, retries, shortens, rejected, usage, cost: costOf(usage, config.price) });
 
   while (turns < config.turns) {
     turns++;
@@ -143,8 +155,17 @@ export async function runDebrief({ client, record, pseudonym, config = DEBRIEF, 
     const p = parseDebrief(text), v = p.ok ? validateDebrief(p.value, ctx) : p;
     if (v.ok) return done({ ok: true, debrief: p.value });
     log(`answer ${attempts} rejected: ${v.errors.join(' | ')}`);
-    if (attempts > config.retries) return done({ ok: false, errors: v.errors, draft: p.ok ? p.value : text }); // the last draft, for <output>.rejected.json
-    messages.push({ role: 'user', content: `Your debrief was rejected:\n- ${v.errors.join('\n- ')}\nCorrect these and answer with the whole JSON object again.` });
+    rejected.push({ answer: attempts, errors: v.errors, draft: p.ok ? p.value : text });
+    // rejected only for length: an attempt that asks to shorten, up to config.shortens; anything else
+    // (evidence, numbers, names, scores, shape) has config.retries; the last draft goes to <output>.rejected.json
+    const lengthOnly = v.errors.every(isLengthError);
+    if (lengthOnly && shortens < config.shortens) {
+      shortens++;
+      messages.push({ role: 'user', content: `Your debrief is accepted apart from its length. Shorten only these, and keep everything else as it is (the ids, the evidence, the numbers, the order):\n- ${v.errors.join('\n- ')}\nAnswer with the whole JSON object again.` });
+    } else if (retries < config.retries) {
+      retries++;
+      messages.push({ role: 'user', content: `Your debrief was rejected:\n- ${v.errors.join('\n- ')}\nCorrect these and answer with the whole JSON object again.` });
+    } else return done({ ok: false, errors: v.errors, draft: p.ok ? p.value : text });
   }
   return done({ ok: false, errors: [`No answer after ${config.turns} rounds of tool calls.`] });
 }

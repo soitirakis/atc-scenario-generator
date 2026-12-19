@@ -5,8 +5,8 @@
 //   ANTHROPIC_API_KEY=... npm run debrief -- session.json --out d.json   ... written to d.json
 //   npm run debrief -- session.json --dry-run                        what would be sent, no API call
 //
-// If every answer is rejected, nothing goes to stdout or --out: the last draft and the validator
-// errors go to <output>.rejected.json (d.rejected.json, or session.rejected.json without --out).
+// If every answer is rejected, nothing goes to stdout or --out: the last draft, the validator errors
+// and every rejected answer go to <output>.rejected.json (d.rejected.json, or session.rejected.json without --out).
 //
 // The key comes from ANTHROPIC_API_KEY only. It is never written anywhere, and nothing under src/
 // talks to the API: the web app has no AI debrief. The model is pinned in DEBRIEF

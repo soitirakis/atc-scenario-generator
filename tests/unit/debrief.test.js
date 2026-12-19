@@ -97,7 +97,7 @@ describe('validateDebrief', () => {
   });
   it('the prompt says to write "the trainee" and states the length limits', () => {
     expect(SYSTEM).toContain('Write "the trainee" in every text: never the id, and never a name.');
-    expect(SYSTEM).toContain(`the summary at most ${DEBRIEF_LIMITS.summaryChars} characters, every other text at most ${DEBRIEF_LIMITS.textChars} characters, and at most ${DEBRIEF_LIMITS.items} strengths or focus items`);
+    for (const line of ['- summary: at most 1200 characters (a few sentences);', '- each observation text: at most 600 characters;', '- each strength text: at most 600 characters;', '- each next_focus text: at most 600 characters;', '- at most 5 observations, and at most 12 strengths and 12 focus items.']) expect(SYSTEM, line).toContain(line);
     expect(SYSTEM).toContain('Write at most 5 observations, ordered by safety impact: losses of separation first, then STCA alerts, then the rest.');
     expect(SYSTEM).toContain('Never characterise the trainee');
     expect(SYSTEM).toContain('Never present findings of different kinds as if they were one: a level bust is not a request.');
@@ -110,8 +110,8 @@ describe('validateDebrief', () => {
     expect(errorsOf([])).toEqual(['The answer must be a JSON object.']);
     const { strengths, ...noStrengths } = good();
     expect(errorsOf({ ...noStrengths, score: 7 })).toEqual(['Unknown field "score": only summary, observations, strengths and next_focus.', 'strengths must be a list.']);
-    expect(errorsOf({ ...good(), summary: 'x'.repeat(DEBRIEF_LIMITS.summaryChars + 1) })).toEqual([`summary is longer than ${DEBRIEF_LIMITS.summaryChars} characters.`]);
-    expect(errorsOf({ ...good(), next_focus: Array(DEBRIEF_LIMITS.items + 1).fill(good().next_focus[0]) })).toEqual([`next_focus has more than ${DEBRIEF_LIMITS.items} items.`]);
+    expect(errorsOf({ ...good(), summary: 'x'.repeat(DEBRIEF_LIMITS.summaryChars + 1) })).toEqual(['summary is 1201 characters, 1 over the 1200 limit.']);
+    expect(errorsOf({ ...good(), next_focus: Array(DEBRIEF_LIMITS.items + 1).fill(good().next_focus[0]) })).toEqual(['next_focus has 13 items, 1 over the 12 limit.']);
     const d = good(); d.observations[0].rating = 3; d.observations[1].text = ' ';
     expect(errorsOf(d)).toEqual(['Observation 1: unknown field "rating".', 'Observation 2: text must be text.']);
   });
@@ -149,7 +149,7 @@ describe('observations: what happened, at most 5, by safety impact, one kind of 
   });
   it('fail: more than 5 observations', () => {
     const late = id => obs('Assumed late.', 'Situational Awareness', [id]);
-    expect(errorsOf(with_(stca, late('F2'), late('F4'), late('F2'), late('F4'), late('F2')))).toEqual(['At most 5 observations; there are 6. Keep the 5 with the most safety impact.']);
+    expect(errorsOf(with_(stca, late('F2'), late('F4'), late('F2'), late('F4'), late('F2')))).toEqual(['observations has 6 items, 1 over the 5 limit: keep the 5 with the most safety impact.']);
   });
   it('fail: words that characterise the trainee; pass: describing what happened', () => {
     for (const [t, w] of [['The trainee loses the picture after 03:01.', 'loses the picture'], ['The trainee struggled with the STCA.', 'struggled'], ['A careless transfer.', 'careless'], ['Excellent scan.', 'Excellent'], ['Poor coordination.', 'Poor'], ['The trainee lacks a scan.', 'lacks']]) {
@@ -432,16 +432,51 @@ describe('the agent loop, with a mocked client', () => {
     expect(r.errors[0]).toMatch(/^The answer is not valid JSON/);
     expect(r.draft).toBe('not json'); // the last draft, as it came
   });
-  it('rejected twice: <output>.rejected.json gets the last draft and the errors; the output is not written', async () => {
+  it('rejected to the end: <output>.rejected.json gets the last draft and the errors; the output is not written', async () => {
     const bad = good(); bad.summary = 'x'.repeat(1300);
-    const r = await run(client(text(bad), text(bad)));
-    expect(r).toMatchObject({ ok: false, attempts: 2, draft: bad, errors: ['summary is longer than 1200 characters.'] });
+    // only for length: one retry and two attempts to shorten, four answers, then it stops
+    const r = await run(client(text(bad), text(bad), text(bad), text(bad)));
+    expect(r).toMatchObject({ ok: false, attempts: 4, shortens: 2, retries: 1, draft: bad, errors: ['summary is 1300 characters, 100 over the 1200 limit.'] });
     const report = rejectedReport(r, { pseudonym: 'T-test', record: fixture });
-    expect(report).toMatchObject({ trainee: 'T-test', record: fixture.id, model: 'claude-opus-5-5', attempts: 2, errors: r.errors, draft: bad });
+    expect(report.rejected.map(x => [x.answer, x.errors])).toEqual([1, 2, 3, 4].map(k => [k, ['summary is 1300 characters, 100 over the 1200 limit.']]));
+    expect(report).toMatchObject({ trainee: 'T-test', record: fixture.id, model: 'claude-opus-5-5', attempts: 4, errors: r.errors, draft: bad });
     expect(report.note).toMatch(/^Rejected draft by Claude/);
     expect(outputPaths('runs/easy.json', 'out/easy-debrief.json')).toEqual({ out: 'out/easy-debrief.json', rejected: 'out/easy-debrief.rejected.json' });
     expect(outputPaths('runs/easy.json')).toEqual({ out: null, rejected: 'runs/easy.rejected.json' });
     expect(read('.gitignore').split('\n')).toContain('*.rejected.json');
+  });
+  it('rejected only for length: an attempt that only asks to shorten, saying which field and by how much; the shortened answer is accepted', async () => {
+    const long = good(); long.observations[0].text = long.observations[0].text + ' ' + 'The pair kept closing.'.repeat(30);
+    const n = long.observations[0].text.length;
+    const c = client(text(long), text(good()));
+    const r = await run(c);
+    expect(r).toMatchObject({ ok: true, attempts: 2, shortens: 1, retries: 0 });
+    const asked = c.messages.create.mock.calls[1][0].messages.at(-1).content;
+    expect(asked).toBe(`Your debrief is accepted apart from its length. Shorten only these, and keep everything else as it is (the ids, the evidence, the numbers, the order):\n- Observation 1: text is ${n} characters, ${n - 600} over the 600 limit.\nAnswer with the whole JSON object again.`);
+    expect(runSummary(r)).toMatch(/· retry: yes \(2 answers, 1 only to shorten\) ·/);
+  });
+  it('the los.json run: a number not in the record (the retry), then length only twice (two attempts to shorten), then accepted', async () => {
+    const number = good(); number.summary = 'The first clearance came 26 s late.';
+    const long = good(); long.observations[0].text += ' ' + 'x'.repeat(600);
+    const r = await run(client(text(number), text(long), text(long), text(good())));
+    expect(r).toMatchObject({ ok: true, attempts: 4, retries: 1, shortens: 2 });
+    expect(r.rejected.map(x => x.errors[0])).toEqual(['summary: the number 26 is not in the record; use only the numbers you read.', expect.stringMatching(/^Observation 1: text is \d+ characters/), expect.stringMatching(/^Observation 1: text is \d+ characters/)]);
+  });
+  it('a mixed rejection (length and a number not in the record) keeps the one-retry rule', async () => {
+    const mixed = good(); mixed.summary = 'x'.repeat(1300) + ' after 913 s';
+    const c = client(text(mixed), text(mixed), text(good()));
+    const r = await run(c);
+    expect(r).toMatchObject({ ok: false, attempts: 2, retries: 1, shortens: 0 });
+    expect(r.errors).toEqual(['summary is 1312 characters, 112 over the 1200 limit.', 'summary: the number 913 is not in the record; use only the numbers you read.']);
+    expect(c.messages.create.mock.calls[1][0].messages.at(-1).content).toMatch(/^Your debrief was rejected:/);
+    expect(c.messages.create).toHaveBeenCalledTimes(2);
+  });
+  it('the requests in a run stay at 12 at most, answers and tool rounds together', async () => {
+    const long = good(); long.summary = 'x'.repeat(1300);
+    const c = client(...Array(9).fill(toolUse(['list_findings', {}])), text(long), text(long), text(long), text(good()));
+    const r = await run(c);
+    expect(c.messages.create).toHaveBeenCalledTimes(DEBRIEF.turns);
+    expect(r).toMatchObject({ ok: false, turns: 12, attempts: 3, errors: ['No answer after 12 rounds of tool calls.'] });
   });
   it('a refusal, an answer cut off, or too many tool rounds: no debrief', async () => {
     const refused = await run(client({ ...msg([], 'refusal'), stop_details: { category: 'cyber' } }));

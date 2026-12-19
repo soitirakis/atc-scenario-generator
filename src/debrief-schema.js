@@ -11,6 +11,12 @@ export const OBSERVED_COMPETENCIES = COMPETENCY_NAMES.filter(c => !NOT_OBSERVED.
 /** Limits on the answer, checked by validateDebrief (structured outputs cannot express lengths). */
 export const DEBRIEF_LIMITS = { summaryChars: 1200, textChars: 600, items: 12, observations: 5 };
 
+/**
+ * An error a shorter answer fixes, and nothing else: a text or the summary over its length, a list over
+ * its number of items. scripts/debrief-lib.mjs gives these more attempts that only ask to shorten.
+ */
+export const isLengthError = e => / is \d+ characters, \d+ over the \d+ limit\.$| has \d+ items, \d+ over the \d+ limit[.:]/.test(e);
+
 /** An id of the record or of a finding, as written in a text: F7, E12, C4, I2, S1 (not FL340 or a callsign). */
 export const MENTIONED_ID = /(?<![\w-])[FECIS][1-9]\d*(?![\w-])/g;
 
@@ -79,18 +85,20 @@ export function validateDebrief(d, ctx) {
   if (!d || typeof d !== 'object' || Array.isArray(d)) return { ok: false, errors: ['The answer must be a JSON object.'] };
   for (const k of Object.keys(d)) if (!DEBRIEF_SCHEMA.required.includes(k)) errors.push(`Unknown field "${k}": only summary, observations, strengths and next_focus.`);
   if (!isStr(d.summary) || !d.summary.trim()) errors.push('summary must be text.');
-  else if (d.summary.length > L.summaryChars) errors.push(`summary is longer than ${L.summaryChars} characters.`);
+  else if (d.summary.length > L.summaryChars) errors.push(`summary is ${d.summary.length} characters, ${d.summary.length - L.summaryChars} over the ${L.summaryChars} limit.`);
   for (const k of ['observations', 'strengths', 'next_focus']) {
     if (!Array.isArray(d[k])) errors.push(`${k} must be a list.`);
-    else if (d[k].length > L.items) errors.push(`${k} has more than ${L.items} items.`);
+    else if (d[k].length > L.items) errors.push(`${k} has ${d[k].length} items, ${d[k].length - L.items} over the ${L.items} limit.`);
   }
-  if (errors.length) return { ok: false, errors };
+  // a wrong shape stops here; a length over its limit does not, so every other error is known too and
+  // a length-only rejection really is one
+  if (errors.some(e => !isLengthError(e))) return { ok: false, errors };
 
   const texts = [['summary', d.summary]];
   const known = id => ctx.findingIds.has(id) || ctx.ids.has(id);
   const text = (where, x) => {
     if (!isStr(x.text) || !x.text.trim()) { errors.push(`${where}: text must be text.`); return; }
-    if (x.text.length > L.textChars) errors.push(`${where}: text is longer than ${L.textChars} characters.`);
+    if (x.text.length > L.textChars) errors.push(`${where}: text is ${x.text.length} characters, ${x.text.length - L.textChars} over the ${L.textChars} limit.`);
     texts.push([where, x.text]);
   };
   const evidence = (where, x) => {
@@ -109,7 +117,7 @@ export function validateDebrief(d, ctx) {
   };
 
   if (ctx.findingIds.size && !d.observations.length) errors.push('There are findings, so there must be at least one observation explaining them.');
-  if (d.observations.length > L.observations) errors.push(`At most ${L.observations} observations; there are ${d.observations.length}. Keep the ${L.observations} with the most safety impact.`);
+  if (d.observations.length > L.observations) errors.push(`observations has ${d.observations.length} items, ${d.observations.length - L.observations} over the ${L.observations} limit: keep the ${L.observations} with the most safety impact.`);
   let lastRank = -1;
   d.observations.forEach((o, k) => {
     const where = `Observation ${k + 1}`;
