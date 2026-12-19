@@ -623,7 +623,7 @@ export class Sim {
     this.gradeInjects();
     for (const inj of this.scenario.injects) if (inj.status === 'pending' && this.t >= injectDue(inj)) this.fireInject(inj);
     if (this.t % 5 === 0) this.computeInbound();
-    if (this.t >= this.scenario.duration * 60) this.ended = true;
+    if (this.t >= this.scenario.duration * 60) { this.ended = true; this.settleAtEnd(); }
   }
 
   stcaScan() {
@@ -1029,6 +1029,22 @@ export class Sim {
       if (v.none) { inj.result = null; this.mark(`${TYPES[inj.type]}: not graded (${v.reason})`); continue; }
       inj.result = { state: v.met ? 'met' : 'not met', t: v.t, reason: v.reason, at: this.t };
       this.mark(`${TYPES[inj.type]}${inj.target ? ' · ' + inj.target : ''}: ${inj.result.state} (${v.reason})`, v.met ? 'ok' : 'w');
+    }
+  }
+
+  /**
+   * At the end of the session, an objective still open is not graded: its window had not closed, so
+   * neither met nor not met was measured (busy.json: a military area activated at 17:00 of a 20 min
+   * session stayed "pending"). Only reads state, like gradeInjects.
+   */
+  settleAtEnd() {
+    for (const inj of this.scenario.injects) {
+      if (!inj.result || inj.result.state !== 'pending') continue;
+      const z = inj.g.zone, from = z ? z.at : inj.firedAt, what = z ? 'activation' : 'it fired';
+      const reason = z && this.t < z.at ? `the session ended before ${z.id} was active`
+        : `the session ended ${this.t - from} s after ${what}, ${GRADING[inj.type].windowS ? `before the ${Math.round(GRADING[inj.type].windowS / 60)} min window closed` : 'before it could be judged'}`;
+      inj.result = null;
+      this.mark(`${TYPES[inj.type]}${inj.target ? ' · ' + inj.target : ''}: not graded (${reason})`);
     }
   }
 
