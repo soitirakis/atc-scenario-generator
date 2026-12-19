@@ -183,7 +183,7 @@ describe('findings from the fixture record', () => {
     it('the response time is the alert start to the first clearance to either aircraft, shown in the finding', () => {
       expect(byType(F, 'stca_unresolved').map(f => [f.refs.join(' '), f.measured && f.measured.value])).toEqual([['S1 C4 E4', 40], ['S5', null], ['S6 C10', 70]]);
       expect(F[0].text).toBe('STCA ROT344 / UAE1839: first clearance after 40 s (UAE1839 descend FL300); separation was lost at 03:01.');
-      expect(F[11].text).toBe('STCA DLH65 / LOT688: no clearance to either aircraft within 60 s.');
+      expect(F[11].text).toBe('STCA DLH65 / LOT688: no clearance to either aircraft before the alert ended.');
       expect(F[12].text).toBe('STCA BAW10 / SWR20: first clearance after 70 s (SWR20 turn heading 200), limit 60 s.');
       expect(F[12].limit).toEqual({ value: 60, unit: 's', source: 'FINDINGS.stcaResponseS' });
     });
@@ -210,11 +210,55 @@ describe('findings from the fixture record', () => {
     });
     it('fail: a loss of separation, even after a clearance in time; and with no clearance at all', () => {
       expect(one(900, [[10, 'AAA1', 'turn heading 090']], 700).map(f => [f.refs.join(' '), f.measured.value, f.text])).toEqual([['S1 C1 E1', 10, 'STCA AAA1 / BBB2: first clearance after 10 s (AAA1 turn heading 090); separation was lost at 11:40.']]);
-      expect(one(640, [], 620).map(f => f.text)).toEqual(['STCA AAA1 / BBB2: no clearance to either aircraft; separation was lost at 10:20.']);
+      expect(one(640, [], 620).map(f => f.text)).toEqual(['STCA AAA1 / BBB2: no clearance before separation was lost at 10:20.']);
     });
     it('pass: not our traffic (S4)', () => {
       expect(F.some(f => f.refs.includes('S4'))).toBe(false);
       expect(alertResponses(fixture).map(x => x.alert.id)).toEqual(['S1', 'S2', 'S3', 'S5', 'S6', 'S7']);
+    });
+    describe('only a clearance before the alert ended is its response', () => {
+      // los.json: ROT344 / UAE1839, alert 00:01-05:01, separation lost at 03:01; C10 "UAE1839 descend FL360" at 10:51
+      const losJson = () => {
+        const r = copy();
+        r.alerts = [{ id: 'S1', a: 'ROT344', b: 'UAE1839', t: 1, predAt: 1, losAt: 181, end: 301, minNM: 0.08, minFt: 0, vminFt: 1000, ours: true, clearableAt: 1 }];
+        r.timeline = [{ id: 'E1', t: 181, text: 'Loss of separation ROT344 / UAE1839', cls: 'a' }];
+        r.clearances = [{ id: 'C10', t: 651, cs: 'UAE1839', text: 'descend FL360', result: 'ok' }];
+        r.injects = [];
+        return r;
+      };
+      it('fail: the los.json case: C10 at 10:51 came after the alert ended (05:01) and is not its response', () => {
+        const r = losJson();
+        expect(alertResponses(r)).toEqual([{ alert: r.alerts[0], from: 1, until: 301, response: null }]);
+        expect(byType(findingsOf(r), 'stca_unresolved').map(f => [f.refs.join(' '), f.measured, f.text])).toEqual([
+          ['S1 E1', null, 'STCA ROT344 / UAE1839: no clearance before separation was lost at 03:01.']
+        ]);
+      });
+      it('a clearance after the loss of separation but while the alert still showed: measured, after saying the loss came first', () => {
+        const r = losJson(); r.clearances[0].t = 200;
+        expect(byType(findingsOf(r), 'stca_unresolved').map(f => [f.refs.join(' '), f.measured.value, f.text])).toEqual([
+          ['S1 C10 E1', 199, 'STCA ROT344 / UAE1839: no clearance before separation was lost at 03:01; first clearance after 199 s (UAE1839 descend FL360).']
+        ]);
+      });
+      it('pass: a clearance before the loss and in time is the response, the loss is still a finding', () => {
+        const r = losJson(); r.clearances[0].t = 40;
+        expect(byType(findingsOf(r), 'stca_unresolved').map(f => [f.measured.value, f.text])).toEqual([[39, 'STCA ROT344 / UAE1839: first clearance after 39 s (UAE1839 descend FL360); separation was lost at 03:01.']]);
+      });
+      it('fail: no loss, and the only clearance after the alert ended: no clearance before the alert ended', () => {
+        expect(one(700, [[100, 'AAA1', 'turn heading 090'], [130, 'BBB2', 'climb FL370']]).map(f => [f.refs.join(' '), f.measured, f.text])).toEqual([
+          ['S1', null, 'STCA AAA1 / BBB2: no clearance to either aircraft before the alert ended.']
+        ]);
+      });
+      it('a clearance in the very second the alert stopped showing came after it', () => {
+        expect(one(700, [[100, 'AAA1', 'turn heading 090']])).toHaveLength(1); // 600 + 100 = the end: not a response
+        expect(one(700, [[99, 'AAA1', 'turn heading 090']]).map(f => f.measured.value)).toEqual([99]); // one second before: late, but the response
+      });
+      it('an alert still open at the end of the session: until the session ended', () => {
+        const r = copy();
+        r.alerts = [{ id: 'S1', a: 'AAA1', b: 'BBB2', t: 1000, predAt: 1000, losAt: null, end: null, minNM: null, minFt: null, vminFt: 1000, ours: true, clearableAt: 1000 }];
+        r.clearances = []; r.timeline = []; r.injects = [];
+        expect(byType(findingsOf(r), 'stca_unresolved').map(f => f.text)).toEqual(['STCA AAA1 / BBB2: no clearance to either aircraft before the session ended.']);
+        expect(alertResponses(r)[0].until).toBe(r.elapsedS);
+      });
     });
     describe('the response time counts from when the trainee can clear either aircraft', () => {
       it('pass: on our frequency 50 s into the alert, cleared 40 s later (90 s after the alert): in time', () => {
@@ -230,7 +274,7 @@ describe('findings from the fixture record', () => {
         expect(one(710, [], null, 50)).toEqual([]); // 110 s from the alert's start, 60 s from 10:50
       });
       it('fail: no clearance while still showing 61 s after the trainee could first act', () => {
-        expect(one(711, [], null, 50).map(f => f.text)).toEqual(['STCA AAA1 / BBB2: no clearance to either aircraft within 60 s, counted from 10:50 when one of them was first on your frequency.']);
+        expect(one(711, [], null, 50).map(f => f.text)).toEqual(['STCA AAA1 / BBB2: no clearance to either aircraft before the alert ended, counted from 10:50 when one of them was first on your frequency.']);
       });
       it('a record without clearableAt (version 3) counts from the alert\'s start, as before', () => {
         const r = copy(); r.schemaVersion = 3; r.alerts = r.alerts.map(({ clearableAt, ...a }) => a);
