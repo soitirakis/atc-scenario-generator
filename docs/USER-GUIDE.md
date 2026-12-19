@@ -159,7 +159,7 @@ Injects fire at their minute and run in the simulation. Each has one measurable 
 |---|---|
 | Level request | answered within 60 s |
 | Level bust | level re-cleared within 60 s |
-| CB cell and deviations | every deviation request answered before the aircraft deviates on its own (10 min) |
+| CB cell and deviations | every deviation request from your aircraft near the cell answered before the aircraft deviates on its own (10 min). The inject names the flight the cell is placed ahead of, but any of your aircraft may ask; a result that failed on another aircraft says so |
 | Radio failure (7600) | no aircraft within 5 NM / 1000 ft of the 7600 track while it is silent |
 | Emergency descent (7700) | acknowledged within 30 s, and no STCA with it in the descent to FL100 |
 | Military area activation | none of your aircraft inside the active area within its vertical limits (10 min) |

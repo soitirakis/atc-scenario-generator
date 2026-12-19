@@ -676,3 +676,26 @@ describe('nothing answers an event after it has ended', () => {
   });
 });
 
+
+describe('CB cell: the reason says when the request came from another aircraft than the one the inject names', () => {
+  // busy.json: "CB cell and deviations · DLH43: not met (DLH2098 deviation request not answered, 05:02)"
+  it('the objective says requests from any of your aircraft near the cell count', () => {
+    expect(GRADING.WEATHER_CELL.text).toBe('Every deviation request from your aircraft near the cell answered before the aircraft deviates on its own (10 min); the cell is placed ahead of one flight, but any of them may ask');
+  });
+  it('fail: a request from another aircraft unanswered: the reason names both', () => {
+    const { sim, inj } = fired('WEATHER_CELL');
+    inj.g.cell.missed.push({ cs: 'DLH2098', t: 302 });
+    expect(settle(sim, inj)).toMatchObject({ state: 'not met', reason: `DLH2098 deviation request not answered, 05:02; the cell is ahead of ${inj.target}, and requests from any of your aircraft count` });
+    expect(sim.timeline.at(-1).text).toBe(`CB cell and deviations · ${inj.target}: not met (DLH2098 deviation request not answered, 05:02; the cell is ahead of ${inj.target}, and requests from any of your aircraft count)`);
+  });
+  it('fail: the named aircraft itself: no extra words', () => {
+    const { sim, inj } = fired('WEATHER_CELL');
+    inj.g.cell.missed.push({ cs: inj.target, t: 302 });
+    expect(settle(sim, inj).reason).toBe(`${inj.target} deviation request not answered, 05:02`);
+  });
+  it('fail: another aircraft deviating on its own: the reason names both', () => {
+    const { sim, inj } = fired('WEATHER_CELL');
+    inj.g.cell.selfDevs.push({ cs: 'DLH2098', t: 290 });
+    expect(settle(sim, inj).reason).toBe(`DLH2098 deviated with its request unanswered, 04:50; the cell is ahead of ${inj.target}, and requests from any of your aircraft count`);
+  });
+});
