@@ -577,7 +577,9 @@ Outside claude.ai the button stays hidden and the local builder is used. A stand
 Latest results:
 
 <!-- eval:readme -->
-Not run yet.
+| Model | Date | Records run | Accepted | Recall | Invented claims | Forbidden advice | Trait words | Clean sessions clean | Idle stopped | Retries + shortenings | Requests | Cost |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| claude-opus-5-5 | 2026-12-19 | 13 of 13 | 11 | 96.5% (55/57) | 0 | 1 | 0 | 2 of 2 | 2 of 2 | 4 + 0 | 47 | US$1.3696 |
 <!-- /eval:readme -->
 
 ## Status
