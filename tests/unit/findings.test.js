@@ -8,7 +8,7 @@ import { buildRecord, validateRecord, upgradeRecord } from '../../src/records.js
 import { COMPETENCY_NAMES, COMPETENCIES, NOT_OBSERVED } from '../../src/competencies.js';
 import { findingsOf, validateFindings, competencySummary, alertResponses, summaryWords, quantity, typeWords, FINDINGS, FINDING_TYPES, RESPONSE_LIMITS } from '../../src/findings.js';
 
-// tests/fixtures/findings-record.json: a version 3 record (ARGES, 20 min, seed 4127) with its header
+// tests/fixtures/findings-record.json: a version 4 record (ARGES, 20 min, seed 4127) with its header
 // and scenario from session-record.json and hand-written events, clearances, injects and STCA alerts,
 // so the findings can be worked out by hand. Each finding type has at least one entry that gives a
 // finding and one that does not.
@@ -35,6 +35,9 @@ import { findingsOf, validateFindings, competencySummary, alertResponses, summar
 //   S2 (KLM5 / AUA7, 300-330): no clearance, but it ended after 30 s, before the limit, with no loss;
 //   S3 (THY2536 / WZZ605, 500-620): C7 climb FL370 after 10 s, still showing at 120 s: answered in time;
 //   S4: not our traffic; C5: the pseudo-pilot's own "say again"; C12: "unable"; I4 met; I6 pending.
+//   S7 (KLM88 / TAP77, from 1100, still showing at the end): neither aircraft on our frequency until
+//   1150 (clearableAt); C13 turn at 1195 is 45 s from then: answered in time. Counted from the alert's
+//   start it would be 95 s, a finding: the trainee could not clear either aircraft before 1150.
 //
 // Per competency, the ten names in order. Findings by their competency; inject objectives counted
 // for every competency the inject type exercises (COMPETENCIES, as in the exercise brief):
@@ -57,8 +60,9 @@ const byType = (fs, type) => fs.filter(f => f.type === type);
 const copy = () => structuredClone(fixture);
 
 describe('the fixture record', () => {
-  it('is a valid version 3 record', () => {
+  it('is a valid version 4 record', () => {
     expect(validateRecord(fixture, countries)).toEqual({ ok: true, record: fixture });
+    expect(fixture.schemaVersion).toBe(4);
   });
 });
 
@@ -167,9 +171,10 @@ describe('findings from the fixture record', () => {
 
   describe('stca_unresolved', () => {
     // an alert on our traffic from 0 to `end` (null: still showing at the end, 1200), with clearances [t, cs, text, result]
-    const one = (end, clearances = [], losAt = null) => {
+    // clearable: seconds after 600 from which the trainee could clear either aircraft (0: at once)
+    const one = (end, clearances = [], losAt = null, clearable = 0) => {
       const r = copy();
-      r.alerts = [{ id: 'S1', a: 'AAA1', b: 'BBB2', t: 600, predAt: 600, losAt, end, minNM: losAt === null ? null : 3, minFt: losAt === null ? null : 500, vminFt: 1000, ours: true }];
+      r.alerts = [{ id: 'S1', a: 'AAA1', b: 'BBB2', t: 600, predAt: 600, losAt, end, minNM: losAt === null ? null : 3, minFt: losAt === null ? null : 500, vminFt: 1000, ours: true, clearableAt: 600 + clearable }];
       r.clearances = clearances.map(([t, cs, text, result = 'ok'], k) => ({ id: `C${k + 1}`, t: 600 + t, cs, text, result }));
       r.timeline = losAt === null ? [] : [{ id: 'E1', t: losAt, text: 'Loss of separation AAA1 / BBB2', cls: 'a' }];
       r.injects = [];
@@ -209,15 +214,37 @@ describe('findings from the fixture record', () => {
     });
     it('pass: not our traffic (S4)', () => {
       expect(F.some(f => f.refs.includes('S4'))).toBe(false);
-      expect(alertResponses(fixture).map(x => x.alert.id)).toEqual(['S1', 'S2', 'S3', 'S5', 'S6']);
+      expect(alertResponses(fixture).map(x => x.alert.id)).toEqual(['S1', 'S2', 'S3', 'S5', 'S6', 'S7']);
+    });
+    describe('the response time counts from when the trainee can clear either aircraft', () => {
+      it('pass: on our frequency 50 s into the alert, cleared 40 s later (90 s after the alert): in time', () => {
+        expect(one(null, [[90, 'AAA1', 'turn heading 090']], null, 50)).toEqual([]);
+        expect(F.some(f => f.refs.includes('S7'))).toBe(false); // the same case in the fixture
+      });
+      it('fail: on our frequency 50 s into the alert, cleared 61 s later: a finding of 61 s, saying from when', () => {
+        const [f] = one(null, [[111, 'AAA1', 'turn heading 090']], null, 50);
+        expect(f.measured).toMatchObject({ value: 61, unit: 's' });
+        expect(f.text).toBe('STCA AAA1 / BBB2: first clearance after 61 s (AAA1 turn heading 090), counted from 10:50 when one of them was first on your frequency, limit 60 s.');
+      });
+      it('pass: no clearance, and the alert ended 60 s after the trainee could first act: not yet over the limit', () => {
+        expect(one(710, [], null, 50)).toEqual([]); // 110 s from the alert's start, 60 s from 10:50
+      });
+      it('fail: no clearance while still showing 61 s after the trainee could first act', () => {
+        expect(one(711, [], null, 50).map(f => f.text)).toEqual(['STCA AAA1 / BBB2: no clearance to either aircraft within 60 s, counted from 10:50 when one of them was first on your frequency.']);
+      });
+      it('a record without clearableAt (version 3) counts from the alert\'s start, as before', () => {
+        const r = copy(); r.schemaVersion = 3; r.alerts = r.alerts.map(({ clearableAt, ...a }) => a);
+        expect(byType(findingsOf(r), 'stca_unresolved').map(f => [f.refs.join(' '), f.measured && f.measured.value])).toEqual([['S1 C4 E4', 40], ['S5', null], ['S6 C10', 70], ['S7 C13', 95]]);
+      });
     });
     it('the limit is a setting: at 75 s the clearance after 70 s is in time', () => {
       expect(byType(findingsOf(fixture, { stcaResponseS: 75 }), 'stca_unresolved').map(f => f.refs[0])).toEqual(['S1', 'S5']);
     });
     it('every alert on our traffic has its response, also within the limit', () => {
       expect(alertResponses(fixture).map(x => [x.alert.id, x.response && x.response.s, x.response && x.response.clearance.id])).toEqual([
-        ['S1', 40, 'C4'], ['S2', null, null], ['S3', 10, 'C7'], ['S5', null, null], ['S6', 70, 'C10']
+        ['S1', 40, 'C4'], ['S2', null, null], ['S3', 10, 'C7'], ['S5', null, null], ['S6', 70, 'C10'], ['S7', 45, 'C13']
       ]);
+      expect(alertResponses(fixture).find(x => x.alert.id === 'S7').from).toBe(1150);
     });
   });
 

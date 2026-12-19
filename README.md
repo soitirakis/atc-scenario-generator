@@ -194,14 +194,14 @@ In the instructor window, **Instructor → Exercise brief → Check exercise** d
 
 Every session that runs to its end is saved as a **session record** in the solo or instructor window. The trainee window keeps none, because it has no simulator. Trainee and instructor names are optional and are asked on the start overlay.
 
-A record (`schemaVersion: 3`, defined and checked in `src/records.js`; version 1 and 2 files still import) holds:
+A record (`schemaVersion: 4`, defined and checked in `src/records.js`; versions 1 to 3 still import) holds:
 - the scenario file, which includes the seed, country and sector, plus the band of a sector layer;
 - the trainee and instructor names;
 - the per-inject grading results;
 - the timeline;
 - the debrief statistics;
 - the full clearance log: every transmission, assume, transfer and answer, with how it ended (`ok`, `blocked` on a busy frequency, `no reply`, `unable`, `say again`);
-- the **STCA alert log** (version 3): each alert from its first prediction to its end, with the time separation was lost, the closest distance while it was lost, and whether either aircraft was on our frequency. The Sim only records it (`Sim.logAlerts`); nothing in the simulation reads it;
+- the **STCA alert log** (version 3): each alert from its first prediction to its end, with the time separation was lost, the closest distance while it was lost, and whether either aircraft was on our frequency. The Sim only records it (`Sim.logAlerts`); nothing in the simulation reads it; From version 4 each alert also has `clearableAt`: the first moment the trainee could clear either aircraft (an older record has none, and its response times count from the alert's start).
 - an **id** on every timeline event (`E1`, `E2`, ...), clearance (`C1`, ...), inject (`I1`, ...) and STCA alert (`S1`, ...), so findings can point at them (version 3; older records get ids by position and no alert log);
 - **radar snapshots** taken during the session at each inject and each loss of separation: the radar as drawn at that moment, at most 800 px wide as JPEG, up to 24 per session;
 - **instructor remarks**, typed in the debrief and saved as you type.
@@ -225,7 +225,7 @@ If the browser gives the page no storage (a private window, blocked site data), 
 - the instructor remarks, and signature lines for trainee and instructor.
 
 **Findings.** The debrief (and its PDF) lists what the record shows the trainee did outside the limits, built by `src/findings.js` (no DOM) from the record alone:
-- **Types:** late assume, late transfer, wrong exit level, loss of separation, STCA alert not resolved (on our traffic: no clearance to either aircraft within 60 s of the alert's start while it still shows, or a loss of separation whatever the response; an alert that ends on its own before 60 s is not one), late response (an inject graded on a response time, answered after the limit or not at all), inject objective not met (any other reason), and a clearance given on a busy frequency (the pilot's "say again"; the pseudo-pilot's own "say again" is not counted).
+- **Types:** late assume, late transfer, wrong exit level, loss of separation, STCA alert not resolved (on our traffic: no clearance to either aircraft within 60 s while the alert still shows, counted from the alert's start or from when the trainee could first clear either aircraft if that is later, or a loss of separation whatever the response; an alert that ends on its own before 60 s is not one), late response (an inject graded on a response time, answered after the limit or not at all), inject objective not met (any other reason), and a clearance given on a busy frequency (the pilot's "say again"; the pseudo-pilot's own "say again" is not counted).
 - **Each finding** has an id, a time, the ids of the record entries it rests on, the aircraft, the measured value against the limit (from `GRADING`, `ROUTINE`, `SEPARATION` or `CIVMIL`; none where the record holds no number), and one competency. `validateFindings` checks that every id exists in the record and that each entry names the finding's aircraft.
 - **STCA response time:** for each STCA alert on our traffic, the time from the alert's start to the first clearance to either aircraft that went through and moves an aircraft (not an assume, a transfer or an acknowledgement). It is in the finding, and the PDF lists every alert on our traffic with its response time, also those within the limit.
 - **Competencies** use the ICAO ATCO competency names (see Exercise brief); a finding's competency comes from `FINDINGS.competency`, or for an inject from `FINDINGS.injectCompetency`, always one of the competencies that inject type exercises.

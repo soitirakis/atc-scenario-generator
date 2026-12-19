@@ -5,6 +5,13 @@
 ### AI debrief (optional)
 - `npm run debrief -- <record.json>`: a draft debrief by Claude for the instructor, from the command line with `ANTHROPIC_API_KEY`. It reads the record through read-only tools, explains the findings with ids that exist in the record, and is validated before it is printed (no new findings, no scores, no names; one retry). Names, remarks and snapshots are never sent; the trainee is a pseudonymous id with a private salt (`DEBRIEF_SALT` or a random `.debrief-salt`). Pseudonymisation is structural (ids, callsigns and numbers are never rewritten); a run whose answers are all rejected leaves its last draft in `<output>.rejected.json`. The model is pinned with no fallback; numbers must come from the record; every run ends with the model, retry, tokens and estimated cost. At most 5 observations, by safety impact, describing what happened, never grouping different kinds of finding; an eval plan for real runs (`docs/DEBRIEF-EVAL.md`). The web app is unchanged.
 
+### Grading
+- A pilot request is answered by a reply or by any clearance on its subject (a level clearance, partial or not, for a level request; a heading or a direct for a deviation or a direct), timed to that transmission: a level request cleared by "climb FL380" was graded "not answered". Not-met reasons say what happened ("no clearance or reply within 60 s (requested FL380)"). A deviation less than 30 s after its request is not counted against the trainee.
+
+### Injects and grading
+- Injects the trainee must answer on one aircraft pick only a flight on their frequency that stays long enough to answer; with none they wait (up to 5 min, logged for the instructor) or fire with nothing to act on. An objective is not graded when its aircraft could not be cleared or left first.
+- The STCA response time in findings counts from when the trainee could first clear either aircraft (session records version 4, `clearableAt`).
+
 ### Practice mode
 - Practice / Instructor switch in the top bar of the single window, remembered in the browser, Practice for a first-time visitor: Practice shows the sector, traffic, Start, radar, priorities, command line, voice and the debrief, and hides the instructor's tools. Only the view changes.
 

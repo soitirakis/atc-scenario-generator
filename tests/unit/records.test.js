@@ -116,7 +116,7 @@ describe('validating a record', () => {
   it('rejects what is not a record, another kind, or another schema version', () => {
     expect(validateRecord([], countries).errors).toEqual(['This is not a session record: expected a JSON object.']);
     expect(validateRecord(base.rec.scenario, countries).errors[0]).toMatch(/This is not a session record: kind is undefined/);
-    expect(validateRecord({ ...copy(), schemaVersion: 4 }, countries).errors).toEqual([`Record schema version 4 is not supported. This simulator reads schemaVersion 1 to ${SCHEMA_VERSION}.`]);
+    expect(validateRecord({ ...copy(), schemaVersion: 5 }, countries).errors).toEqual([`Record schema version 5 is not supported. This simulator reads schemaVersion 1 to ${SCHEMA_VERSION}.`]);
   });
   it('lists every problem in plain words', () => {
     const r = copy();
@@ -189,7 +189,7 @@ describe('version 2: layer band, radar snapshots and remarks', () => {
 
   it('the record keeps snapshots (at most SNAPSHOT_MAX), remarks (cut to REMARKS_MAX) and the band of a layer', () => {
     const r = buildRecord(base.sim, { country: 'RO', savedAt: SAVED, snapshots: Array.from({ length: SNAPSHOT_MAX + 3 }, (_, i) => snap({ t: i })), remarks: 'x'.repeat(REMARKS_MAX + 9) });
-    expect([r.schemaVersion, r.snapshots.length, r.remarks.length, r.sectorBand]).toEqual([3, SNAPSHOT_MAX, REMARKS_MAX, null]);
+    expect([r.schemaVersion, r.snapshots.length, r.remarks.length, r.sectorBand]).toEqual([4, SNAPSHOT_MAX, REMARKS_MAX, null]);
     expect(validateRecord(r, countries).ok).toBe(true);
     const sim = new Sim(C);
     sim.load(buildLocalScenario(C, { sector: 'KOM2', difficulty: 'foundational', duration: 20, seed: 5, objective: 'x' }));
@@ -199,8 +199,8 @@ describe('version 2: layer band, radar snapshots and remarks', () => {
     const v1 = v2Of(copy()); v1.schemaVersion = 1; delete v1.sectorBand; delete v1.snapshots; delete v1.remarks;
     const v = validateRecord(v1, countries);
     expect(v.ok).toBe(true);
-    expect(v.record).toMatchObject({ schemaVersion: 3, sectorBand: null, snapshots: [], remarks: '', alerts: [] });
-    expect(readImport(bundle([v1]), countries).records[0].schemaVersion).toBe(3);
+    expect(v.record).toMatchObject({ schemaVersion: 4, sectorBand: null, snapshots: [], remarks: '', alerts: [] });
+    expect(readImport(bundle([v1]), countries).records[0].schemaVersion).toBe(4);
     expect(upgradeRecord(base.rec)).toBe(base.rec);
   });
   it('rejects a bad snapshot, too many snapshots, or remarks that are not text', () => {
@@ -249,7 +249,7 @@ describe('version 3: ids and the STCA alert log', () => {
     expect(a.ac.map(x => [x.cs, x.x, x.y, x.fl])).toEqual(b.ac.map(x => [x.cs, x.x, x.y, x.fl]));
     expect(a.debrief()).toEqual(b.debrief());
   });
-  it('a version 2 record opens as version 3: ids by position, no alerts', () => {
+  it('a version 2 record opens as the current version: ids by position, no alerts', () => {
     const v2 = v2Of(copy()), v = validateRecord(v2, countries);
     expect(v.ok).toBe(true);
     expect(v.record.timeline).toEqual(base.rec.timeline);
@@ -262,11 +262,45 @@ describe('version 3: ids and the STCA alert log', () => {
     const r = copy();
     r.timeline[0].id = 'C1'; r.clearances[1].id = r.clearances[0].id; r.injects[0].id = undefined; r.alerts[0].ours = 'yes';
     expect(validateRecord(r, countries).errors).toEqual([
-      'alerts must be a list of { id, a, b, t, predAt, losAt, end, minNM, minFt, vminFt, ours }.',
+      'alerts must be a list of { id, a, b, t, predAt, losAt, end, minNM, minFt, vminFt, ours, clearableAt }.',
       'timeline 1: id must be E and a number, not "C1".',
       'clearances 2: id C1 is used twice.',
       'injects 1: id must be I and a number, not undefined.'
     ]);
+  });
+});
+
+describe('version 4: from when the trainee could clear the aircraft of an alert', () => {
+  it('each alert on our traffic has clearableAt, at or after its start; other alerts have none', () => {
+    const r = base.rec;
+    expect(r.schemaVersion).toBe(4);
+    for (const a of r.alerts) {
+      if (a.ours) { expect(a.clearableAt, a.id).not.toBeNull(); expect(a.clearableAt).toBeGreaterThanOrEqual(a.t); }
+      else expect(a.clearableAt, a.id).toBeNull();
+    }
+  });
+  it('an alert that starts before either aircraft is on our frequency: clearableAt is when one of them is', () => {
+    const sim = new Sim(C);
+    sim.load(buildLocalScenario(C, { sector: 'ARG', difficulty: 'foundational', duration: 20, seed: 4127, objective: 'x' }));
+    // two flights 20 NM apart, head on at FL350, neither on our frequency
+    const mk = (cs, x, hdgTo) => { const a = sim.initKinematics(sim.makeAircraft({ cs, type: 'A320', x, y: -250, fl: 350, cfl: 350, sfl: 350, route: [{ id: 'P', xy: [hdgTo, -250] }], entry: 'X', exit: 'Y' })); sim.ac.push(a); return a; };
+    const a = mk('AAA1', -300, 300); mk('BBB2', -280, -400);
+    for (let i = 0; i < 5; i++) sim.step();
+    const al = sim.alerts.find(x => x.a === 'AAA1' || x.b === 'AAA1');
+    expect(al).toMatchObject({ ours: false, clearableAt: null });
+    a.ctl = 'pend'; // transferred to us during the alert
+    sim.step();
+    expect(al.ours).toBe(true);
+    expect(al.clearableAt).toBe(sim.t);
+    expect(al.clearableAt).toBeGreaterThan(al.t);
+  });
+  it('a version 3 record opens with clearableAt null on every alert (not recorded)', () => {
+    const v3 = { ...copy(), schemaVersion: 3, alerts: copy().alerts.map(({ clearableAt, ...a }) => a) };
+    const v = validateRecord(v3, countries);
+    expect(v.ok).toBe(true);
+    expect(v.record.schemaVersion).toBe(4);
+    expect(v.record.alerts.every(a => a.clearableAt === null)).toBe(true);
+    expect(readImport({ schemaVersion: 3, kind: 'atc-session-records', records: [v3] }, countries).records).toHaveLength(1);
   });
 });
 

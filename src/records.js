@@ -7,9 +7,11 @@ import { fmtT } from './geo.js';
 
 // Version 2 adds sectorBand, snapshots and remarks. Version 3 adds an id to every timeline event
 // (E1, E2, ...), clearance (C1, ...) and inject (I1, ...), and the STCA alert log (alerts, S1, ...),
-// so findings (src/findings.js) can point at what they rest on. Older records still import and open:
-// upgradeRecord fills those in (ids by position, no alerts: they were not recorded).
-export const SCHEMA_VERSION = 3;
+// so findings (src/findings.js) can point at what they rest on. Version 4 adds clearableAt to each
+// alert: from when the trainee could clear either aircraft (the STCA response time counts from then).
+// Older records still import and open: upgradeRecord fills those in (ids by position, no alerts: they
+// were not recorded; clearableAt null: not recorded, so the response counts from the alert's start).
+export const SCHEMA_VERSION = 4;
 export const KIND = 'atc-session-record';
 export const BUNDLE_KIND = 'atc-session-records';
 export const NAME_MAX = 60;
@@ -51,7 +53,7 @@ export function buildRecord(sim, o) {
     timeline: withIds(d.timeline.map(e => ({ t: e.t, text: e.text, cls: e.cls || '' })), ID_PREFIX.timeline),
     clearances: withIds(sim.clearances.map(c => ({ t: c.t, cs: c.cs, text: c.text, result: c.result })), ID_PREFIX.clearances),
     // an alert still open when the session ends gets end null
-    alerts: withIds(sim.alerts.map(a => ({ a: a.a, b: a.b, t: a.t, predAt: a.predAt, losAt: a.losAt, end: a.end, minNM: r2(a.minNM), minFt: a.minFt === null ? null : Math.round(a.minFt), vminFt: a.vminFt, ours: a.ours })), ID_PREFIX.alerts),
+    alerts: withIds(sim.alerts.map(a => ({ a: a.a, b: a.b, t: a.t, predAt: a.predAt, losAt: a.losAt, end: a.end, minNM: r2(a.minNM), minFt: a.minFt === null ? null : Math.round(a.minFt), vminFt: a.vminFt, ours: a.ours, clearableAt: a.clearableAt })), ID_PREFIX.alerts),
     snapshots: (o.snapshots || []).slice(0, SNAPSHOT_MAX).map(s => ({ t: s.t, kind: s.kind, label: s.label, image: s.image, w: s.w, h: s.h })),
     remarks: String(o.remarks || '').slice(0, REMARKS_MAX)
   };
@@ -59,7 +61,8 @@ export function buildRecord(sim, o) {
 
 /**
  * An older record as the current version. Version 1 gets no layer band, no snapshots and no remarks;
- * version 2 gets ids by position and an empty alert log (STCA alerts were not recorded). Others are
+ * version 2 gets ids by position and an empty alert log (STCA alerts were not recorded); version 3 gets
+ * clearableAt null on each alert (not recorded). Others are
  * returned as they are.
  */
 export function upgradeRecord(j) {
@@ -69,6 +72,7 @@ export function upgradeRecord(j) {
     const ids = (list, p) => (Array.isArray(list) ? withIds(list, p) : list);
     j = { ...j, schemaVersion: 3, timeline: ids(j.timeline, ID_PREFIX.timeline), clearances: ids(j.clearances, ID_PREFIX.clearances), injects: ids(j.injects, ID_PREFIX.injects), alerts: [] };
   }
+  if (j.schemaVersion === 3) j = { ...j, schemaVersion: 4, alerts: Array.isArray(j.alerts) ? j.alerts.map(a => ({ ...a, clearableAt: null })) : j.alerts };
   return j;
 }
 
@@ -108,7 +112,7 @@ export const debriefOf = r => ({ ...r.stats, injects: r.injects, timeline: r.tim
 /** Several records in one file (Export all). */
 export const bundle = records => ({ schemaVersion: SCHEMA_VERSION, kind: BUNDLE_KIND, records });
 /** Bundle versions Import reads: its records are checked one by one, and upgraded. */
-const BUNDLE_VERSIONS = [2, 3];
+const BUNDLE_VERSIONS = [2, 3, 4];
 
 const isNum = v => typeof v === 'number' && Number.isFinite(v);
 const isStr = v => typeof v === 'string';
@@ -151,7 +155,7 @@ export function validateRecord(j, countries) {
   if (!Array.isArray(j.timeline) || j.timeline.some(e => !e || !isNum(e.t) || !isStr(e.text) || !isStr(e.cls))) errors.push('timeline must be a list of { id, t, text, cls }.');
   if (!Array.isArray(j.clearances) || j.clearances.some(c => !c || !isNum(c.t) || !isStr(c.cs) || !isStr(c.text) || !CLEARANCE_RESULTS.includes(c.result))) errors.push(`clearances must be a list of { id, t, cs, text, result: ${CLEARANCE_RESULTS.join(' | ')} }.`);
   const num = v => v === null || isNum(v);
-  if (!Array.isArray(j.alerts) || j.alerts.some(a => !a || !isStr(a.a) || !isStr(a.b) || !isNum(a.t) || ![a.predAt, a.losAt, a.end, a.minNM, a.minFt].every(num) || !isNum(a.vminFt) || typeof a.ours !== 'boolean')) errors.push('alerts must be a list of { id, a, b, t, predAt, losAt, end, minNM, minFt, vminFt, ours }.');
+  if (!Array.isArray(j.alerts) || j.alerts.some(a => !a || !isStr(a.a) || !isStr(a.b) || !isNum(a.t) || ![a.predAt, a.losAt, a.end, a.minNM, a.minFt, a.clearableAt].every(num) || !isNum(a.vminFt) || typeof a.ours !== 'boolean')) errors.push('alerts must be a list of { id, a, b, t, predAt, losAt, end, minNM, minFt, vminFt, ours, clearableAt }.');
   // every id: its list's prefix and a number, used once in the record
   const used = new Set();
   for (const [list, p] of Object.entries(ID_PREFIX)) if (Array.isArray(j[list])) j[list].forEach((x, k) => {
