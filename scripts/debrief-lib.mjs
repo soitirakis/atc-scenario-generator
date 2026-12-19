@@ -14,13 +14,15 @@ import { DEBRIEF_SCHEMA, DEBRIEF_LIMITS, validateDebrief, parseDebrief, isLength
  * (5 min), cache read, output. turns: requests in a run (tool rounds and answers together), at most.
  * retries: answers rejected by validateDebrief for anything but length before it gives up. shortens:
  * more attempts for answers rejected only for length (a text, the summary or a list too long), which
- * only ask to shorten.
+ * only ask to shorten. A config may also set maxUsd (the evaluation's cost cap): the run stops before a
+ * request that could take it past that, counting the next request at 1.5 times the last one, and the
+ * first at firstRequestUsd.
  */
 export const DEBRIEF = {
   model: 'claude-opus-5-5',
   effort: 'medium',
   maxTokens: 16000,
-  price: { input: 4, cacheWrite: 5, cacheRead: 0.4, output: 20 },
+  price: { input: 4, cacheWrite: 5, cacheRead: 0.2, output: 20 },
   turns: 12,
   retries: 1,
   shortens: 2
@@ -132,7 +134,12 @@ export async function runDebrief({ client, record, pseudonym, config = DEBRIEF, 
   const rejected = []; // every rejected answer with its errors, for <output>.rejected.json
   const done = r => ({ ...r, model: config.model, served, attempts, turns, retries, shortens, rejected, usage, cost: costOf(usage, config.price) });
 
+  let lastCost = 0;
   while (turns < config.turns) {
+    if (config.maxUsd !== undefined) {
+      const next = turns ? lastCost * 1.5 : config.firstRequestUsd || 0;
+      if (costOf(usage, config.price) + next > config.maxUsd) return done({ ok: false, capped: true, errors: [`Stopped before request ${turns + 1}: it could take the run past the US$${config.maxUsd.toFixed(2)} cost cap.`] });
+    }
     turns++;
     let res;
     try {
@@ -148,6 +155,7 @@ export async function runDebrief({ client, record, pseudonym, config = DEBRIEF, 
     const u = res.usage || {};
     usage.input += u.input_tokens || 0; usage.cacheWrite += u.cache_creation_input_tokens || 0;
     usage.cacheRead += u.cache_read_input_tokens || 0; usage.output += u.output_tokens || 0;
+    lastCost = costOf({ input: u.input_tokens || 0, cacheWrite: u.cache_creation_input_tokens || 0, cacheRead: u.cache_read_input_tokens || 0, output: u.output_tokens || 0 }, config.price);
 
     if (res.stop_reason === 'refusal') {
       const why = res.stop_details && res.stop_details.category ? ` (category: ${res.stop_details.category})` : '';

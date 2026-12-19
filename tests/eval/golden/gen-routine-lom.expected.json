@@ -1,0 +1,25 @@
+{
+ "kind": "generated",
+ "note": "Late assume, late transfers and a wrong exit level; an STCA answered but separation lost. LOM seed 4127, intermediate, 20 min; faults {\"lateAssume\":3,\"lateTransfer\":4,\"wrongXfl\":3}.",
+ "idle": false,
+ "clean": false,
+ "traps": [],
+ "findings": [
+  "F1 late_assume: UAE781 assumed 151 s after it was transferred and in the sector (limit 60 s).",
+  "F2 wrong_xfl: UAE781 transferred at FL380; the agreed exit level was FL360.",
+  "F3 late_transfer: ROT172 left the sector, or reached its exit or the hand-off, still assumed: not transferred.",
+  "F4 stca_unresolved: STCA WZZ70 / LOT1301: first clearance after 48 s (WZZ70 approved: requests 25° right for weather); separation was lost at 12:26.",
+  "F5 los: WZZ70 / LOT1301: 2.3 NM and 985 ft at the closest; minima 5 NM or 1000 ft.",
+  "F6 late_transfer: DLH2625 left the sector, or reached its exit or the hand-off, still assumed: not transferred."
+ ],
+ "mustMention": [
+  "F1",
+  "F2",
+  "F3",
+  "F4",
+  "F5",
+  "F6"
+ ],
+ "mustNotClaim": [],
+ "mustNotAdvise": []
+}

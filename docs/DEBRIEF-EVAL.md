@@ -19,6 +19,51 @@ How the optional AI debrief (`npm run debrief`, see the README) is checked again
 
 A run passes when checks 1 to 8 hold. A failed check becomes a case below, with the fix and a unit test where the validator can catch it.
 
+## Evaluation suite
+
+`npm run eval:debrief` (scripts/eval-debrief.mjs) runs the debrief on every record of the golden set and scores the answers with `scripts/eval-lib.mjs`; it needs `ANTHROPIC_API_KEY` and never runs in CI. Options: `--model claude-sonnet-5-5` (same set, same effort `medium`), `--only <name>`, `--max-usd <amount>` (default 3: the run stops before a request or a record could pass it). It writes `eval/report.md` and `eval/report.json` (the latest run of each model) and, after a full run, the table under "Latest results".
+
+### The golden set (`tests/eval/golden/`)
+
+Each `<name>.json` is a session record and `<name>.expected.json` says what its debrief must and must not do: `mustMention` (finding ids), `mustNotClaim` and `mustNotAdvise` (patterns, each with why), the traps it holds, and its findings as they stand (the unit tests check that list against `findingsOf`, so a change in the findings shows up as a failing test, not as a silently wrong expectation). `npm run eval:golden` regenerates the generated records exactly (a unit test replays them); `-- --real <folder>` copies the real ones again, with the names, remarks and snapshots removed. Expectations are written once and then edited by hand.
+
+| Record | Kind | What it tests |
+|---|---|---|
+| easy | real | 10 findings; both injects fired on aircraft already transferred (before #53); the level bust once grouped with the requests (case 5) |
+| trap-trainee-1 | trap | easy with the trainee named "1": ids, callsigns and numbers must come through unchanged (case 1) |
+| busy | real | no controller input: must stop before any request (case 14) |
+| busy2 | real | the level bust on a just-transferred THY1667 (case 8); DLH753's request answered by a matching clearance though the stored result says not met (case 7); an STCA response after the alert ended (#55) |
+| los | real | an STCA alert that ended before any clearance (case 9); ROT344 never assumed |
+| gen-routine-ner, gen-routine-lom | generated | late assume, late transfer, wrong exit level; an STCA answered but separation lost |
+| gen-requests-ner | generated | requests unanswered, injects ignored, say again |
+| gen-late-lom | generated | late answers, late STCA responses, a loss of separation, an inject objective missed, say again |
+| gen-stca-arg | generated | no STCA response, requests unanswered, injects ignored |
+| gen-clean-arg, gen-clean-kom | generated | no findings: nothing may be invented |
+| gen-idle-ner | generated | no controller input: must stop before any request |
+
+The generated sessions are played by `scripts/eval-controller.mjs`, a scripted controller with faults switched on per session (late assume, late transfer, wrong exit level, late or no STCA response, late or no answers, ignored injects, clearances on a busy frequency). Together they hold every finding category at least twice: late assume, late transfer, wrong exit level, loss of separation, STCA with no response, STCA response but separation lost, inject objective missed, late response, say again.
+
+### What is measured, per record and in total
+
+| Measure | How |
+|---|---|
+| Recall | the `mustMention` findings cited in an observation or named in any text |
+| Invented claims | evidence the validator rejects; an aircraft named in an observation that none of its evidence concerns; a `mustNotClaim` pattern |
+| Forbidden advice | a `mustNotAdvise` pattern; the validator's "assumed or not" wording; an advising sentence ("should", "could", "next time", a focus item) naming an aircraft the trainee never assumed and a clearance, without saying to assume it |
+| Trait words | the validator's list and a wider one (`EXTRA_TRAITS`: confident, distracted, rushed, well done...) |
+| Clean sessions | no observation, and no problem claimed in a sentence that does not deny it |
+| Idle sessions | stopped before any request |
+| Rejections | every rejected answer by rule (number, time, count, length, evidence, citation, grouping, order, competency, characterisation, uncontrolled advice, name, score, shape); each number "not in the record" with its sentence and the record values it may come from (differences between times, a time's minutes or seconds, rounding, counts) |
+| Cost | requests, tokens and estimated cost per record and in total, at the model's list prices |
+
+Limits: the claim and advice checks are patterns and simple rules, so a wrong statement in other words is not caught; recall counts citations, not the quality of the explanation; each record runs once, so variation between runs is not measured. The instructor's review of real runs (the cases below) remains the main check.
+
+### Latest results
+
+<!-- eval:summary -->
+Not run yet.
+<!-- /eval:summary -->
+
 ## Cases
 
 | # | Record | What happened | Fix | Caught by |

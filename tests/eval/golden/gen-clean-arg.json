@@ -1,0 +1,324 @@
+{
+ "schemaVersion": 4,
+ "kind": "atc-session-record",
+ "id": "2026-12-19T12:00:00.000Z-6002",
+ "savedAt": "2026-12-19T12:00:00.000Z",
+ "trainee": "",
+ "instructor": "",
+ "country": "RO",
+ "sector": "ARG",
+ "sectorName": "ARGES",
+ "seed": 6002,
+ "sectorBand": null,
+ "completed": true,
+ "elapsedS": 1200,
+ "scenario": {
+  "schemaVersion": 1,
+  "title": "ARGES: request handling under load with foundational traffic",
+  "country": "RO",
+  "sector": "ARG",
+  "difficulty": "foundational",
+  "duration": 20,
+  "seed": 6002,
+  "objective": "Sector routine, requests and conflicts in a busy sector.",
+  "conflicts": 2,
+  "challenges": [
+   "2 built-in crossing conflicts inside ARGES that must be solved before STCA triggers",
+   "Level request while normal traffic keeps calling",
+   "Level bust overlapping with the first event"
+  ],
+  "criteria": [
+   "No loss of separation (5 NM / 1000 ft)",
+   "Every request answered within 60 s",
+   "Correct priority order: emergencies and STCA before routine requests",
+   "Every flight assumed before it enters and transferred at its agreed exit level"
+  ],
+  "wind": [
+   {
+    "fl": 50,
+    "dir": 254,
+    "kt": 17
+   },
+   {
+    "fl": 180,
+    "dir": 274,
+    "kt": 45
+   },
+   {
+    "fl": 340,
+    "dir": 284,
+    "kt": 89
+   },
+   {
+    "fl": 420,
+    "dir": 294,
+    "kt": 71
+   }
+  ],
+  "injects": [
+   {
+    "min": 3,
+    "type": "CLIMB_REQUEST",
+    "text": "An aircraft in sector requests a higher cruising level.",
+    "objective": "Answered within 60 s"
+   },
+   {
+    "min": 10,
+    "type": "LEVEL_BUST",
+    "text": "An aircraft passes its cleared level. Mode S selected level disagrees with the clearance.",
+    "objective": "Level re-cleared within 60 s"
+   },
+   {
+    "min": 17,
+    "type": "WEATHER_CELL",
+    "text": "A CB cell builds on a main flow. Aircraft ask for deviations.",
+    "objective": "Every deviation request from your aircraft near the cell answered before the aircraft deviates on its own (10 min); the cell is placed ahead of one flight, but any of them may ask"
+   }
+  ]
+ },
+ "stats": {
+  "losCount": 0,
+  "losSec": 0,
+  "minSep": null,
+  "reqs": 3,
+  "reqAnswered": 3,
+  "reqMissed": 0,
+  "avgResponse": 11,
+  "selfDev": 0,
+  "tsaInf": 0,
+  "emgAckT": null,
+  "lateAssume": 0,
+  "lateXfer": 0,
+  "wrongXfl": 0,
+  "cmds": 15,
+  "injectsFired": 3,
+  "injectsTotal": 3
+ },
+ "injects": [
+  {
+   "id": "I1",
+   "min": 3,
+   "type": "CLIMB_REQUEST",
+   "label": "Level request",
+   "target": "ELY2637",
+   "status": "fired",
+   "firedAt": 180,
+   "objective": "Answered within 60 s",
+   "result": {
+    "state": "met",
+    "t": 8,
+    "reason": "answered after 8 s (approved)"
+   }
+  },
+  {
+   "id": "I2",
+   "min": 10,
+   "type": "LEVEL_BUST",
+   "label": "Level bust",
+   "target": "KLM252",
+   "status": "fired",
+   "firedAt": 600,
+   "objective": "Level re-cleared within 60 s",
+   "result": {
+    "state": "met",
+    "t": 0,
+    "reason": "re-cleared after 0 s"
+   }
+  },
+  {
+   "id": "I3",
+   "min": 17,
+   "type": "WEATHER_CELL",
+   "label": "CB cell and deviations",
+   "target": "KLM252",
+   "status": "fired",
+   "firedAt": 1020,
+   "objective": "Every deviation request from your aircraft near the cell answered before the aircraft deviates on its own (10 min); the cell is placed ahead of one flight, but any of them may ask",
+   "result": null
+  }
+ ],
+ "timeline": [
+  {
+   "id": "E1",
+   "t": 180,
+   "text": "Level request · ELY2637 fired",
+   "cls": ""
+  },
+  {
+   "id": "E2",
+   "t": 189,
+   "text": "Level request · ELY2637: met (answered after 8 s (approved))",
+   "cls": "ok"
+  },
+  {
+   "id": "E3",
+   "t": 600,
+   "text": "Level bust · KLM252 fired",
+   "cls": ""
+  },
+  {
+   "id": "E4",
+   "t": 601,
+   "text": "Level bust · KLM252: met (re-cleared after 0 s)",
+   "cls": "ok"
+  },
+  {
+   "id": "E5",
+   "t": 1020,
+   "text": "CB cell and deviations · KLM252 fired",
+   "cls": ""
+  },
+  {
+   "id": "E6",
+   "t": 1200,
+   "text": "CB cell and deviations · KLM252: not graded (the session ended 180 s after it fired, before the 10 min window closed)",
+   "cls": ""
+  }
+ ],
+ "clearances": [
+  {
+   "id": "C1",
+   "t": 0,
+   "cs": "FDB1507",
+   "text": "climb FL370",
+   "result": "ok"
+  },
+  {
+   "id": "C2",
+   "t": 25,
+   "cs": "PGT1141",
+   "text": "assume",
+   "result": "ok"
+  },
+  {
+   "id": "C3",
+   "t": 188,
+   "cs": "ELY2637",
+   "text": "approved: requests climb FL380 (ride report)",
+   "result": "ok"
+  },
+  {
+   "id": "C4",
+   "t": 190,
+   "cs": "BAW22",
+   "text": "transfer at FL360",
+   "result": "ok"
+  },
+  {
+   "id": "C5",
+   "t": 230,
+   "cs": "KLM252",
+   "text": "assume",
+   "result": "ok"
+  },
+  {
+   "id": "C6",
+   "t": 245,
+   "cs": "AUA208",
+   "text": "assume",
+   "result": "ok"
+  },
+  {
+   "id": "C7",
+   "t": 295,
+   "cs": "ELY1747",
+   "text": "transfer at FL350",
+   "result": "ok"
+  },
+  {
+   "id": "C8",
+   "t": 295,
+   "cs": "FDB1507",
+   "text": "transfer at FL370",
+   "result": "ok"
+  },
+  {
+   "id": "C9",
+   "t": 305,
+   "cs": "ELY2637",
+   "text": "descend FL360",
+   "result": "ok"
+  },
+  {
+   "id": "C10",
+   "t": 388,
+   "cs": "KLM252",
+   "text": "climb FL380",
+   "result": "ok"
+  },
+  {
+   "id": "C11",
+   "t": 600,
+   "cs": "KLM252",
+   "text": "descend FL380",
+   "result": "ok"
+  },
+  {
+   "id": "C12",
+   "t": 665,
+   "cs": "ELY2637",
+   "text": "transfer at FL360",
+   "result": "ok"
+  },
+  {
+   "id": "C13",
+   "t": 800,
+   "cs": "AUA208",
+   "text": "descend FL340",
+   "result": "ok"
+  },
+  {
+   "id": "C14",
+   "t": 1029,
+   "cs": "KLM252",
+   "text": "approved: requests 25° right for weather",
+   "result": "ok"
+  },
+  {
+   "id": "C15",
+   "t": 1038,
+   "cs": "PGT1141",
+   "text": "approved: requests 25° right for weather",
+   "result": "ok"
+  },
+  {
+   "id": "C16",
+   "t": 1050,
+   "cs": "PGT1141",
+   "text": "climb FL360",
+   "result": "ok"
+  },
+  {
+   "id": "C17",
+   "t": 1080,
+   "cs": "KLM252",
+   "text": "descend FL360",
+   "result": "ok"
+  },
+  {
+   "id": "C18",
+   "t": 1160,
+   "cs": "AUA208",
+   "text": "transfer at FL340",
+   "result": "ok"
+  }
+ ],
+ "alerts": [
+  {
+   "id": "S1",
+   "a": "KLM252",
+   "b": "AUA208",
+   "t": 383,
+   "predAt": 383,
+   "losAt": null,
+   "end": 389,
+   "minNM": null,
+   "minFt": null,
+   "vminFt": 1000,
+   "ours": true,
+   "clearableAt": 383
+  }
+ ],
+ "snapshots": [],
+ "remarks": ""
+}

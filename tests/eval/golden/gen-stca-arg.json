@@ -1,0 +1,375 @@
+{
+ "schemaVersion": 4,
+ "kind": "atc-session-record",
+ "id": "2026-12-19T12:00:00.000Z-4127",
+ "savedAt": "2026-12-19T12:00:00.000Z",
+ "trainee": "",
+ "instructor": "",
+ "country": "RO",
+ "sector": "ARG",
+ "sectorName": "ARGES",
+ "seed": 4127,
+ "sectorBand": null,
+ "completed": true,
+ "elapsedS": 1200,
+ "scenario": {
+  "schemaVersion": 1,
+  "title": "ARGES: request handling under load with intermediate traffic",
+  "country": "RO",
+  "sector": "ARG",
+  "difficulty": "intermediate",
+  "duration": 20,
+  "seed": 4127,
+  "objective": "Sector routine, requests and conflicts in a busy sector.",
+  "conflicts": 3,
+  "challenges": [
+   "3 built-in crossing conflicts inside ARGES that must be solved before STCA triggers",
+   "Level request while normal traffic keeps calling",
+   "CB cell and deviations overlapping with the first event"
+  ],
+  "criteria": [
+   "No loss of separation (5 NM / 1000 ft)",
+   "Every request answered within 60 s",
+   "Correct priority order: emergencies and STCA before routine requests",
+   "Every flight assumed before it enters and transferred at its agreed exit level"
+  ],
+  "wind": [
+   {
+    "fl": 50,
+    "dir": 211,
+    "kt": 17
+   },
+   {
+    "fl": 180,
+    "dir": 231,
+    "kt": 48
+   },
+   {
+    "fl": 340,
+    "dir": 241,
+    "kt": 95
+   },
+   {
+    "fl": 420,
+    "dir": 251,
+    "kt": 76
+   }
+  ],
+  "injects": [
+   {
+    "min": 3,
+    "type": "CLIMB_REQUEST",
+    "text": "An aircraft in sector requests a higher cruising level.",
+    "objective": "Answered within 60 s"
+   },
+   {
+    "min": 10,
+    "type": "WEATHER_CELL",
+    "text": "A CB cell builds on a main flow. Aircraft ask for deviations.",
+    "objective": "Every deviation request from your aircraft near the cell answered before the aircraft deviates on its own (10 min); the cell is placed ahead of one flight, but any of them may ask"
+   },
+   {
+    "min": 17,
+    "type": "LEVEL_BUST",
+    "text": "An aircraft passes its cleared level. Mode S selected level disagrees with the clearance.",
+    "objective": "Level re-cleared within 60 s"
+   }
+  ]
+ },
+ "stats": {
+  "losCount": 2,
+  "losSec": 162,
+  "minSep": 0.07822157670744659,
+  "reqs": 4,
+  "reqAnswered": 0,
+  "reqMissed": 4,
+  "avgResponse": null,
+  "selfDev": 0,
+  "tsaInf": 0,
+  "emgAckT": null,
+  "lateAssume": 0,
+  "lateXfer": 0,
+  "wrongXfl": 0,
+  "cmds": 17,
+  "injectsFired": 3,
+  "injectsTotal": 3
+ },
+ "injects": [
+  {
+   "id": "I1",
+   "min": 3,
+   "type": "CLIMB_REQUEST",
+   "label": "Level request",
+   "target": "BAW1142",
+   "status": "fired",
+   "firedAt": 180,
+   "objective": "Answered within 60 s",
+   "result": {
+    "state": "not met",
+    "t": null,
+    "reason": "no clearance or reply within 60 s (requested FL390)"
+   }
+  },
+  {
+   "id": "I2",
+   "min": 10,
+   "type": "WEATHER_CELL",
+   "label": "CB cell and deviations",
+   "target": "AUA50",
+   "status": "fired",
+   "firedAt": 600,
+   "objective": "Every deviation request from your aircraft near the cell answered before the aircraft deviates on its own (10 min); the cell is placed ahead of one flight, but any of them may ask",
+   "result": {
+    "state": "not met",
+    "t": 122,
+    "reason": "PGT1217 deviation request not answered, 12:02; the cell is ahead of AUA50, and requests from any of your aircraft count"
+   }
+  },
+  {
+   "id": "I3",
+   "min": 17,
+   "type": "LEVEL_BUST",
+   "label": "Level bust",
+   "target": "WZZ605",
+   "status": "fired",
+   "firedAt": 1020,
+   "objective": "Level re-cleared within 60 s",
+   "result": {
+    "state": "not met",
+    "t": null,
+    "reason": "not re-cleared within 60 s"
+   }
+  }
+ ],
+ "timeline": [
+  {
+   "id": "E1",
+   "t": 180,
+   "text": "Level request · BAW1142 fired",
+   "cls": ""
+  },
+  {
+   "id": "E2",
+   "t": 181,
+   "text": "Loss of separation ROT344 / UAE1839",
+   "cls": "a"
+  },
+  {
+   "id": "E3",
+   "t": 241,
+   "text": "Level request · BAW1142: not met (no clearance or reply within 60 s (requested FL390))",
+   "cls": "w"
+  },
+  {
+   "id": "E4",
+   "t": 454,
+   "text": "Loss of separation THY2536 / WZZ605",
+   "cls": "a"
+  },
+  {
+   "id": "E5",
+   "t": 600,
+   "text": "CB cell and deviations · AUA50 fired",
+   "cls": ""
+  },
+  {
+   "id": "E6",
+   "t": 722,
+   "text": "CB cell and deviations · AUA50: not met (PGT1217 deviation request not answered, 12:02; the cell is ahead of AUA50, and requests from any of your aircraft count)",
+   "cls": "w"
+  },
+  {
+   "id": "E7",
+   "t": 1020,
+   "text": "Level bust · WZZ605 fired",
+   "cls": ""
+  },
+  {
+   "id": "E8",
+   "t": 1081,
+   "text": "Level bust · WZZ605: not met (not re-cleared within 60 s)",
+   "cls": "w"
+  }
+ ],
+ "clearances": [
+  {
+   "id": "C1",
+   "t": 0,
+   "cs": "WZZ986",
+   "text": "descend FL110",
+   "result": "ok"
+  },
+  {
+   "id": "C2",
+   "t": 0,
+   "cs": "AFR2332",
+   "text": "transfer at FL370",
+   "result": "ok"
+  },
+  {
+   "id": "C3",
+   "t": 5,
+   "cs": "WZZ605",
+   "text": "assume",
+   "result": "ok"
+  },
+  {
+   "id": "C4",
+   "t": 50,
+   "cs": "BAW1142",
+   "text": "climb FL370",
+   "result": "ok"
+  },
+  {
+   "id": "C5",
+   "t": 110,
+   "cs": "ROT667",
+   "text": "transfer at FL330",
+   "result": "ok"
+  },
+  {
+   "id": "C6",
+   "t": 125,
+   "cs": "FDB2160",
+   "text": "climb FL330",
+   "result": "ok"
+  },
+  {
+   "id": "C7",
+   "t": 250,
+   "cs": "RYR1399",
+   "text": "assume",
+   "result": "ok"
+  },
+  {
+   "id": "C8",
+   "t": 335,
+   "cs": "WZZ986",
+   "text": "transfer at FL110",
+   "result": "ok"
+  },
+  {
+   "id": "C9",
+   "t": 405,
+   "cs": "BAW1142",
+   "text": "transfer at FL370",
+   "result": "ok"
+  },
+  {
+   "id": "C10",
+   "t": 410,
+   "cs": "PGT1217",
+   "text": "descend FL350",
+   "result": "ok"
+  },
+  {
+   "id": "C11",
+   "t": 435,
+   "cs": "FDB2160",
+   "text": "transfer at FL330",
+   "result": "ok"
+  },
+  {
+   "id": "C12",
+   "t": 440,
+   "cs": "ROT344",
+   "text": "transfer at FL360",
+   "result": "ok"
+  },
+  {
+   "id": "C13",
+   "t": 705,
+   "cs": "UAE1839",
+   "text": "transfer at FL360",
+   "result": "ok"
+  },
+  {
+   "id": "C14",
+   "t": 765,
+   "cs": "PGT1217",
+   "text": "transfer at FL350",
+   "result": "ok"
+  },
+  {
+   "id": "C15",
+   "t": 790,
+   "cs": "THY412",
+   "text": "assume",
+   "result": "ok"
+  },
+  {
+   "id": "C16",
+   "t": 815,
+   "cs": "WZZ605",
+   "text": "climb FL360",
+   "result": "ok"
+  },
+  {
+   "id": "C17",
+   "t": 820,
+   "cs": "AUA50",
+   "text": "transfer at FL350",
+   "result": "ok"
+  },
+  {
+   "id": "C18",
+   "t": 840,
+   "cs": "RYR1399",
+   "text": "descend FL340",
+   "result": "ok"
+  },
+  {
+   "id": "C19",
+   "t": 945,
+   "cs": "THY2536",
+   "text": "transfer at FL350",
+   "result": "ok"
+  },
+  {
+   "id": "C20",
+   "t": 970,
+   "cs": "ELY2060",
+   "text": "assume",
+   "result": "ok"
+  },
+  {
+   "id": "C21",
+   "t": 1175,
+   "cs": "WZZ605",
+   "text": "transfer at FL360",
+   "result": "ok"
+  }
+ ],
+ "alerts": [
+  {
+   "id": "S1",
+   "a": "ROT344",
+   "b": "UAE1839",
+   "t": 1,
+   "predAt": 1,
+   "losAt": 181,
+   "end": 301,
+   "minNM": 0.08,
+   "minFt": 0,
+   "vminFt": 1000,
+   "ours": true,
+   "clearableAt": 1
+  },
+  {
+   "id": "S2",
+   "a": "THY2536",
+   "b": "WZZ605",
+   "t": 274,
+   "predAt": 274,
+   "losAt": 454,
+   "end": 496,
+   "minNM": 0.31,
+   "minFt": 0,
+   "vminFt": 1000,
+   "ours": true,
+   "clearableAt": 274
+  }
+ ],
+ "snapshots": [],
+ "remarks": ""
+}

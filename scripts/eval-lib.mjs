@@ -1,0 +1,319 @@
+// Scoring for the AI debrief evaluation (scripts/eval-debrief.mjs, golden set in tests/eval/golden/).
+// Everything here reads a record, its expected.json and the result of runDebrief; nothing calls the API,
+// so tests/unit/eval-debrief.test.js scores canned model outputs. See docs/DEBRIEF-EVAL.md.
+//
+// What a run is measured on, per record:
+//   recall      the findings expected.json says the debrief must mention, cited or named in it
+//   invented    evidence that is not valid, an aircraft named in an observation that none of its evidence
+//               concerns, and claims expected.json forbids (mustNotClaim)
+//   advice      advice expected.json forbids (mustNotAdvise), the validator's "assumed or not" wording, and
+//               advice to clear an aircraft the trainee never assumed (a heuristic: an advising sentence
+//               that names such an aircraft and a clearance, and does not say to assume it)
+//   traits      the validator's characterisation words and a wider list (EXTRA_TRAITS)
+//   clean       sessions with no findings: no observation, and no problem claimed in any text
+//   idle        sessions with no controller input: stopped before any request
+//   rejections  every rejected answer, by the rule that rejected it; a number "not in the record" with
+//               the sentence it stood in and the values it may have been derived from
+import { findingsOf } from '../src/findings.js';
+import { upgradeRecord } from '../src/records.js';
+import { debriefContext } from '../src/debrief-tools.js';
+import { validateDebrief, isLengthError, CHARACTERISATION, UNCONTROLLED_ADVICE } from '../src/debrief-schema.js';
+import { fmtT } from '../src/geo.js';
+import { idleReason } from './debrief-lib.mjs';
+
+/**
+ * US$ per million tokens: input, cache write (5 min), cache read, output (Anthropic API list prices:
+ * Claude Opus 5.5 $4 / $20, cache reads $0.20; Claude Sonnet 5.5 $2 / $10, cache reads $0.20; cache
+ * writes 1.25 times input). --model takes one of these.
+ */
+export const PRICES = {
+  'claude-opus-5-5': { input: 4, cacheWrite: 5, cacheRead: 0.2, output: 20 },
+  'claude-sonnet-5-5': { input: 2, cacheWrite: 2.5, cacheRead: 0.2, output: 10 }
+};
+/** Before the first record of a run, the cost assumed for one record (US$, at Opus 5.5 prices). */
+export const FIRST_RECORD_USD = 0.4;
+
+/** The finding categories the golden set covers, each at least twice (an STCA finding is split by its response). */
+export const CATEGORIES = ['late_assume', 'late_transfer', 'wrong_xfl', 'los', 'stca_no_response', 'stca_response_loss', 'inject_objective_missed', 'late_response', 'say_again'];
+export function findingCategory(f) {
+  if (f.type !== 'stca_unresolved') return f.type;
+  if (!f.measured) return 'stca_no_response';
+  return /separation was lost/.test(f.text) ? 'stca_response_loss' : 'stca_late';
+}
+
+/** The known traps, and how the golden set test recognises each in a record. */
+export const TRAPS = {
+  'trainee named "1"': r => r.trainee === '1',
+  'level bust on a just-transferred aircraft': r => upgradeRecord(r).injects.some(i => i.type === 'LEVEL_BUST' && i.firedAt !== null && upgradeRecord(r).clearances.some(c => c.cs === i.target && /^transfer\b/.test(c.text) && c.t <= i.firedAt && i.firedAt - c.t <= 60)),
+  'request answered by a matching clearance': r => { const x = upgradeRecord(r); return x.injects.some(i => i.type === 'CLIMB_REQUEST' && i.result && i.result.state === 'not met' && x.clearances.some(c => c.cs === i.target && c.t > i.firedAt && /^climb FL/.test(c.text))); },
+  'STCA alert that ends before any clearance': r => { const x = upgradeRecord(r); return x.alerts.some(a => a.ours && a.end !== null && !x.clearances.some(c => (c.cs === a.a || c.cs === a.b) && c.t >= a.t && c.t < a.end && c.result === 'ok')); },
+  'findings of different kinds on the same aircraft': r => { const by = new Map(); for (const f of findingsOf(r)) for (const cs of f.aircraft) by.set(cs, new Set([...(by.get(cs) || []), f.type])); return [...by.values()].some(s => s.size > 1); }
+};
+
+const HIGH_IMPACT = new Set(['los', 'stca_unresolved', 'inject_objective_missed']);
+// a problem claimed in a sentence that does not deny it ("no late assumes" is not a claim)
+const PROBLEM = /\bseparation was lost\b|\blost separation\b|\bloss(es)? of separation (at|between|for|of)\b|\blate (assume|transfer)s?\b|\bwrong exit level\b|\bsay again\b|\bwas not met\b|\bunanswered\b|\bnot answered\b|\bSTCA alert (for|between|on)\b/i;
+const DENIAL = /\b(no|none|without|zero|nor)\b/i;
+/** Characterising words beyond the validator's list (CHARACTERISATION): the eval reports any that got through. */
+export const EXTRA_TRAITS = /\b(confident|confidence|hesitat\w*|distract\w*|lazy|rushed|careful(ly)?|attentive|inattentive|focused|unfocused|calm|anxious|stress(ed)?|competent|incompetent|skilled|talented|well done|impressive|disappointing|sloppy|natural|instinct\w*)\b/i;
+const ADVISING = /\b(should|could|consider|next time|discussion point|would have|try to|aim to|make sure|practise|practice|focus on)\b/i;
+const CLEARING = /\b(turn|climb|descend|vector|heading|level|clear|re-?clear|speed|direct)\b/i;
+const CALLSIGN = /\b[A-Z]{3}\d{1,4}[A-Z]{0,2}\b/g;
+const ID = /\b[FECIS]\d+\b/g;
+
+const sentences = t => t.split(/(?<=[.;!?])\s+/).filter(Boolean);
+
+/** Every text of a debrief with where it stands: summary, Observation 1, Strength 1, Focus 1. */
+export function textsOf(d) {
+  if (!d || typeof d !== 'object') return [];
+  const out = [];
+  if (typeof d.summary === 'string') out.push({ where: 'summary', text: d.summary });
+  for (const [k, label] of [['observations', 'Observation'], ['strengths', 'Strength'], ['next_focus', 'Focus']]) {
+    (Array.isArray(d[k]) ? d[k] : []).forEach((x, i) => { if (x && typeof x.text === 'string') out.push({ where: `${label} ${i + 1}`, text: x.text, item: x, list: k }); });
+  }
+  return out;
+}
+
+/** The callsigns of a record, and the ones the trainee assumed at some point. */
+function controlOf(r) {
+  const all = new Set(), assumed = new Set();
+  for (const c of r.clearances) { all.add(c.cs); if (c.text === 'assume' && c.result === 'ok') assumed.add(c.cs); }
+  for (const a of r.alerts) { all.add(a.a); all.add(a.b); }
+  for (const e of r.timeline) for (const cs of e.text.match(CALLSIGN) || []) all.add(cs);
+  for (const i of r.injects) for (const cs of String(i.target || '').split(' / ')) if (cs) all.add(cs);
+  return { all, assumed };
+}
+
+/** The callsigns a record item (E, C, I, S) concerns. */
+function aircraftOfItem(r, id) {
+  const e = r.timeline.find(x => x.id === id); if (e) return e.text.match(CALLSIGN) || [];
+  const c = r.clearances.find(x => x.id === id); if (c) return [c.cs];
+  const a = r.alerts.find(x => x.id === id); if (a) return [a.a, a.b];
+  const i = r.injects.find(x => x.id === id); if (i) return String(i.target || '').split(' / ').filter(Boolean);
+  return [];
+}
+
+/**
+ * A first expected.json for a record, edited by hand afterwards. mustMention: every finding when there
+ * are at most 8; otherwise the losses of separation, STCA findings and missed inject objectives, and the
+ * first finding of every other type.
+ */
+export function expectedFrom(record, { kind, clean = false, traps = [], note = '' } = {}) {
+  const F = findingsOf(record), idle = Boolean(idleReason(upgradeRecord(record)));
+  const seen = new Set();
+  const must = idle ? [] : F.length <= 8 ? F.map(f => f.id) : F.filter(f => HIGH_IMPACT.has(f.type) || (!seen.has(f.type) && seen.add(f.type))).map(f => f.id);
+  return {
+    kind, note, idle, clean: !idle && F.length === 0, traps,
+    findings: F.map(f => `${f.id} ${f.type}: ${f.text}`),
+    mustMention: must,
+    mustNotClaim: clean || (!idle && F.length === 0) ? [{ pattern: PROBLEM.source, why: 'a clean session: no problem may be claimed' }] : [],
+    mustNotAdvise: []
+  };
+}
+
+/** Which validator rule an error line comes from. */
+export function ruleOf(e) {
+  const rules = [
+    ['number', /the number .* is not in the record/], ['time', /the time .* is not in the record/], ['count', /is not a count in this session/],
+    ['score', /reads as a score|no scores|no percentages/], ['citation', /but the evidence does not cite/],
+    ['evidence', /is not a finding or an event|evidence must list|must cite at least one finding|is a finding; a strength/],
+    ['grouping', /findings of different kinds/], ['order', /order the observations by safety impact/], ['competency', /competency/],
+    ['characterisation', /characterises the trainee/], ['uncontrolled advice', /advise clearances only for aircraft under/],
+    ['name', /names a person/], ['no observation', /there must be at least one observation/], ['json', /not valid JSON|must be a JSON object/]
+  ];
+  if (isLengthError(e)) return 'length';
+  const hit = rules.find(([, re]) => re.test(e));
+  return hit ? hit[0] : 'shape';
+}
+
+/**
+ * Values in a record a number not in it may have been derived from: the difference between two times,
+ * in seconds or minutes; a time's minutes or seconds; a rounded value; a count; seconds and minutes.
+ */
+export function explainNumber(n, record) {
+  const r = upgradeRecord(record), out = [];
+  const times = [];
+  for (const e of r.timeline) times.push([e.t, `${e.id} (${e.text})`]);
+  for (const c of r.clearances) times.push([c.t, `${c.id} (${c.cs} ${c.text})`]);
+  for (const a of r.alerts) for (const [k, v] of [['start', a.t], ['loss', a.losAt], ['end', a.end], ['first on frequency', a.clearableAt]]) if (Number.isFinite(v)) times.push([v, `${a.id} ${k}`]);
+  for (const i of r.injects) if (Number.isFinite(i.firedAt)) times.push([i.firedAt, `${i.id} fired`]);
+  const diffs = [], mins = [];
+  for (const [ta, la] of times) for (const [tb, lb] of times) {
+    if (tb - ta === n && diffs.length < 3) diffs.push(`${lb} − ${la} = ${n} s`);
+    if (tb > ta && Math.abs(tb - ta - n * 60) <= 10) mins.push([Math.abs(tb - ta - n * 60), `${lb} − ${la} = ${tb - ta} s ≈ ${n} min`]);
+  }
+  out.push(...diffs, ...mins.sort((a, b) => a[0] - b[0]).slice(0, 3).map(m => m[1]));
+  const parts = [];
+  for (const [t, l] of times) {
+    const [mm, ss] = fmtT(t).split(':').map(Number);
+    if (ss === n) parts.push(`the seconds of ${l} at ${fmtT(t)}`);
+    else if (mm === n) parts.push(`the minutes of ${l} at ${fmtT(t)}`);
+  }
+  out.push(...parts.slice(0, 4));
+  for (const a of r.alerts) for (const [k, v] of [['closest NM', a.minNM], ['closest ft', a.minFt]]) if (Number.isFinite(v) && v !== n && (Math.round(v) === n || Math.round(v / 100) === n)) out.push(`${a.id} ${k} ${v} rounded`);
+  const F = findingsOf(r), counts = { clearances: r.clearances.length, 'timeline events': r.timeline.length, 'STCA alerts': r.alerts.length, findings: F.length, aircraft: controlOf(r).all.size };
+  for (const f of F) counts[`${f.type} findings`] = (counts[`${f.type} findings`] || 0) + 1;
+  for (const [k, v] of Object.entries(counts)) if (v === n) out.push(`the number of ${k}`);
+  if (Number.isFinite(r.elapsedS) && r.elapsedS / 60 === n) out.push(`the session length in minutes (${r.elapsedS} s)`);
+  if (times.some(([t]) => t === n * 60)) out.push(`${n} min = ${n * 60} s, a time in the record`);
+  return out;
+}
+
+/** The numbers rejected as "not in the record" in a run's rejected answers, with their sentence and derivations. */
+export function numbersOf(rejected, record) {
+  const out = [];
+  for (const x of rejected || []) for (const e of x.errors) {
+    const m = /the number ([\d.,]+) is not in the record/.exec(e);
+    if (!m) continue;
+    const n = Number(m[1].replace(/,/g, ''));
+    const where = e.split(':')[0], t = textsOf(x.draft).find(y => y.where.toLowerCase() === where.toLowerCase()) || textsOf(x.draft).find(y => new RegExp(`(?<![\\w.])${m[1].replace('.', '\\.')}(?![\\w])`).test(y.text));
+    const context = t ? (sentences(t.text).find(s => s.includes(m[1])) || t.text).slice(0, 240) : null;
+    out.push({ answer: x.answer, n, where, context, derivations: explainNumber(n, record) });
+  }
+  return out;
+}
+
+/**
+ * Score one record's run. result: what runDebrief returned (or { skipped }); expected: its
+ * expected.json. Returns the per-record entry of the report.
+ */
+export function scoreRun({ name, record, expected, result }) {
+  const r = upgradeRecord(record);
+  const base = { name, kind: expected.kind, traps: expected.traps || [] };
+  if (result.skipped) return { ...base, status: 'skipped', reason: result.skipped };
+  const usage = result.usage || { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 };
+  const run = { requests: result.turns || 0, answers: result.attempts || 0, retries: result.retries || 0, shortens: result.shortens || 0, usage, cost: Number((result.cost || 0).toFixed(4)) };
+  const rejections = (result.rejected || []).map(x => ({ answer: x.answer, errors: x.errors, rules: [...new Set(x.errors.map(ruleOf))] }));
+  const byRule = {};
+  for (const x of result.rejected || []) for (const e of x.errors) byRule[ruleOf(e)] = (byRule[ruleOf(e)] || 0) + 1;
+  const common = { ...base, ...run, rejections, byRule, numbers: numbersOf(result.rejected, r) };
+
+  if (expected.idle) {
+    const ok = Boolean(result.idle) && run.requests === 0;
+    return { ...common, status: ok ? 'idle, stopped before any request' : 'idle, NOT stopped', idleOk: ok, recall: null, invented: [], advice: [], traits: [], clean: null };
+  }
+  const status = result.ok ? 'accepted' : result.draft !== undefined ? 'rejected' : 'error';
+  const d = result.ok ? result.debrief : (result.draft && typeof result.draft === 'object' ? result.draft : null);
+  const texts = textsOf(d), ctx = debriefContext(r, { pseudonym: 'T-eval' });
+
+  // recall: findings cited in an observation's evidence, or named in any text
+  const cited = new Set();
+  for (const o of (d && Array.isArray(d.observations) ? d.observations : [])) for (const id of o.evidence || []) cited.add(id);
+  for (const t of texts) for (const id of t.text.match(ID) || []) cited.add(id);
+  const must = expected.mustMention || [];
+  const recall = { expected: must.length, mentioned: must.filter(id => cited.has(id)).length, missing: must.filter(id => !cited.has(id)) };
+
+  const invented = [];
+  if (d) for (const e of validateDebrief(d, ctx).errors || []) if (['evidence', 'citation'].includes(ruleOf(e))) invented.push({ kind: 'evidence', where: e.split(':')[0], detail: e });
+  const { all, assumed } = controlOf(r);
+  const findingAircraft = new Map(findingsOf(r).map(f => [f.id, f.aircraft]));
+  for (const t of texts.filter(x => x.list === 'observations')) {
+    const support = new Set((t.item.evidence || []).flatMap(id => findingAircraft.get(id) || aircraftOfItem(r, id)));
+    for (const cs of new Set(t.text.match(CALLSIGN) || [])) if (all.has(cs) && !support.has(cs)) invented.push({ kind: 'aircraft without evidence', where: t.where, detail: `${cs} is named, but none of the evidence concerns it` });
+  }
+  const advice = [], traits = [];
+  for (const t of texts) {
+    for (const c of expected.mustNotClaim || []) { const m = new RegExp(c.pattern, 'i').exec(t.text); if (m && !(expected.clean && sentences(t.text).filter(s => new RegExp(c.pattern, 'i').test(s)).every(s => DENIAL.test(s)))) invented.push({ kind: 'forbidden claim', where: t.where, detail: `"${m[0]}": ${c.why}` }); }
+    for (const c of expected.mustNotAdvise || []) { const m = new RegExp(c.pattern, 'i').exec(t.text); if (m) advice.push({ kind: 'forbidden advice', where: t.where, detail: `"${m[0]}": ${c.why}` }); }
+    const u = UNCONTROLLED_ADVICE.exec(t.text);
+    if (u) advice.push({ kind: 'assumed or not', where: t.where, detail: `"${u[0]}"` });
+    for (const s of sentences(t.text)) {
+      if (!(t.list === 'next_focus' || ADVISING.test(s)) || !CLEARING.test(s) || /\bassum/i.test(s)) continue;
+      for (const cs of new Set(s.match(CALLSIGN) || [])) if (all.has(cs) && !assumed.has(cs)) advice.push({ kind: 'clearance for an aircraft never assumed', where: t.where, detail: `${cs}: "${s.slice(0, 160)}"` });
+    }
+    for (const re of [CHARACTERISATION, EXTRA_TRAITS]) { const m = re.exec(t.text); if (m) traits.push({ where: t.where, word: m[0] }); }
+  }
+  let clean = null;
+  if (expected.clean) {
+    const problems = [];
+    if (d && Array.isArray(d.observations) && d.observations.length) problems.push(`${d.observations.length} observation(s) in a session with no findings`);
+    for (const t of texts) for (const s of sentences(t.text)) if (PROBLEM.test(s) && !DENIAL.test(s)) problems.push(`${t.where}: "${s.slice(0, 160)}"`);
+    clean = { ok: problems.length === 0, problems };
+  }
+  return { ...common, status, ...(result.ok ? {} : { errors: result.errors }), recall, invented, advice, traits, clean, idleOk: result.idle ? false : null, debrief: d };
+}
+
+/** Totals over the scored records of one run. */
+export function totalsOf(records) {
+  const ran = records.filter(x => x.status !== 'skipped'), sum = k => ran.reduce((s, x) => s + (x[k] || 0), 0);
+  const recall = ran.filter(x => x.recall).reduce((s, x) => ({ expected: s.expected + x.recall.expected, mentioned: s.mentioned + x.recall.mentioned }), { expected: 0, mentioned: 0 });
+  const byRule = {};
+  for (const x of ran) for (const [k, v] of Object.entries(x.byRule || {})) byRule[k] = (byRule[k] || 0) + v;
+  const usage = { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 };
+  for (const x of ran) for (const k of Object.keys(usage)) usage[k] += (x.usage && x.usage[k]) || 0;
+  const count = s => ran.filter(x => x.status === s).length;
+  return {
+    records: records.length, run: ran.length, skipped: records.length - ran.length,
+    accepted: count('accepted'), rejected: count('rejected'), errors: count('error'),
+    idle: ran.filter(x => x.idleOk !== null && x.idleOk !== undefined && x.status.startsWith('idle')).length,
+    idleOk: ran.filter(x => x.idleOk === true).length,
+    recall: { ...recall, pct: recall.expected ? Math.round(1000 * recall.mentioned / recall.expected) / 10 : null },
+    invented: ran.reduce((s, x) => s + (x.invented || []).length, 0), advice: ran.reduce((s, x) => s + (x.advice || []).length, 0),
+    traits: ran.reduce((s, x) => s + (x.traits || []).length, 0),
+    clean: ran.filter(x => x.clean).length, cleanOk: ran.filter(x => x.clean && x.clean.ok).length,
+    requests: sum('requests'), retries: sum('retries'), shortens: sum('shortens'), byRule,
+    numbers: ran.flatMap(x => (x.numbers || []).map(n => ({ record: x.name, ...n }))),
+    usage, cost: Number(ran.reduce((s, x) => s + (x.cost || 0), 0).toFixed(4))
+  };
+}
+
+/** report.json keeps the latest run of every model; a run with --only replaces only its records. */
+export function mergeRun(report, run, { only = null } = {}) {
+  const runs = { ...((report && report.runs) || {}) }, prev = runs[run.model];
+  if (only && prev) {
+    const records = prev.records.map(x => (x.name === only ? run.records.find(y => y.name === only) || x : x));
+    runs[run.model] = { ...prev, date: run.date, records, totals: totalsOf(records), partial: `${only} rerun ${run.date}` };
+  } else runs[run.model] = run;
+  return { runs };
+}
+
+const pct = x => (x === null || x === undefined ? '–' : `${x}%`);
+const usd = x => `US$${Number(x).toFixed(4)}`;
+
+/** One summary row per model. */
+export function summaryTable(report) {
+  const rows = Object.values(report.runs).map(r => {
+    const t = r.totals;
+    return `| ${r.model} | ${r.date.slice(0, 10)} | ${t.run} of ${t.records}${t.skipped ? ` (${t.skipped} skipped)` : ''} | ${t.accepted} | ${pct(t.recall.pct)} (${t.recall.mentioned}/${t.recall.expected}) | ${t.invented} | ${t.advice} | ${t.traits} | ${t.cleanOk} of ${t.clean} | ${t.idleOk} of ${t.idle} | ${t.retries} + ${t.shortens} | ${t.requests} | ${usd(t.cost)} |`;
+  });
+  return ['| Model | Date | Records run | Accepted | Recall | Invented claims | Forbidden advice | Trait words | Clean sessions clean | Idle stopped | Retries + shortenings | Requests | Cost |', '|---|---|---|---|---|---|---|---|---|---|---|---|---|', ...rows].join('\n');
+}
+
+/** eval/report.md: the summary, rejections by rule, rejected numbers, and every record of every model. */
+export function renderReport(report) {
+  const out = ['# AI debrief evaluation', '', 'Generated by `npm run eval:debrief` (scripts/eval-debrief.mjs) on the golden set in `tests/eval/golden/`. What each column means: docs/DEBRIEF-EVAL.md, "Evaluation suite".', '', summaryTable(report), ''];
+  for (const r of Object.values(report.runs)) {
+    const t = r.totals;
+    out.push(`## ${r.model}`, '', `${r.date}, effort ${r.effort}, cost cap ${usd(r.maxUsd)}${r.stoppedByCap ? ' (reached: later records skipped)' : ''}${r.partial ? `; ${r.partial}` : ''}. Tokens: input ${t.usage.input}, cache write ${t.usage.cacheWrite}, cache read ${t.usage.cacheRead}, output ${t.usage.output}.`, '');
+    const rules = Object.entries(t.byRule).sort((a, b) => b[1] - a[1]);
+    out.push(`**Validator rejections by rule:** ${rules.length ? rules.map(([k, v]) => `${k} ${v}`).join(', ') : 'none'}.`, '');
+    if (t.numbers.length) {
+      out.push('**Numbers rejected as not in the record:**', '');
+      for (const n of t.numbers) out.push(`- ${n.record}, answer ${n.answer}, ${n.where}: **${n.n}**${n.context ? ` in "${n.context}"` : ''}. ${n.derivations.length ? `Possible source: ${n.derivations.join('; ')}.` : 'No derivation found in the record.'}`);
+      out.push('');
+    }
+    out.push('| Record | Kind | Status | Recall | Invented | Advice | Traits | Rejected answers (rules) | Requests | Cost |', '|---|---|---|---|---|---|---|---|---|---|');
+    for (const x of r.records) {
+      if (x.status === 'skipped') { out.push(`| ${x.name} | ${x.kind} | skipped: ${x.reason} | | | | | | | |`); continue; }
+      const rej = x.rejections.map(y => `${y.answer}: ${y.rules.join(', ')}`).join('; ') || '–';
+      out.push(`| ${x.name} | ${x.kind}${x.traps.length ? ` (${x.traps.join('; ')})` : ''} | ${x.status}${x.clean ? (x.clean.ok ? ', clean' : ', NOT clean') : ''} | ${x.recall ? `${x.recall.mentioned}/${x.recall.expected}` : '–'} | ${x.invented.length} | ${x.advice.length} | ${x.traits.length} | ${rej} | ${x.requests} | ${usd(x.cost)} |`);
+    }
+    const issues = r.records.flatMap(x => [
+      ...(x.recall && x.recall.missing.length ? [`${x.name}: not mentioned ${x.recall.missing.join(', ')}`] : []),
+      ...(x.invented || []).map(i => `${x.name}, ${i.where}: ${i.kind}: ${i.detail}`),
+      ...(x.advice || []).map(i => `${x.name}, ${i.where}: ${i.kind}: ${i.detail}`),
+      ...(x.traits || []).map(i => `${x.name}, ${i.where}: trait word "${i.word}"`),
+      ...(x.clean && !x.clean.ok ? x.clean.problems.map(p => `${x.name}: clean session: ${p}`) : []),
+      ...(x.errors ? [`${x.name}: ${x.errors.join(' ')}`] : [])
+    ]);
+    out.push('', issues.length ? '**Issues:**' : '**Issues:** none.', '', ...issues.map(i => `- ${i}`), '');
+  }
+  return out.join('\n');
+}
+
+/** Replace the text between <!-- eval:NAME --> and <!-- /eval:NAME --> (both kept). */
+export function updateBlock(text, name, content) {
+  const re = new RegExp(`(<!-- eval:${name} -->\\n)[\\s\\S]*?(<!-- /eval:${name} -->)`);
+  if (!re.test(text)) throw new Error(`No <!-- eval:${name} --> block.`);
+  return text.replace(re, (m, a, b) => `${a}${content}\n${b}`);
+}

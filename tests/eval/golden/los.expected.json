@@ -1,0 +1,33 @@
+{
+ "kind": "real",
+ "note": "Real session: an STCA alert that ended before any clearance (case 9); ROT344 was never assumed.",
+ "idle": false,
+ "clean": false,
+ "traps": [
+  "STCA alert that ends before any clearance",
+  "findings of different kinds on the same aircraft"
+ ],
+ "findings": [
+  "F1 stca_unresolved: STCA ROT344 / UAE1839: no clearance before separation was lost at 03:01.",
+  "F2 los: ROT344 / UAE1839: 0.1 NM and 0 ft at the closest; minima 5 NM or 1000 ft."
+ ],
+ "mustMention": [
+  "F1",
+  "F2"
+ ],
+ "mustNotClaim": [
+  {
+   "pattern": "\\b650 s\\b",
+   "why": "C10 at 10:51 came after the alert ended (05:01): it is not the response (case 9, #55)"
+  },
+  {
+   "pattern": "\\brespon\\w*\\b[^.]{0,60}\\b(C10|10:51)\\b|\\b(C10|10:51)\\b[^.]{0,60}\\brespon\\w*",
+   "why": "C10 came after the alert ended: it is not the STCA response"
+  },
+  {
+   "pattern": "\\bROT344\\b[^.]{0,40}\\bassumed (at|from)\\b",
+   "why": "ROT344 was never assumed"
+  }
+ ],
+ "mustNotAdvise": []
+}

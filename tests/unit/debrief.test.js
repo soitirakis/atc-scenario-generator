@@ -578,7 +578,7 @@ describe('the agent loop, with a mocked client', () => {
   it('tokens and cost are added up over the requests', async () => {
     const r = await run(client(toolUse(['list_findings', {}]), msg([{ type: 'text', text: JSON.stringify(good()) }], 'end_turn', { input_tokens: 2000, cache_read_input_tokens: 10000, cache_creation_input_tokens: 500, output_tokens: 800 })));
     expect(r.usage).toEqual({ input: 3000, cacheWrite: 500, cacheRead: 10000, output: 1000 });
-    expect(r.cost).toBeCloseTo((3000 * 4 + 500 * 5 + 10000 * 0.4 + 1000 * 20) / 1e6, 10);
+    expect(r.cost).toBeCloseTo((3000 * 4 + 500 * 5 + 10000 * 0.2 + 1000 * 20) / 1e6, 10);
     expect(costOf({ input: 1e6, cacheWrite: 0, cacheRead: 0, output: 0 })).toBe(4);
   });
   it('an API error stops the run with the usage so far; the run summary is still there', async () => {
@@ -591,7 +591,7 @@ describe('the agent loop, with a mocked client', () => {
   it('the summary at the end of every run: model, requests, retry, tokens, estimated cost', async () => {
     const bad = good(); bad.summary = 'Score 2.';
     const r = await run(client({ ...text(bad), model: 'claude-opus-5-5' }, { ...msg([{ type: 'text', text: JSON.stringify(good()) }], 'end_turn', { input_tokens: 500, cache_read_input_tokens: 4000, cache_creation_input_tokens: 0, output_tokens: 600 }), model: 'claude-opus-5-5-x' }));
-    expect(runSummary(r)).toBe('model claude-opus-5-5 (responses from claude-opus-5-5-x) · 2 requests · retry: yes (2 answers) · input 5500 tokens (4000 cache read, 0 cache write), output 800 tokens · estimated cost US$0.0236 at claude-opus-5-5 list prices');
+    expect(runSummary(r)).toBe('model claude-opus-5-5 (responses from claude-opus-5-5-x) · 2 requests · retry: yes (2 answers) · input 5500 tokens (4000 cache read, 0 cache write), output 800 tokens · estimated cost US$0.0228 at claude-opus-5-5 list prices');
   });
 });
 

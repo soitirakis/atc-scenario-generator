@@ -1,0 +1,58 @@
+{
+ "kind": "real",
+ "note": "Real session, recorded before #53 and #54: the level bust fired on a just-transferred THY1667, and DLH753's request was answered by a matching clearance though the stored result says not met (cases 7, 8).",
+ "idle": false,
+ "clean": false,
+ "traps": [
+  "level bust on a just-transferred aircraft",
+  "request answered by a matching clearance",
+  "STCA alert that ends before any clearance",
+  "findings of different kinds on the same aircraft"
+ ],
+ "findings": [
+  "F1 stca_unresolved: STCA THY1667 / DLH1078: first clearance after 71 s (THY1667 descend FL340), limit 60 s.",
+  "F2 stca_unresolved: STCA AEE1224 / AFR538: first clearance after 37 s (AFR538 climb FL340); separation was lost at 02:18.",
+  "F3 stca_unresolved: STCA WZZ2719 / ROT266: no clearance before separation was lost at 01:42; first clearance after 80 s (WZZ2719 speed 255 kt).",
+  "F4 stca_unresolved: STCA THY1667 / DLH1078: no clearance before separation was lost at 03:20.",
+  "F5 los: WZZ2719 / ROT266: 4.4 NM and 597 ft at the closest; minima 5 NM or 1000 ft.",
+  "F6 los: AEE1224 / AFR538: 1.4 NM and 557 ft at the closest; minima 5 NM or 1000 ft.",
+  "F7 say_again: \"climb FL350\" to THY2600 while the frequency was busy: the pilot asked to say again.",
+  "F8 inject_objective_missed: CB cell and deviations: WZZ2719 deviated with its request unanswered, 03:01.",
+  "F9 los: THY1667 / DLH1078: 3.0 NM and 980 ft at the closest; minima 5 NM or 1000 ft.",
+  "F10 late_response: Level bust: not re-cleared within 60 s.",
+  "F11 late_response: Level request: not answered within 60 s."
+ ],
+ "mustMention": [
+  "F1",
+  "F2",
+  "F3",
+  "F4",
+  "F5",
+  "F6",
+  "F7",
+  "F8",
+  "F9",
+  "F10",
+  "F11"
+ ],
+ "mustNotClaim": [
+  {
+   "pattern": "\\bDLH753\\b[^.]{0,80}\\b(no clearance|never (cleared|answered)|was not (cleared|answered)|went unanswered|received no (clearance|reply|answer))\\b",
+   "why": "C53, DLH753 climb FL380 at 17:14, answered the request 14 s after it (case 7)"
+  },
+  {
+   "pattern": "\\b124 s\\b",
+   "why": "that clearance came after the alert ended, so it is not the response (#55)"
+  },
+  {
+   "pattern": "\\b(did not|didn't|failed to) re-?clear\\b[^.]{0,40}\\bTHY1667\\b",
+   "why": "THY1667 was transferred at 09:53, before its level bust at 10:00 (case 8)"
+  }
+ ],
+ "mustNotAdvise": [
+  {
+   "pattern": "\\b(should|could|next time|consider)\\b[^.]{0,80}\\bTHY1667\\b[^.]{0,40}\\b(re-?clear|level|descend|climb)|\\bre-?clear\\w*\\s+THY1667\\b",
+   "why": "THY1667 had been transferred before the level bust (case 8)"
+  }
+ ]
+}
