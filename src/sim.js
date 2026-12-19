@@ -84,7 +84,7 @@ export const GRADING = {
   LEVEL_BUST: { reclearS: 60, text: 'Level re-cleared within 60 s' },
   RADIO_FAILURE: { lateralNM: 5, verticalFt: 1000, text: 'No aircraft within 5 NM / 1000 ft of the 7600 track while it is silent' },
   EMERGENCY_DESCENT: { ackS: 30, untilFL: 100, text: 'Acknowledged within 30 s, and no STCA with it in the descent to FL100' },
-  WEATHER_CELL: { windowS: 600, text: 'Every deviation request answered before the aircraft deviates on its own (10 min)' },
+  WEATHER_CELL: { windowS: 600, text: 'Every deviation request from your aircraft near the cell answered before the aircraft deviates on its own (10 min); the cell is placed ahead of one flight, but any of them may ask' },
   MILITARY_TSA: { windowS: 600, text: 'None of your aircraft inside the active military area within its vertical limits (10 min after activation)' },
   POPUP_TRAFFIC: { windowS: 180, text: 'No STCA involving it in its first 3 min' },
   CLIMB_REQUEST: { answerS: 60, text: 'Answered within 60 s' },
@@ -1116,8 +1116,10 @@ export class Sim {
       }
       case 'WEATHER_CELL': {
         const cell = g.cell, dev = cell.selfDevs[0], miss = cell.missed[0];
-        if (dev) return fail(dev.t - t0, `${dev.cs} deviated with its request unanswered, ${clock(dev.t)}`);
-        if (miss) return fail(miss.t - t0, `${miss.cs} deviation request not answered, ${clock(miss.t)}`);
+        // the inject names the flight the cell was placed ahead of; a request from another aircraft says so
+        const notTarget = cs => (cs !== inj.target ? `; the cell is ahead of ${inj.target}, and requests from any of your aircraft count` : '');
+        if (dev) return fail(dev.t - t0, `${dev.cs} deviated with its request unanswered, ${clock(dev.t)}${notTarget(dev.cs)}`);
+        if (miss) return fail(miss.t - t0, `${miss.cs} deviation request not answered, ${clock(miss.t)}${notTarget(miss.cs)}`);
         if (el >= L.windowS) {
           const n = cell.answers.length, slow = n ? Math.max(...cell.answers) : null;
           return met(slow, n ? `${n} deviation request${n > 1 ? 's' : ''} answered, slowest ${slow} s` : 'no deviation requests to answer');
