@@ -34,7 +34,7 @@ Use only numbers that appear in what you read: times, measured values, limits, l
 
 Observations describe what happened: times, clearances, levels, distances. Never characterise the trainee ("loses the picture", "struggled", "careless", "excellent"): judgements are for the instructor. The objective in the overview is what the instructor set out to train, not something that happened.
 
-Write at most ${DEBRIEF_LIMITS.observations} observations, ordered by safety impact: losses of separation first, then STCA alerts, then the rest. Every observation cites at least one finding id (F...) plus any timeline event (E), clearance (C), inject (I) or STCA alert (S) ids it rests on; every id written in its text must be in its evidence, so do not mention a finding in passing without citing it, and names the competency of one of the findings it cites. Group findings in one observation only when they are of the same kind (the same finding type and, for inject findings, the same kind of inject) or concern the same aircraft as one chain of events, such as the STCA alert and the loss of separation of one pair. Never present findings of different kinds as if they were one: a level bust is not a request. Strengths cite the events, clearances or injects that went well, never a finding. next_focus names one to three competencies to work on next, from: ${OBSERVED_COMPETENCIES.join(', ')}. If the session has no findings, say so and keep the observations empty.
+Write at most ${DEBRIEF_LIMITS.observations} observations, ordered by safety impact: losses of separation first, then STCA alerts, then the rest. Every observation cites at least one finding id (F...) plus any timeline event (E), clearance (C), inject (I) or STCA alert (S) ids it rests on; every id written in its text must be in its evidence, so do not mention a finding in passing without citing it, and names the competency of one of the findings it cites. Group findings in one observation only when they are of the same kind (the same finding type and, for inject findings, the same kind of inject) or concern the same aircraft as one chain of events, such as the STCA alert and the loss of separation of one pair. Never present findings of different kinds as if they were one: a level bust is not a request. Advise a clearance only for an aircraft under the trainee's control at that time: get_aircraft gives when it was assumed and transferred (control). For an aircraft the trainee never assumed, the advice is to assume it first; never advise acting on an aircraft "assumed or not". Strengths cite the events, clearances or injects that went well, never a finding. next_focus names one to three competencies to work on next, from: ${OBSERVED_COMPETENCIES.join(', ')}. If the session has no findings, say so and keep the observations empty.
 
 Lengths, in characters including spaces; an answer over any of them is rejected:
 - summary: at most ${DEBRIEF_LIMITS.summaryChars} characters (a few sentences);
@@ -70,6 +70,16 @@ export function pseudonymOf(trainee, salt) {
   if (!salt) throw new Error('pseudonymOf needs a salt (debriefSalt).');
   const key = String(trainee || '').trim().replace(/\s+/g, ' ').toLowerCase();
   return key ? `T-${createHash('sha256').update(`${salt}\n${key}`).digest('hex').slice(0, 8)}` : 'T-unnamed';
+}
+
+/**
+ * Why a record is not worth a debrief, or null: a session with no controller input (no clearance,
+ * assume, transfer or reply in the record) has nothing for the model to explain beyond the findings,
+ * which the app already lists (busy.json: 0 commands, 17 findings). Checked before any API call.
+ */
+export function idleReason(record) {
+  if (record.clearances.length) return null;
+  return 'No controller input in this session: the record has no clearances, assumes, transfers or replies, so there is nothing to debrief beyond the findings the app already lists. Nothing was sent.';
 }
 
 /** US$ for a usage total, at DEBRIEF.price. */
@@ -113,6 +123,8 @@ export function runSummary(r) {
  *   each response), attempts, turns, usage: { input, cacheWrite, cacheRead, output }, cost }
  */
 export async function runDebrief({ client, record, pseudonym, config = DEBRIEF, log = () => {} }) {
+  const idle = idleReason(record);
+  if (idle) return { ok: false, idle: true, errors: [idle], model: config.model, served: [], attempts: 0, turns: 0, retries: 0, shortens: 0, rejected: [], usage: { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 }, cost: 0 };
   const ctx = debriefContext(record, { pseudonym });
   const messages = [{ role: 'user', content: `Session overview (JSON):\n${JSON.stringify(ctx.overview, null, 1)}\n\nDraft the debrief.` }];
   const usage = { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 }, served = [];

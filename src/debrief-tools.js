@@ -20,7 +20,7 @@ export const DEBRIEF_TOOLS = [
   tool('list_findings', 'Every finding of the session: id (F1...), time, type, aircraft, measured value against the limit, competency, a sentence, and the record ids it rests on (E timeline events, C clearances, I injects, S STCA alerts).'),
   tool('get_events', 'Timeline events (E...) between two session times, in seconds from the start, both included.', { from: { type: 'integer', description: 'Seconds from the start' }, to: { type: 'integer', description: 'Seconds from the start' } }),
   tool('get_clearances', 'Every clearance and controller action for one aircraft (C...), with the time and how it ended (ok, blocked on a busy frequency, no reply, unable, say again).', { callsign: CALLSIGN }),
-  tool('get_aircraft', 'What the record holds about one aircraft: the timeline events, clearances, STCA alerts (with the response time, when it starts counting and when either aircraft was first on the trainee\'s frequency), injects and findings that name it.', { callsign: CALLSIGN }),
+  tool('get_aircraft', 'What the record holds about one aircraft: whether and when the trainee assumed and transferred it (control), the timeline events, clearances, STCA alerts (with the response time, when it starts counting and when either aircraft was first on the trainee\'s frequency), injects and findings that name it.', { callsign: CALLSIGN }),
   tool('get_grading', 'One inject (I1, I2, ...): type, when it fired, the aircraft or area, its objective from the grading rules, the result and the reason, and the timeline events about it.', { inject: { type: 'string', description: 'Inject id, e.g. I2' } })
 ];
 
@@ -109,7 +109,15 @@ export function debriefContext(record, { pseudonym }) {
       const ev = r.timeline.filter(mentions(callsign)), cl = r.clearances.filter(c => c.cs === callsign), al = r.alerts.filter(a => a.a === callsign || a.b === callsign);
       const inj = r.injects.filter(i => String(i.target || '').split(' / ').includes(callsign)), fs = findings.filter(f => f.aircraft.includes(callsign));
       if (!ev.length && !cl.length && !al.length && !inj.length && !fs.length) return { error: `${callsign} is not in this record.` };
-      return { callsign, events: ev.map(event), clearances: cl.map(clearance), stca_alerts: al.map(a => alert(a, callsign)), injects: inj.map(i => i.id), findings: fs.map(f => f.id) };
+      // control, from the record's clearances: no aircraft starts a session assumed (it starts pending), and
+      // every assume is in the clearance log, so an aircraft with no assume was never under control
+      const ok = cl.filter(c => c.result === 'ok'), as = ok.find(c => c.text === 'assume'), xf = ok.find(c => /^transfer\b/.test(c.text));
+      const control = {
+        assumed: as ? at(as.t) : null, transferred: xf ? at(xf.t) : null,
+        note: as ? `under the trainee's control from ${at(as.t)} ${xf && xf.t > as.t ? `until the transfer at ${at(xf.t)}` : 'to the end of the session'}`
+          : 'never assumed by the trainee in this record: advice is to assume it first, then clear it'
+      };
+      return { callsign, control, events: ev.map(event), clearances: cl.map(clearance), stca_alerts: al.map(a => alert(a, callsign)), injects: inj.map(i => i.id), findings: fs.map(f => f.id) };
     },
     get_grading: ({ inject }) => {
       const i = r.injects.find(x => x.id === inject);
@@ -132,6 +140,16 @@ export function debriefContext(record, { pseudonym }) {
   // competency, findings of a type out of all findings
   const all = JSON.stringify([overview, TOOLS.list_findings(), r.timeline, r.clearances, r.alerts, r.alerts.map(a => alert(a, a.a)), r.injects, r.injects.map(i => GRADING[i.type].text)]);
   const numbers = new Set((all.match(/\d+(?:\.\d+)?/g) || []).map(normNumber));
+  // session times (mm:ss) the tools can show: every time in the record's events, clearances, alerts and
+  // injects (they hold seconds; the tools print fmtT), and any written out in the overview or findings.
+  // A time is checked whole: "06:26" is C6's time, not the numbers 06 and 26.
+  const times = new Set(all.match(/\b\d{2,}:\d{2}\b/g) || []);
+  const TIME_KEYS = /^(t|firedAt|predAt|losAt|end|clearableAt|answeredAt|elapsedS)$/;
+  const walk = v => {
+    if (Array.isArray(v)) v.forEach(walk);
+    else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) (TIME_KEYS.test(k) && Number.isFinite(x) ? times.add(fmtT(x)) : walk(x));
+  };
+  walk([r.timeline, r.clearances, r.alerts, r.injects, { elapsedS: r.elapsedS }]);
   const pairs = new Set(), pair = (n, m) => { if (m > 0 && n <= m) pairs.add(`${n}/${m}`); };
   const st = r.stats, graded = r.injects.filter(i => i.result && i.result.state !== 'pending');
   pair(st.reqAnswered, st.reqs); pair(st.injectsFired, st.injectsTotal);
@@ -149,5 +167,5 @@ export function debriefContext(record, { pseudonym }) {
     return [f.id, { type: f.type, label: f.label, kind: inj ? `${f.type}:${injectType(inj)}` : f.type, what: inj ? `${f.label.toLowerCase()}, ${String(TYPES[injectType(inj)]).toLowerCase()}` : f.label.toLowerCase(), aircraft: f.aircraft }];
   }));
 
-  return { overview, run, numbers, pairs, ids, findingIds: new Set(findings.map(f => f.id)), findingCompetency: new Map(findings.map(f => [f.id, f.competency])), findingInfo, names, pseudonym };
+  return { overview, run, numbers, times, pairs, ids, findingIds: new Set(findings.map(f => f.id)), findingCompetency: new Map(findings.map(f => [f.id, f.competency])), findingInfo, names, pseudonym };
 }

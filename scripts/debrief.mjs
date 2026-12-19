@@ -12,7 +12,8 @@
 // talks to the API: the web app has no AI debrief. The model is pinned in DEBRIEF
 // (scripts/debrief-lib.mjs). The trainee's pseudonym uses DEBRIEF_SALT, or a random salt kept in
 // .debrief-salt (created on first run, gitignored). See README "AI debrief (optional)".
-// Every run ends with one line on stderr: model, retry, tokens and the estimated cost.
+// Every run ends with one line on stderr: model, retry, tokens and the estimated cost. A session with
+// no controller input stops first (exit 3), before anything is sent.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,6 +39,8 @@ try {
   const countries = Object.fromEntries(COUNTRIES.filter(c => !c.planned).map(c => [c.code, loadCountry(c.data)]));
   const v = validateRecord(j, countries);
   if (!v.ok) fail(`${file} is not a valid session record:\n- ${v.errors.join('\n- ')}`);
+  const idle = lib.idleReason(v.record);
+  if (idle) fail(`${file}: ${idle}`, 3); // before the key, the salt and any API call
   if (!dry && !process.env.ANTHROPIC_API_KEY) fail('ANTHROPIC_API_KEY is not set, so nothing was sent. Set it in this shell (export ANTHROPIC_API_KEY=...) and run again, or add --dry-run to see what would be sent.');
 
   let salt;

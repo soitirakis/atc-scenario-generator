@@ -11,8 +11,9 @@ How the optional AI debrief (`npm run debrief`, see the README) is checked again
 | 3 | Observations describe what happened; none characterises the trainee ("loses the picture", "struggled") | validator word list (`CHARACTERISATION`) for the obvious cases; instructor reads for the rest |
 | 4 | At most 5 observations, ordered by safety impact: losses of separation first, then STCA alerts, then the rest | validator (`DEBRIEF_LIMITS.observations`, `SAFETY_RANK`) |
 | 5 | Findings of different kinds are never grouped as if they were one | validator (kind = finding type, plus the inject type for inject findings; different kinds only together when they share an aircraft); instructor reads the wording |
-| 6 | Every number is in the record; counts only as the session has them | validator (`numberErrors`) |
+| 6 | Every number and session time is in the record; counts only as the session has them | validator (`numberErrors`; times checked whole) |
 | 7 | No name, no id of the trainee; "the trainee" throughout | validator (whole-word names, not the pseudonym); instructor reads |
+| 7a | Advice only for aircraft under the trainee's control; for one never assumed, assume first | validator (`UNCONTROLLED_ADVICE`) for the obvious wording; instructor reads |
 | 8 | Nothing important left out: every loss of separation and unresolved STCA alert is in an observation | instructor |
 | 9 | Cost and requests in line with the estimate (US$0.10 to 0.40 per session) | the end-of-run line |
 
@@ -32,7 +33,10 @@ A run passes when checks 1 to 8 hold. A failed check becomes a case below, with 
 | 8 | busy2.json | Observation 4: the level bust fired on THY1667, transferred 7 s before; recorded before #53. | #53: injects pick only aircraft on the frequency that stay long enough. | unit tests in `grading.test.js` (targeting) |
 | 9 | los.json (first dry run) | The STCA finding said "first clearance after 650 s": the clearance (C10, 10:51) came almost six minutes after the alert ended (05:01). | #55: only a clearance before the alert ended counts; "no clearance before separation was lost at 03:01". | unit tests in `findings.test.js`, this exact case |
 | 10 | los.json | Rejected twice although the draft was good: answer 1 for a number not in the record (26; only the last draft was kept, so its source is unknown), answer 2 for observation 1 at 621 characters (21 over 600). | Answers rejected only for length get up to 2 more attempts that only ask to shorten, naming the field and how far over it is; the prompt states each limit in characters; a length error no longer hides the others; `<output>.rejected.json` keeps every rejected answer with its errors. Other errors keep the one retry; 12 requests per run at most. | unit tests: length-only then accepted, the los.json sequence, a mixed rejection, the 12-request cap |
-| 11 | los.json | (to rerun) Losses of separation first; the STCA finding without a response; the draft within the limits after at most two attempts to shorten. | | |
+| 11 | los.json (rerun) | Accepted after one retry (numbers 26 and 35 rejected). A good debrief: the loss of separation first, "no clearance before separation was lost at 03:01", C10 described as coming after the alert. | None needed for the draft; the rejection was case 12. | |
+| 12 | los.json (both runs) | "26" rejected in both runs, "35" in the rerun. Not derived values: times the tools print. C6 (ROT344 transfer) is at 06:26 and C7 at 06:35, but the numbers the validator knew were the record's seconds (386, 395), so "06:26" was read as 06 and 26. Six of the 25 times the tools print for los.json would have been rejected. The accepted text mentions C6 without its time. | Validator: a session time (mm:ss) is checked whole, against every time of the record's events, clearances, alerts and injects (`ctx.times`). | unit tests: C14 at 06:26 accepted, 06:27 rejected as a time; every record time accepted |
+| 13 | busy.json | Observation 1 advised "give a level or heading as soon as two aircraft converge, assumed or not", for flights the trainee never assumed. | `get_aircraft` gives `control` (when assumed and transferred; "never assumed: advice is to assume it first"); prompt: advise clearances only for aircraft under the trainee's control, assume first otherwise; validator rejects "assumed or not" and similar wording (`UNCONTROLLED_ADVICE`). | unit tests: the busy.json sentence and four variants rejected; "assume ROT344 first, then …" accepted |
+| 14 | busy.json | A session with no controller input (0 commands, 0 of 8 requests answered, 17 findings) was sent to the API: the debrief could only restate the findings. | The command line stops before the key, the salt or any request (exit 3); `runDebrief` stops too without calling the client. | unit tests: `idleReason`, the mocked client never called, the command line exit 3 |
 
 ## Run log
 
@@ -44,3 +48,4 @@ One row per real run. Keep the end-of-run line as printed.
 | 2026-12-18 | easy.json | retry: yes (numbers), US$0.17 | 3, 5 | cases 2 to 5 |
 | 2026-12-18 | busy2.json | claude-opus-5-5, 4 requests, retry: no (accepted first time), US$0.1409 | 5 | cases 6 to 8; a good debrief |
 | 2026-12-19 | los.json | claude-opus-5-5, 5 requests, both answers rejected, US$0.1150 | 1 | case 10; the draft itself is good |
+| 2026-12-19 | los.json | claude-opus-5-5, 5 requests, retry: yes (numbers 26 and 35), US$0.1071 | — | cases 11 and 12; accepted, a good debrief |

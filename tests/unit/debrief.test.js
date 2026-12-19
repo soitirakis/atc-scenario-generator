@@ -3,14 +3,16 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { findingsOf } from '../../src/findings.js';
+import { fmtT } from '../../src/geo.js';
 import RO from '../../data/RO/index.js';
 import { loadCountry } from '../../src/country.js';
 import { Sim } from '../../src/sim.js';
 import { buildLocalScenario } from '../../src/scenario.js';
 import { buildRecord, validateRecord } from '../../src/records.js';
-import { DEBRIEF_SCHEMA, validateDebrief, parseDebrief, OBSERVED_COMPETENCIES, DEBRIEF_LIMITS } from '../../src/debrief-schema.js';
+import { DEBRIEF_SCHEMA, validateDebrief, parseDebrief, numberErrors, OBSERVED_COMPETENCIES, DEBRIEF_LIMITS } from '../../src/debrief-schema.js';
 import { DEBRIEF_TOOLS, debriefContext, freeText, replaceableName } from '../../src/debrief-tools.js';
-import { runDebrief, pseudonymOf, debriefSalt, runSummary, costOf, outputPaths, rejectedReport, DEBRIEF, SALT_FILE, SYSTEM } from '../../scripts/debrief-lib.mjs';
+import { spawnSync } from 'node:child_process';
+import { runDebrief, pseudonymOf, debriefSalt, runSummary, costOf, outputPaths, rejectedReport, idleReason, DEBRIEF, SALT_FILE, SYSTEM } from '../../scripts/debrief-lib.mjs';
 
 // The AI debrief without the network: the validator, the tools over the record, and the agent loop
 // against a mocked client (client.messages.create returns scripted responses).
@@ -382,6 +384,73 @@ describe('version 4 records: the STCA first-clearable time reaches the model', (
   });
 });
 
+describe('session times are checked whole (los.json: "26" and "35" were times, not derived values)', () => {
+  // both los.json runs were rejected for "the number 26/35 is not in the record": the model had quoted
+  // C6 (ROT344 transfer) at 06:26 and C7 at 06:35, which the tools print, while the numbers held only the
+  // record's seconds (386, 395), so "06:26" was read as 06 and 26
+  const r = structuredClone(fixture);
+  r.clearances.push({ id: 'C14', t: 386, cs: 'THY2799', text: 'transfer at FL360', result: 'ok' });
+  const c = debriefContext(r, { pseudonym: 'T-x' });
+  it('a time the tools print is accepted, though its parts are not numbers of the record', () => {
+    expect(c.numbers.has('26')).toBe(false);
+    expect(JSON.parse(c.run('get_clearances', { callsign: 'THY2799' }).content)).toEqual(expect.arrayContaining([expect.objectContaining({ id: 'C14', time: '06:26' })]));
+    expect(numberErrors('x', 'THY2799 was transferred at 06:26 (C14).', c)).toEqual([]);
+  });
+  it('every time of an event, clearance, alert or inject is one the validator knows', () => {
+    for (const t of [...r.timeline, ...r.clearances, ...r.alerts].map(x => x.t)) expect(numberErrors('x', `at ${fmtT(t)}`, c)).toEqual([]);
+  });
+  it('a time not in the record is rejected as a time', () => {
+    expect(numberErrors('x', 'the transfer came at 06:27', c)).toEqual(['x: the time 06:27 is not in the record; use only the times you read.']);
+  });
+});
+
+describe('advice only for aircraft under the trainee\'s control (busy.json: "assumed or not")', () => {
+  it('get_aircraft says whether and when the trainee assumed and transferred the aircraft', () => {
+    const ctl = cs => JSON.parse(ctx.run('get_aircraft', { callsign: cs }).content).control;
+    expect(ctl('THY2799')).toEqual({ assumed: '01:10', transferred: null, note: "under the trainee's control from 01:10 to the end of the session" });
+    // transferred without an assume: it started pending and was never under control
+    expect(ctl('THY1146')).toEqual({ assumed: null, transferred: '06:40', note: 'never assumed by the trainee in this record: advice is to assume it first, then clear it' });
+    expect(ctl('ROT344')).toMatchObject({ assumed: null, transferred: null });
+  });
+  it('the prompt says to advise clearances only under control, and to assume first', () => {
+    expect(SYSTEM).toContain("Advise a clearance only for an aircraft under the trainee's control at that time");
+    expect(SYSTEM).toContain('For an aircraft the trainee never assumed, the advice is to assume it first; never advise acting on an aircraft "assumed or not".');
+  });
+  it('fail: the busy.json observation 1 advice', () => {
+    const d = good(); d.observations[0].text = 'Separation was lost at 03:01 (F1, S1, E4). Discussion point: give a level or heading as soon as two aircraft converge, assumed or not.';
+    expect(validateDebrief(d, ctx).errors).toEqual(['Observation 1: "assumed or not": advise clearances only for aircraft under the trainee\'s control; for one it never assumed, the advice is to assume it first.']);
+    for (const t of ['Give a heading whether or not it was assumed.', 'Act even if they were not yet assumed.', 'Turn one aircraft regardless of control.', 'Clear ROT344 without assuming it first.']) {
+      const x = good(); x.observations[0].text = `Separation was lost at 03:01 (F1, S1, E4). ${t}`;
+      expect(validateDebrief(x, ctx).ok, t).toBe(false);
+    }
+  });
+  it('pass: assume first, then clear; and plain mentions of assuming', () => {
+    for (const t of ['Discussion point: assume ROT344 first, then give a level or heading as soon as the pair converges.', 'ROT344 was never assumed.']) {
+      const x = good(); x.observations[0].text = `Separation was lost at 03:01 (F1, S1, E4). ${t}`;
+      expect(validateDebrief(x, ctx), t).toEqual({ ok: true });
+    }
+  });
+});
+
+describe('idle sessions stop before the API (busy.json: no controller input)', () => {
+  const idle = () => ({ ...structuredClone(fixture), clearances: [] });
+  it('a record with no clearances, assumes, transfers or replies has an idle reason; one with any has none', () => {
+    expect(idleReason(fixture)).toBeNull();
+    expect(idleReason(idle())).toMatch(/^No controller input in this session: .* Nothing was sent\.$/);
+  });
+  it('the command line stops with exit 3 before the key, the salt or any request', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'idle-'));
+    const file = path.join(dir, 'idle.json');
+    const rec = idle(); rec.stats = { ...rec.stats, cmds: 0 };
+    fs.writeFileSync(file, JSON.stringify(rec));
+    const { ANTHROPIC_API_KEY, DEBRIEF_SALT, ...env } = process.env;
+    const p = spawnSync(process.execPath, ['scripts/debrief.mjs', file], { cwd: path.resolve(__dirname, '../..'), env, encoding: 'utf8' });
+    expect(p.status).toBe(3);
+    expect(p.stderr).toMatch(/No controller input in this session/);
+    expect(p.stdout).toBe('');
+  }, 60000);
+});
+
 describe('the agent loop, with a mocked client', () => {
   const msg = (content, stop_reason = 'end_turn', usage = { input_tokens: 1000, output_tokens: 200 }) => ({ content, stop_reason, usage });
   const text = d => msg([{ type: 'text', text: typeof d === 'string' ? d : JSON.stringify(d) }]);
@@ -477,6 +546,13 @@ describe('the agent loop, with a mocked client', () => {
     const r = await run(c);
     expect(c.messages.create).toHaveBeenCalledTimes(DEBRIEF.turns);
     expect(r).toMatchObject({ ok: false, turns: 12, attempts: 3, errors: ['No answer after 12 rounds of tool calls.'] });
+  });
+  it('an idle session (no controller input) stops without calling the client', async () => {
+    const c = client(text(good()));
+    const r = await runDebrief({ client: c, record: { ...record(), clearances: [] }, pseudonym: 'T-test' });
+    expect(r).toMatchObject({ ok: false, idle: true, turns: 0, attempts: 0, cost: 0 });
+    expect(c.messages.create).not.toHaveBeenCalled();
+    expect(runSummary(r)).toMatch(/^model claude-opus-5-5 · 0 requests · retry: no · .* US\$0\.0000/);
   });
   it('a refusal, an answer cut off, or too many tool rounds: no debrief', async () => {
     const refused = await run(client({ ...msg([], 'refusal'), stop_details: { category: 'cyber' } }));

@@ -31,6 +31,13 @@ const rankOf = type => SAFETY_RANK[type] ?? 2;
  */
 export const CHARACTERISATION = /\b(lose|loses|lost|losing) (the|his|her|their) picture\b|\bstruggl\w*|\bcareless\w*|\bsloppy\b|\bhesitan\w*|\bnervous\w*|\bpanic\w*|\bcomplacen\w*|\boverwhelm\w*|\bexcellent\b|\bpoor(ly)?\b|\bweak(ness|ly)?\b|\b(good|great|bad) job\b|\blacks?\b|\blacking\b|\bunaware\b|\bfail(ed|s)? to notice\b/i;
 
+/**
+ * Advice to act on an aircraft whatever its control state (busy.json: "give a level or heading as soon as
+ * two aircraft converge, assumed or not"). The trainee clears only aircraft under its control; for one it
+ * never assumed, the advice is to assume it first.
+ */
+export const UNCONTROLLED_ADVICE = /\bassumed or not\b|\bwhether (or not )?(it|they|the \w+) (was|were|is|are|had been|have been) assumed\b|\b(even|also) (if|when|though) (it|they|the \w+) (was|were|is|are|had|has|have)( not|n't)( yet)?( been)? assumed\b|\bregardless of (whether|control|its control|their control)\b|\bwithout assuming (it|them)( first)?\b/i;
+
 const cited = { type: 'array', items: { type: 'string' } };
 /** The answer's shape, sent as output_config.format; validateDebrief checks it again, with the ids. */
 export const DEBRIEF_SCHEMA = {
@@ -51,13 +58,19 @@ const SCORE = /\bout of\b|\bscor(e|es|ed|ing)\b|\brat(ing|ed)\b|\bgrade [A-F]\b/
 const NUMBER = /(?<![\w.])\d{1,3}(?:,\d{3})+(?:\.\d+)?(?![\w.])|(?<![\w.])\d+(?:\.\d+)?(?![\w])/g;
 
 /**
- * The numbers in a text: no percentage, no x/10 or x/100; "N/M" and "N of M" only for a count the
- * input has (ctx.pairs); any other number only if the input has it (ctx.numbers). Returns error lines.
+ * The numbers in a text: no percentage, no x/10 or x/100; a session time (mm:ss) only if the input has
+ * that time (ctx.times), checked whole; "N/M" and "N of M" only for a count the input has (ctx.pairs);
+ * any other number only if the input has it (ctx.numbers). Returns error lines.
  */
 export function numberErrors(where, t, ctx) {
   const errors = [], spans = [];
   const inSpan = i => spans.some(([a, b]) => i >= a && i < b);
   for (const m of t.matchAll(/(?<![\w.])(\d+(?:\.\d+)?)\s*(%|percent\b)/gi)) { spans.push([m.index, m.index + m[0].length]); errors.push(`${where}: no percentages ("${m[0]}").`); }
+  for (const m of t.matchAll(/(?<![\w.:])(\d{1,3}):(\d{2})(?![\w:]|\.\d)/g)) {
+    spans.push([m.index, m.index + m[0].length]);
+    const time = `${m[1].padStart(2, '0')}:${m[2]}`;
+    if (!ctx.times.has(time)) errors.push(`${where}: the time ${m[0]} is not in the record; use only the times you read.`);
+  }
   for (const m of t.matchAll(/(?<![\w.])(\d+)\s*(\/|\bof\b)\s*(\d+)(?!\w|\.\d)/g)) { // a full stop may end the sentence
     if (inSpan(m.index)) continue;
     spans.push([m.index, m.index + m[0].length]);
@@ -156,6 +169,7 @@ export function validateDebrief(d, ctx) {
 
   for (const [where, t] of texts) {
     if (CHARACTERISATION.test(t)) errors.push(`${where}: "${t.match(CHARACTERISATION)[0]}" characterises the trainee; describe what happened and leave judgements to the instructor.`);
+    if (UNCONTROLLED_ADVICE.test(t)) errors.push(`${where}: "${t.match(UNCONTROLLED_ADVICE)[0]}": advise clearances only for aircraft under the trainee's control; for one it never assumed, the advice is to assume it first.`);
     if (SCORE.test(t)) errors.push(`${where}: no scores, ratings or percentages; explain the findings instead ("${t.match(SCORE)[0]}").`);
     errors.push(...numberErrors(where, t, ctx));
     // a name as a whole word, never inside an id, a callsign or a number; the pseudonym is not a name.
