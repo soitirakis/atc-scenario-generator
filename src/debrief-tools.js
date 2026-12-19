@@ -20,7 +20,7 @@ export const DEBRIEF_TOOLS = [
   tool('list_findings', 'Every finding of the session: id (F1...), time, type, aircraft, measured value against the limit, competency, a sentence, and the record ids it rests on (E timeline events, C clearances, I injects, S STCA alerts).'),
   tool('get_events', 'Timeline events (E...) between two session times, in seconds from the start, both included.', { from: { type: 'integer', description: 'Seconds from the start' }, to: { type: 'integer', description: 'Seconds from the start' } }),
   tool('get_clearances', 'Every clearance and controller action for one aircraft (C...), with the time and how it ended (ok, blocked on a busy frequency, no reply, unable, say again).', { callsign: CALLSIGN }),
-  tool('get_aircraft', 'What the record holds about one aircraft: the timeline events, clearances, STCA alerts (with the response time), injects and findings that name it.', { callsign: CALLSIGN }),
+  tool('get_aircraft', 'What the record holds about one aircraft: the timeline events, clearances, STCA alerts (with the response time, when it starts counting and when either aircraft was first on the trainee\'s frequency), injects and findings that name it.', { callsign: CALLSIGN }),
   tool('get_grading', 'One inject (I1, I2, ...): type, when it fired, the aircraft or area, its objective from the grading rules, the result and the reason, and the timeline events about it.', { inject: { type: 'string', description: 'Inject id, e.g. I2' } })
 ];
 
@@ -63,13 +63,21 @@ export function debriefContext(record, { pseudonym }) {
   const objective = freeText(r.scenario.objective, names, pseudonym);
   const at = t => (t === null || t === undefined ? null : fmtT(t));
   const ids = new Set([...r.timeline, ...r.clearances, ...r.injects, ...r.alerts].map(x => x.id));
-  const responses = new Map(alertResponses(r).map(x => [x.alert.id, x.response]));
+  const responses = new Map(alertResponses(r).map(x => [x.alert.id, x])); // { from, response }
   const finding = f => ({ id: f.id, time: at(f.t), type: f.type, label: f.label, aircraft: f.aircraft, measured: f.measured, limit: f.limit, competency: f.competency, text: f.text, rests_on: f.refs });
   const event = e => ({ id: e.id, time: at(e.t), t: e.t, text: e.text, kind: e.cls === 'a' ? 'alert' : e.cls === 'w' ? 'warning' : e.cls === 'ok' ? 'met' : 'info' });
   const clearance = c => ({ id: c.id, time: at(c.t), callsign: c.cs, text: c.text, result: c.result });
-  const alert = (a, cs) => { // as seen from cs
-    const rsp = responses.get(a.id);
-    return { id: a.id, with: a.a === cs ? a.b : a.a, start: at(a.t), predicted: at(a.predAt), separation_lost: at(a.losAt), ended: a.end === null ? 'after the session' : at(a.end), closest_nm: a.minNM, closest_ft: a.minFt, our_traffic: a.ours, response_s: rsp ? rsp.s : null, response_clearance: rsp ? rsp.clearance.id : null };
+  // as seen from cs. The response time counts from response_counted_from: the later of the alert's start
+  // and first_on_your_frequency (when the trainee could first clear either aircraft; null in records
+  // saved before version 4, which count from the alert's start)
+  const alert = (a, cs) => {
+    const x = responses.get(a.id), rsp = x && x.response;
+    return {
+      id: a.id, with: a.a === cs ? a.b : a.a, start: at(a.t), predicted: at(a.predAt), separation_lost: at(a.losAt), ended: a.end === null ? 'after the session' : at(a.end),
+      closest_nm: a.minNM, closest_ft: a.minFt, our_traffic: a.ours,
+      first_on_your_frequency: at(a.clearableAt), response_counted_from: x ? at(x.from) : null,
+      response_s: rsp ? rsp.s : null, response_clearance: rsp ? rsp.clearance.id : null
+    };
   };
   const mentions = cs => e => e.text.split(/[\s/:·,()]+/).includes(cs);
 
@@ -82,7 +90,9 @@ export function debriefContext(record, { pseudonym }) {
     injects: r.injects.map(i => ({ id: i.id, type: i.type, label: i.label, minute: i.min, status: i.status, result: i.result ? i.result.state : null })),
     findings: findings.length,
     competencies: competencySummary(findings, r).map(c => ({ name: c.name, status: c.status, findings: c.findings, inject_objectives_met: c.injectsMet, inject_objectives_not_met: c.injectsNotMet })),
-    alert_log: r.alerts.length ? 'recorded' : 'not in this record (saved before version 3): unresolved STCA alerts cannot be shown'
+    alert_log: !r.alerts.length ? 'not in this record (saved before version 3): unresolved STCA alerts cannot be shown'
+      : r.alerts.some(a => a.clearableAt !== null) ? 'recorded; an STCA response time counts from when the trainee could first clear either aircraft, if later than the alert'
+        : 'recorded without first-clearable times (saved before version 4): an STCA response time counts from the alert\'s start'
   };
 
   const TOOLS = {
@@ -120,7 +130,7 @@ export function debriefContext(record, { pseudonym }) {
   // every number Claude can read (any run of digits, also inside FL340 or 03:01), and the counts it may
   // write as "N of M" / "N/M": requests answered, injects fired, objectives met or not met overall and per
   // competency, findings of a type out of all findings
-  const all = JSON.stringify([overview, TOOLS.list_findings(), r.timeline, r.clearances, r.alerts, r.injects, r.injects.map(i => GRADING[i.type].text)]);
+  const all = JSON.stringify([overview, TOOLS.list_findings(), r.timeline, r.clearances, r.alerts, r.alerts.map(a => alert(a, a.a)), r.injects, r.injects.map(i => GRADING[i.type].text)]);
   const numbers = new Set((all.match(/\d+(?:\.\d+)?/g) || []).map(normNumber));
   const pairs = new Set(), pair = (n, m) => { if (m > 0 && n <= m) pairs.add(`${n}/${m}`); };
   const st = r.stats, graded = r.injects.filter(i => i.result && i.result.state !== 'pending');

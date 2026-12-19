@@ -3,6 +3,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { findingsOf } from '../../src/findings.js';
+import RO from '../../data/RO/index.js';
+import { loadCountry } from '../../src/country.js';
+import { Sim } from '../../src/sim.js';
+import { buildLocalScenario } from '../../src/scenario.js';
+import { buildRecord, validateRecord } from '../../src/records.js';
 import { DEBRIEF_SCHEMA, validateDebrief, parseDebrief, OBSERVED_COMPETENCIES, DEBRIEF_LIMITS } from '../../src/debrief-schema.js';
 import { DEBRIEF_TOOLS, debriefContext, freeText, replaceableName } from '../../src/debrief-tools.js';
 import { runDebrief, pseudonymOf, debriefSalt, runSummary, costOf, outputPaths, rejectedReport, DEBRIEF, SALT_FILE, SYSTEM } from '../../scripts/debrief-lib.mjs';
@@ -16,6 +21,7 @@ import { runDebrief, pseudonymOf, debriefSalt, runSummary, costOf, outputPaths, 
 // (see tests/unit/findings.test.js), F1 STCA ROT344 / UAE1839 (Separation & Conflict Resolution),
 // F2 late assume THY2799 (Situational Awareness), F3 say again (Communication).
 const fixture = JSON.parse(fs.readFileSync(new URL('../fixtures/findings-record.json', import.meta.url), 'utf8'));
+const C = loadCountry(RO), countries = { RO: C };
 const read = f => fs.readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8');
 const record = () => ({ ...structuredClone(fixture), remarks: 'Ana Pop rushed the level bust; talk about it. — I. Ionescu', scenario: { ...structuredClone(fixture.scenario), title: 'Suggested for ANA POP: ARGES', objective: 'Help Ana Pop keep the picture during a level bust.' } });
 const ctx = debriefContext(record(), { pseudonym: 'T-test' });
@@ -298,7 +304,7 @@ describe('debrief tools', () => {
     const a = call('get_aircraft', { callsign: 'UAE1839' });
     expect(a.events.map(e => e.id)).toEqual(['E4', 'E9', 'E11']);
     expect(a.clearances.map(c => c.id)).toEqual(['C4']);
-    expect(a.stca_alerts).toEqual([{ id: 'S1', with: 'ROT344', start: '01:00', predicted: '01:00', separation_lost: '03:01', ended: '05:44', closest_nm: 0.08, closest_ft: 300, our_traffic: true, response_s: 40, response_clearance: 'C4' }]);
+    expect(a.stca_alerts).toEqual([{ id: 'S1', with: 'ROT344', start: '01:00', predicted: '01:00', separation_lost: '03:01', ended: '05:44', closest_nm: 0.08, closest_ft: 300, our_traffic: true, first_on_your_frequency: '01:00', response_counted_from: '01:00', response_s: 40, response_clearance: 'C4' }]);
     expect(a.injects).toEqual(['I2']);
     expect(a.findings).toEqual(['F1', 'F5', 'F10']);
     expect(call('get_aircraft', { callsign: 'NOPE1' })).toEqual({ error: 'NOPE1 is not in this record.' });
@@ -310,7 +316,7 @@ describe('debrief tools', () => {
     expect(call('get_grading', { inject: 'I9' })).toEqual({ error: 'No inject I9; the injects are I1, I2, I3, I4, I5, I6.' });
   });
   it('an alert with no response and still open at the end; an inject with no target or result; a record with no names or injects', () => {
-    expect(call('get_aircraft', { callsign: 'LOT688' }).stca_alerts).toEqual([{ id: 'S5', with: 'DLH65', start: '15:00', predicted: '15:00', separation_lost: null, ended: '17:10', closest_nm: null, closest_ft: null, our_traffic: true, response_s: null, response_clearance: null }]);
+    expect(call('get_aircraft', { callsign: 'LOT688' }).stca_alerts).toEqual([{ id: 'S5', with: 'DLH65', start: '15:00', predicted: '15:00', separation_lost: null, ended: '17:10', closest_nm: null, closest_ft: null, our_traffic: true, first_on_your_frequency: '15:00', response_counted_from: '15:00', response_s: null, response_clearance: null }]);
     expect(call('get_aircraft', { callsign: 'SWR20' }).stca_alerts[0]).toMatchObject({ ended: 'after the session', response_s: 70 });
     const r = { ...structuredClone(fixture), trainee: '', instructor: '' };
     r.injects[1] = { ...r.injects[1], target: null, result: null, status: 'pending', firedAt: null };
@@ -327,7 +333,7 @@ describe('debrief tools', () => {
     expect(ctx.run('get_remarks', {})).toEqual({ ok: false, content: JSON.stringify({ error: 'Unknown tool get_remarks.' }) });
   });
   it('the overview: the session, statistics, injects and competency counts; the trainee as a pseudonymous id', () => {
-    expect(ctx.overview).toMatchObject({ trainee: 'T-test', session: { sector: 'ARGES (ARG)', minutes: 20 }, findings: 14, alert_log: 'recorded' });
+    expect(ctx.overview).toMatchObject({ trainee: 'T-test', session: { sector: 'ARGES (ARG)', minutes: 20 }, findings: 14, alert_log: 'recorded; an STCA response time counts from when the trainee could first clear either aircraft, if later than the alert' });
     expect(ctx.overview.competencies).toHaveLength(10);
     expect(ctx.overview.objective).toBe('Help T-test keep the picture during a level bust.'); // a name typed in a text is replaced
   });
@@ -337,6 +343,42 @@ describe('debrief tools', () => {
     const c = debriefContext(r, { pseudonym: 'T-test' });
     const everything = JSON.stringify([c.overview, ...['list_findings', 'get_events', 'get_clearances', 'get_aircraft', 'get_grading'].flatMap(n => ['THY2799', 'UAE1839', 'ROT344', 'WZZ605'].map(cs => c.run(n, { from: 0, to: 9999, callsign: cs, inject: 'I2' }).content))]);
     for (const s of ['Ana Pop', 'ANA POP', 'Ionescu', 'rushed', 'data:image', r.savedAt, r.id, '2026-11-12', 'Suggested for']) expect(everything, s).not.toContain(s);
+  });
+});
+
+describe('version 4 records: the STCA first-clearable time reaches the model', () => {
+  it('the fixture is a version 4 record and opens as one', () => {
+    expect(fixture.schemaVersion).toBe(4);
+    expect(validateRecord(fixture, countries)).toMatchObject({ ok: true, record: { schemaVersion: 4 } });
+  });
+  it('get_aircraft: when either aircraft was first on the frequency, and from when the response counts (S7: 19:10, 45 s)', () => {
+    expect(JSON.parse(ctx.run('get_aircraft', { callsign: 'KLM88' }).content).stca_alerts).toEqual([{
+      id: 'S7', with: 'TAP77', start: '18:20', predicted: '18:20', separation_lost: null, ended: 'after the session', closest_nm: null, closest_ft: null,
+      our_traffic: true, first_on_your_frequency: '19:10', response_counted_from: '19:10', response_s: 45, response_clearance: 'C13'
+    }]);
+    // the times the model can now quote are numbers the validator accepts
+    const d = good(); d.observations[0].text = 'STCA at 01:00, cleared 40 s later (C4), separation lost at 03:01 (F1, S1, E4).';
+    d.summary = 'KLM88 was first on the frequency at 19:10; the clearance came 45 s after that.';
+    expect(validateDebrief(d, ctx)).toEqual({ ok: true });
+  });
+  it('a record saved by the simulator now (version 4) opens, and the overview says how the response counts', () => {
+    const sim = new Sim(C);
+    sim.load(buildLocalScenario(C, { sector: 'ARG', difficulty: 'advanced', duration: 20, seed: 4127, objective: 'x' }));
+    while (!sim.ended) sim.step();
+    const rec = JSON.parse(JSON.stringify(buildRecord(sim, { country: 'RO', savedAt: '2026-12-19T09:00:00.000Z', trainee: 'Ana Pop' })));
+    expect(rec.schemaVersion).toBe(4);
+    expect(validateRecord(rec, countries).ok).toBe(true);
+    const c = debriefContext(rec, { pseudonym: 'T-x' });
+    expect(c.overview.alert_log).toMatch(/^recorded; an STCA response time counts from when the trainee could first clear/);
+    const ours = rec.alerts.find(a => a.ours);
+    const seen = JSON.parse(c.run('get_aircraft', { callsign: ours.a }).content).stca_alerts.find(a => a.id === ours.id);
+    expect(seen.first_on_your_frequency).toMatch(/^\d\d:\d\d$/);
+  });
+  it('a version 3 record: no first-clearable times, and the overview says the response counts from the alert\'s start', () => {
+    const v3 = { ...structuredClone(fixture), schemaVersion: 3, alerts: fixture.alerts.map(({ clearableAt, ...a }) => a) };
+    const c = debriefContext(v3, { pseudonym: 'T-x' });
+    expect(c.overview.alert_log).toBe("recorded without first-clearable times (saved before version 4): an STCA response time counts from the alert's start");
+    expect(JSON.parse(c.run('get_aircraft', { callsign: 'KLM88' }).content).stca_alerts[0]).toMatchObject({ first_on_your_frequency: null, response_counted_from: '18:20', response_s: 95 });
   });
 });
 
