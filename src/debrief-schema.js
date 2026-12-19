@@ -118,6 +118,8 @@ export function validateDebrief(d, ctx) {
 
   const texts = [['summary', d.summary]];
   const known = id => ctx.findingIds.has(id) || ctx.ids.has(id);
+  // the summary names the findings the observations had no room for: every id it names must exist
+  for (const id of new Set(d.summary.match(MENTIONED_ID) || [])) if (!known(id)) errors.push(`summary: "${id}" is not a finding or an event in this record.`);
   const text = (where, x) => {
     if (!isStr(x.text) || !x.text.trim()) { errors.push(`${where}: text must be text.`); return; }
     if (x.text.length > L.textChars) errors.push(`${where}: text is ${x.text.length} characters, ${x.text.length - L.textChars} over the ${L.textChars} limit.`);

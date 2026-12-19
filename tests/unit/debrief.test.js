@@ -464,6 +464,21 @@ describe('no advice to act on traffic already transferred (eval 2026-12-19, easy
   });
 });
 
+describe('findings the observations have no room for are named in the summary (eval 2026-12-19, case 16)', () => {
+  // easy.json has 6 kinds of finding for at most 5 observations; the eval's debrief left out F10
+  const easy = JSON.parse(read('tests/eval/golden/easy.json')), c = debriefContext(easy, { pseudonym: 'T-x' });
+  const answer = summary => ({ summary, observations: [{ text: 'STCA ROT344 / UAE1839 (S1): the first clearance came 65 s after the alert, against a 60 s limit (F1).', competency: 'Separation & Conflict Resolution', evidence: ['F1', 'S1'] }], strengths: [], next_focus: [{ text: 'Keep the scan going.', competency: 'Situational Awareness' }] });
+  it('the prompt asks for it, with the ids', () => {
+    expect(SYSTEM).toContain('If the findings are of more kinds than the observations can hold, end the summary by naming each finding left out, with its id and in a few words');
+  });
+  it('pass: the summary names findings left out, with ids that exist (no evidence list there)', () => {
+    expect(validateDebrief(answer("A session with 10 findings. Not covered below: F10, THY2536's level request not answered within 60 s; F6, WZZ206's late transfer."), c)).toEqual({ ok: true });
+  });
+  it('fail: an id in the summary that is not in the record', () => {
+    expect(validateDebrief(answer('Not covered below: F99, a late transfer.'), c).errors).toEqual(['summary: "F99" is not a finding or an event in this record.']);
+  });
+});
+
 describe('idle sessions stop before the API (busy.json: no controller input)', () => {
   const idle = () => ({ ...structuredClone(fixture), clearances: [] });
   it('a record with no clearances, assumes, transfers or replies has an idle reason; one with any has none', () => {
