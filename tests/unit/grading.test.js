@@ -677,6 +677,44 @@ describe('nothing answers an event after it has ended', () => {
 });
 
 
+describe('an objective still open when the session ends is not graded', () => {
+  // busy.json: MILITARY_TSA fired at 17:00 of a 20 min session and stayed "pending" in the record
+  const late = (type, min) => {
+    const scn = buildLocalScenario(C, { ...cfg, duration: 20 });
+    scn.injects = [{ min, type, text: '' }];
+    const sim = new Sim(C);
+    sim.load(scn);
+    while (!sim.ended) sim.step();
+    return { sim, inj: sim.scenario.injects[0] };
+  };
+  it('busy.json: fired at 17:00, active only 5 min later (22:00), after the 20 min session: not graded', () => {
+    const { sim, inj } = late('MILITARY_TSA', 17);
+    expect(inj.status).toBe('fired');
+    expect(inj.g.zone.at).toBe(1320);
+    expect(inj.result).toBeNull();
+    expect(sim.timeline.at(-1).text).toBe(`Military area activation · ${inj.target}: not graded (the session ended before ${inj.target} was active)`);
+  });
+  it('fired at 10:00, active at 15:00: the window was 5 of 10 min when the session ended, not graded unless already failed', () => {
+    const { sim, inj } = late('MILITARY_TSA', 10);
+    expect(inj.g.zone.at).toBe(900);
+    if (inj.result) expect(inj.result.state).toBe('not met');
+    else expect(sim.timeline.at(-1).text).toBe(`Military area activation · ${inj.target}: not graded (the session ended 300 s after activation, before the 10 min window closed)`);
+  });
+  it('pass: a military area with its whole window inside the session (active 10:00 to 20:00) is still judged', () => {
+    const { inj } = late('MILITARY_TSA', 5);
+    expect(['met', 'not met']).toContain(inj.result.state);
+  });
+  it('any type: a CB cell fired at 15:00 of 20 min is not graded unless it already failed', () => {
+    const { sim, inj } = late('WEATHER_CELL', 15);
+    if (inj.result) expect(inj.result.state).toBe('not met');
+    else expect(sim.timeline.some(e => /^CB cell and deviations · \w+: not graded \(the session ended \d+ s after it fired, before the 10 min window closed\)$/.test(e.text))).toBe(true);
+  });
+  it('a result already settled is left as it is, and nothing stays pending', () => {
+    const { sim } = late('MILITARY_TSA', 17);
+    expect(sim.scenario.injects.filter(i => i.result && i.result.state === 'pending')).toEqual([]);
+  });
+});
+
 describe('CB cell: the reason says when the request came from another aircraft than the one the inject names', () => {
   // busy.json: "CB cell and deviations · DLH43: not met (DLH2098 deviation request not answered, 05:02)"
   it('the objective says requests from any of your aircraft near the cell count', () => {

@@ -7,6 +7,7 @@
 
 ### Grading
 - CB cell: the objective says requests from any of your aircraft near the cell count, not only the flight the inject names; a result that failed on another aircraft says so ("DLH2098 deviation request not answered, 05:02; the cell is ahead of DLH43, and requests from any of your aircraft count"). Saved records keep their wording.
+- An objective still open when the session ends is "not graded", with the reason ("the session ended before LRTRA100T was active", or "ended 300 s after activation, before the 10 min window closed"); it no longer stays "pending" in the record and the debrief.
 - STCA response time: only a clearance to either aircraft before the alert ended counts (a clearance at 10:51 was counted for an alert that ended at 05:01); the finding says "no clearance before separation was lost" or "no clearance to either aircraft before the alert ended". A reply to the next sector's coordination after the flight was transferred is refused.
 - A pilot request is answered by a reply or by any clearance on its subject (a level clearance, partial or not, for a level request; a heading or a direct for a deviation or a direct), timed to that transmission: a level request cleared by "climb FL380" was graded "not answered". Not-met reasons say what happened ("no clearance or reply within 60 s (requested FL380)"). A deviation less than 30 s after its request is not counted against the trainee.
 
