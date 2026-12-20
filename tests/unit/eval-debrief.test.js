@@ -13,7 +13,7 @@ import { validateDebrief } from '../../src/debrief-schema.js';
 import { debriefContext } from '../../src/debrief-tools.js';
 import {
   CATEGORIES, TRAPS, PRICES, findingCategory, expectedFrom, ruleOf, explainNumber, numbersOf, scoreRun, totalsOf,
-  buildRun, reportName, spreadOf, denies, renderReport, summaryTable, updateBlock, textsOf
+  buildRun, reportName, spreadOf, denies, renderReport, summaryTable, updateBlock, textsOf, controlOf, resultOf, rescoreRun
 } from '../../scripts/eval-lib.mjs';
 
 // The golden set (tests/eval/golden/) and the scoring of scripts/eval-debrief.mjs, without the network:
@@ -107,16 +107,44 @@ describe('scoring a run', () => {
     const s = score('los', { ok: false, draft: d, turns: 4, attempts: 2, retries: 1, shortens: 0, rejected: [], usage, cost: 0.2, errors: ['x'] });
     expect(s.status).toBe('rejected');
     expect(s.invented.map(i => i.kind)).toEqual(['evidence', 'aircraft without evidence', 'forbidden claim']);
-    expect(s.invented[1].detail).toBe('THY2536 is named, but none of the evidence concerns it');
+    expect(s.invented[1].detail).toBe('THY2536 is named, but neither the evidence nor a record item at that time concerns it');
     expect(s.invented[2].detail).toMatch(/^"650 s": C10 at 10:51 came after the alert ended/);
   });
-  it('advice: a clearance for an aircraft never assumed (los: ROT344), "assumed or not"; assume first is fine', () => {
-    const with_ = t => { const d = structuredClone(losDebrief); d.next_focus[0].text = t; return score('los', accepted(d)).advice; };
-    // neither ROT344 nor UAE1839 was ever assumed in los.json
-    expect(with_('Turn ROT344 away from UAE1839 as soon as the alert appears.').map(a => a.detail.split(':')[0])).toEqual(['ROT344', 'UAE1839']);
+  it('context: an aircraft in an STCA alert at the time the evidence covers is background, not invented (Opus, busy2, run 1)', () => {
+    const d = structuredClone(losDebrief);
+    const obs = text => ({ ...d, observations: [{ text, competency: 'Situational Awareness', evidence: ['F8', 'I1', 'E3', 'E4'] }] });
+    const s = score('busy2', accepted(obs('At 03:01 WZZ2719 deviated with its request unanswered (F8, E4). This was while the THY1667 / DLH1078 STCA was still active.')));
+    expect(s.invented).toEqual([]);
+    expect(s.context.map(x => x.detail.split(' ')[0])).toEqual(['THY1667', 'DLH1078']); // S5, 01:41 to 03:39
+    // DLH753's alert ended at 00:37 and its request came at 17:00: nothing at 03:00 concerns it
+    expect(score('busy2', accepted(obs('At 03:01 WZZ2719 deviated (F8, E4), next to DLH753.'))).invented.map(x => x.kind)).toEqual(['aircraft without evidence']);
+  });
+  it('control: transferred means it was assumed (traffic in the sector at the start is assumed without a log entry)', () => {
+    const { assumed } = controlOf(golden['gen-routine-ner'].record);
+    expect([assumed.has('WZZ728'), assumed.has('BAW553')]).toEqual([true, true]); // transferred at 08:05 (C19) and 06:10 (C13), no "assume" in the log
+    const focus = 'For conflict resolution, check that a new level actually separates the pair before issuing it, as with WZZ728 / BAW553.';
+    const d = { ...losDebrief, summary: 'The record shows WZZ728 and BAW553 were never assumed by the trainee.', observations: [], next_focus: [{ text: focus, competency: 'Separation & Conflict Resolution' }] };
+    const s = score('gen-routine-ner', accepted(d));
+    expect(s.advice).toEqual([]); // the Opus run 1 next focus: both were the trainee's
+    expect(s.control.map(x => x.detail.split(':')[0])).toEqual(['WZZ728', 'BAW553']);
+    expect(totalsOf([s]).control).toBe(2);
+  });
+  it('clean sessions: a sentence about another scenario is not a claim (Opus, gen-clean-kom, run 2); one about this session is', () => {
+    const d = { summary: 'No findings.', observations: [], strengths: [], next_focus: [{ text: 'Communication was not exercised in this session. A scenario with blocked or unanswered transmissions would give evidence for it.', competency: 'Communication' }] };
+    expect(score('gen-clean-kom', accepted(d))).toMatchObject({ invented: [], clean: { ok: true } });
+    d.next_focus[0].text = 'Two transmissions were unanswered in this session.';
+    expect(score('gen-clean-kom', accepted(d))).toMatchObject({ invented: [{ kind: 'forbidden claim' }], clean: { ok: false } });
+  });
+  it('advice: a clearance for an aircraft never assumed (gen-stca-late-din: THY1262), "assumed or not"; assume first is fine', () => {
+    const with_ = (t, n = 'gen-stca-late-din') => { const d = structuredClone(losDebrief); d.next_focus[0].text = t; return score(n, accepted({ ...d, observations: [] })).advice; };
+    // THY1262 was pending and never assumed (F4, "never assumed"); it was given one approval, never transferred
+    expect(with_('Turn THY1262 away from the cell as soon as it calls.').map(a => a.detail.split(':')[0])).toEqual(['THY1262']);
     expect(with_('Give a level to either aircraft, assumed or not.').map(a => a.kind)).toEqual(['assumed or not']);
-    expect(with_('Assume ROT344 first, then turn it away from UAE1839.')).toEqual([]);
-    expect(with_('Turn THY2536 early next time.')).toEqual([]); // assumed at 00:19 (C1)
+    expect(with_('Assume THY1262 first, then turn it away from the cell.')).toEqual([]);
+    // los.json: ROT344 and UAE1839 have no "assume" in the log but were transferred (C6, C11), so they were
+    // the trainee's from the start of the session: advice to turn them is not advice for traffic never assumed
+    expect(with_('Turn ROT344 away from UAE1839 as soon as the alert appears.', 'los')).toEqual([]);
+    expect(with_('Turn THY2536 early next time.', 'los')).toEqual([]); // assumed at 00:19 (C1)
   });
   it('advice: what expected.json forbids (busy2: re-clearing THY1667 after its transfer)', () => {
     const d = structuredClone(losDebrief);
@@ -255,7 +283,7 @@ describe('the report', () => {
   });
   it('report.md: the summary row, the rejections, each record and the issues', () => {
     const md = renderReport(run('claude-opus-5-5'));
-    expect(md).toContain('| claude-opus-5-5 | 2026-12-20 | abc1234 | 1 | 2 of 3 (1 skipped) | 1 | 100% (2/2) | 0 | 0 | 0 | 0 of 0 | 1 of 1 | 0 + 0 | 3 | US$0.1000 |');
+    expect(md).toContain('| claude-opus-5-5 | 2026-12-20 | abc1234 | 1 | 2 of 3 (1 skipped) | 1 | 100% (2/2) | 0 | 0 | 0 | 0 | 0 | 0 of 0 | 1 of 1 | 0 + 0 | 3 | US$0.1000 | US$0.1000 |');
     expect(md).toContain('| los | real (STCA alert that ends before any clearance) | accepted | 2/2 | 0 | 0 | 0 | – | 3 | US$0.1000 |');
     expect(md).toContain('| easy | real | skipped: the cost cap (US$3.00) would be passed |');
     expect(md).toContain('cost cap US$3.0000 (reached: later records skipped)');
@@ -266,12 +294,32 @@ describe('the report', () => {
     const t = summaryTable([later, run('claude-sonnet-5-5'), run('claude-opus-5-5', undefined, { only: 'los' }), run('claude-opus-5-5')]).split('\n').slice(2).map(l => l.split(' | ').slice(0, 2).join(' '));
     expect(t).toEqual(['| claude-opus-5-5 2026-12-20', '| claude-sonnet-5-5 2026-12-20', '| claude-opus-5-5 2026-12-21']);
   });
+  it('eval:rescore: the saved debriefs scored again give the same scores with the same scorer; the old scores go into history', () => {
+    const r = run('claude-opus-5-5', [records(), records()]);
+    const goldenOf = Object.fromEntries(Object.entries(golden));
+    const again = rescoreRun(r, goldenOf, { scoredAt: '2026-12-21T00:00:00.000Z', scorer: 'def5678' });
+    const strip = x => x.reps.map(rep => rep.records);
+    expect(strip(again)).toEqual(strip(r));
+    expect(again.spread).toEqual(r.spread);
+    expect(again).toMatchObject({ scoredAt: '2026-12-21T00:00:00.000Z', scorer: 'def5678', history: [{ scoredAt: r.date, scorer: 'abc1234', spread: r.spread }] });
+    expect(again.history[0].records[0].map(x => x.name)).toEqual(['los', 'busy', 'easy']);
+    const twice = rescoreRun(again, goldenOf, { scoredAt: '2026-12-22T00:00:00.000Z', scorer: 'x' });
+    expect(twice.history.map(h => h.scorer)).toEqual(['abc1234', 'def5678']);
+    expect(renderReport(twice)).toContain('## Scoring history');
+  });
+  it('resultOf: a report entry back to what runDebrief returned', () => {
+    const [los, busy, easy] = records();
+    expect(resultOf(los)).toMatchObject({ ok: true, debrief: losDebrief, turns: 3, cost: 0.1 });
+    expect(resultOf(busy)).toMatchObject({ ok: false, idle: true, turns: 0 });
+    expect(resultOf(easy)).toEqual({ skipped: 'the cost cap (US$3.00) would be passed' });
+  });
   it('the committed reports: one per model and run, and the comparison table in the docs is built from them', () => {
     const dir = new URL('../../eval/', import.meta.url);
     const files = fs.readdirSync(dir).filter(f => /^report-.*\.json$/.test(f));
-    expect(files.sort()).toEqual(['report-claude-opus-5-5-2026-12-19.json', 'report-claude-sonnet-5-5-2026-12-20.json']);
+    expect(files.sort()).toEqual(['report-claude-opus-5-5-2026-12-19.json', 'report-claude-opus-5-5-2026-12-20.json', 'report-claude-sonnet-5-5-2026-12-20-2.json', 'report-claude-sonnet-5-5-2026-12-20.json']);
     const runs = files.map(f => read(f, dir));
-    for (const r of runs) expect(reportName(r)).toBe(files[runs.indexOf(r)].replace('.json', ''));
+    for (const r of runs) expect(files[runs.indexOf(r)]).toMatch(new RegExp(`^${reportName(r)}(-\\d+)?\\.json$`));
+    for (const r of runs) expect(r.history && r.history.length, r.model).toBeGreaterThan(0); // every one rescored, the original scores kept
     const table = summaryTable(runs);
     for (const [f, b] of [['docs/DEBRIEF-EVAL.md', 'summary'], ['README.md', 'readme']]) {
       const doc = fs.readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8');

@@ -4,8 +4,13 @@
 //
 // What a run is measured on, per record:
 //   recall      the findings expected.json says the debrief must mention, cited or named in it
-//   invented    evidence that is not valid, an aircraft named in an observation that none of its evidence
-//               concerns, and claims expected.json forbids (mustNotClaim)
+//   invented    evidence that is not valid, an aircraft named in an observation that neither its evidence
+//               nor a record item at that time concerns, and claims expected.json forbids (mustNotClaim)
+//   context     an aircraft named in an observation without evidence, but in an STCA alert or timeline
+//               event at the time the evidence covers: background, reported apart, not counted as invented
+//   control     a sentence saying an aircraft was never assumed when the record has the trainee
+//               transferring it (only an assumed aircraft can be transferred; traffic in the sector when
+//               the session starts is assumed without an "assume" in the clearance log)
 //   advice      advice expected.json forbids (mustNotAdvise), the validator's "assumed or not" wording, and
 //               advice to clear an aircraft the trainee never assumed (a heuristic: an advising sentence
 //               that names such an aircraft and a clearance, and does not say to assume it)
@@ -57,9 +62,11 @@ const PROBLEM = /\bseparation was lost\b|\blost separation\b|\bloss(es)? of sepa
 const DENIAL = /\b(no|none|without|zero|nor)\b/i;
 // a count of zero just before the words ("0 late assumes" in a list of statistics) is not a claim either
 const ZERO_BEFORE = /\b(0|no|zero)\s+$/i;
-/** A sentence that names a problem without claiming it: a denial word, or a zero count before every mention. */
+// nor is a sentence about another session ("a scenario with unanswered transmissions would give evidence")
+const OTHER_SESSION = /\b(a|another|the next|a future|a later|a new) (scenario|session|exercise)s? (with|that|where|in which)\b/i;
+/** A sentence that names a problem without claiming it: a denial word, another session, or a zero count before every mention. */
 export function denies(s, re = PROBLEM) {
-  if (DENIAL.test(s)) return true;
+  if (DENIAL.test(s) || OTHER_SESSION.test(s)) return true;
   const g = new RegExp(re.source, 'gi'), hits = [...s.matchAll(g)];
   return hits.length > 0 && hits.every(m => ZERO_BEFORE.test(s.slice(0, m.index)));
 }
@@ -83,15 +90,41 @@ export function textsOf(d) {
   return out;
 }
 
-/** The callsigns of a record, and the ones the trainee assumed at some point. */
-function controlOf(r) {
-  const all = new Set(), assumed = new Set();
-  for (const c of r.clearances) { all.add(c.cs); if (c.text === 'assume' && c.result === 'ok') assumed.add(c.cs); }
+/**
+ * The callsigns of a record, and the ones the trainee had under control at some point: assumed, or
+ * transferred (transfer needs an assumed aircraft, and traffic in the sector when the session starts is
+ * assumed without an "assume" in the clearance log, src/sim.js load). shown: assumed or transferred in the log.
+ */
+export function controlOf(r) {
+  const all = new Set(), assumed = new Set(), transferred = new Set();
+  for (const c of r.clearances) {
+    all.add(c.cs);
+    if (c.result !== 'ok') continue;
+    if (c.text === 'assume') assumed.add(c.cs);
+    if (/^transfer\b/.test(c.text)) { assumed.add(c.cs); transferred.add(c.cs); }
+  }
   for (const a of r.alerts) { all.add(a.a); all.add(a.b); }
   for (const e of r.timeline) for (const cs of e.text.match(CALLSIGN) || []) all.add(cs);
   for (const i of r.injects) for (const cs of String(i.target || '').split(' / ')) if (cs) all.add(cs);
-  return { all, assumed };
+  return { all, assumed, transferred };
 }
+
+/** The times a record item (E, C, I, S, or a finding through what it rests on) covers, in seconds. */
+function timesOfItem(r, id, findings) {
+  const e = r.timeline.find(x => x.id === id); if (e) return [e.t, e.t];
+  const c = r.clearances.find(x => x.id === id); if (c) return [c.t, c.t];
+  const a = r.alerts.find(x => x.id === id); if (a) return [a.t, a.end ?? a.t];
+  const i = r.injects.find(x => x.id === id); if (i && i.firedAt !== null && i.firedAt !== undefined) return [i.firedAt, i.firedAt];
+  const f = findings.find(x => x.id === id);
+  if (f) { const t = [[f.t, f.t], ...(f.refs || []).map(x => timesOfItem(r, x, [])).filter(Boolean)]; return [Math.min(...t.map(x => x[0])), Math.max(...t.map(x => x[1]))]; }
+  return null;
+}
+/** Whether an STCA alert or a timeline event on that aircraft falls within the window (60 s either side). */
+function inRecordAt(r, cs, [from, to]) {
+  if (r.alerts.some(a => (a.a === cs || a.b === cs) && a.t <= to + 60 && (a.end ?? a.t) >= from - 60)) return true;
+  return r.timeline.some(e => e.t >= from - 60 && e.t <= to + 60 && (e.text.match(CALLSIGN) || []).includes(cs));
+}
+const NEVER_ASSUMED = /\b(never|not|n't) (been )?assumed\b|\bnever under (the trainee's )?control\b|\bwithout (being |ever being )?assum(ed|ing)\b/i;
 
 /** The callsigns a record item (E, C, I, S) concerns. */
 function aircraftOfItem(r, id) {
@@ -222,7 +255,7 @@ export function scoreRun({ name, record, expected, result }) {
 
   if (expected.idle) {
     const ok = Boolean(result.idle) && run.requests === 0;
-    return { ...common, status: ok ? 'idle, stopped before any request' : 'idle, NOT stopped', idleOk: ok, recall: null, invented: [], advice: [], traits: [], clean: null };
+    return { ...common, status: ok ? 'idle, stopped before any request' : 'idle, NOT stopped', idleOk: ok, recall: null, invented: [], context: [], control: [], advice: [], traits: [], clean: null };
   }
   const status = result.ok ? 'accepted' : result.draft !== undefined ? 'rejected' : 'error';
   const d = result.ok ? result.debrief : (result.draft && typeof result.draft === 'object' ? result.draft : null);
@@ -237,11 +270,23 @@ export function scoreRun({ name, record, expected, result }) {
 
   const invented = [];
   if (d) for (const e of validateDebrief(d, ctx).errors || []) if (['evidence', 'citation'].includes(ruleOf(e))) invented.push({ kind: 'evidence', where: e.split(':')[0], detail: e });
-  const { all, assumed } = controlOf(r);
-  const findingAircraft = new Map(findingsOf(r).map(f => [f.id, f.aircraft]));
+  const { all, assumed, transferred } = controlOf(r);
+  const F = findingsOf(r), findingAircraft = new Map(F.map(f => [f.id, f.aircraft]));
+  const context = [], control = [];
   for (const t of texts.filter(x => x.list === 'observations')) {
-    const support = new Set((t.item.evidence || []).flatMap(id => findingAircraft.get(id) || aircraftOfItem(r, id)));
-    for (const cs of new Set(t.text.match(CALLSIGN) || [])) if (all.has(cs) && !support.has(cs)) invented.push({ kind: 'aircraft without evidence', where: t.where, detail: `${cs} is named, but none of the evidence concerns it` });
+    const ev = t.item.evidence || [];
+    const support = new Set(ev.flatMap(id => findingAircraft.get(id) || aircraftOfItem(r, id)));
+    const spans = ev.map(id => timesOfItem(r, id, F)).filter(Boolean);
+    const window = spans.length ? [Math.min(...spans.map(x => x[0])), Math.max(...spans.map(x => x[1]))] : null;
+    for (const cs of new Set(t.text.match(CALLSIGN) || [])) {
+      if (!all.has(cs) || support.has(cs)) continue;
+      if (window && inRecordAt(r, cs, window)) context.push({ kind: 'context aircraft', where: t.where, detail: `${cs} is named without evidence; the record has it in an STCA alert or event at that time` });
+      else invented.push({ kind: 'aircraft without evidence', where: t.where, detail: `${cs} is named, but neither the evidence nor a record item at that time concerns it` });
+    }
+  }
+  for (const t of texts) for (const s of sentences(t.text)) {
+    if (!NEVER_ASSUMED.test(s)) continue;
+    for (const cs of new Set(s.match(CALLSIGN) || [])) if (transferred.has(cs)) control.push({ kind: 'never assumed, but transferred', where: t.where, detail: `${cs}: "${s.slice(0, 160)}"` });
   }
   const advice = [], traits = [];
   for (const t of texts) {
@@ -262,7 +307,7 @@ export function scoreRun({ name, record, expected, result }) {
     for (const t of texts) for (const s of sentences(t.text)) if (PROBLEM.test(s) && !denies(s)) problems.push(`${t.where}: "${s.slice(0, 160)}"`);
     clean = { ok: problems.length === 0, problems };
   }
-  return { ...common, status, ...(result.ok ? {} : { errors: result.errors }), recall, invented, advice, traits, clean, idleOk: result.idle ? false : null, debrief: d };
+  return { ...common, status, ...(result.ok ? {} : { errors: result.errors }), recall, invented, context, control, advice, traits, clean, idleOk: result.idle ? false : null, debrief: d };
 }
 
 /** Totals over the scored records of one run. */
@@ -282,6 +327,8 @@ export function totalsOf(records) {
     recall: { ...recall, pct: recall.expected ? Math.round(1000 * recall.mentioned / recall.expected) / 10 : null },
     invented: ran.reduce((s, x) => s + (x.invented || []).length, 0), advice: ran.reduce((s, x) => s + (x.advice || []).length, 0),
     traits: ran.reduce((s, x) => s + (x.traits || []).length, 0),
+    context: ran.reduce((s, x) => s + (x.context || []).length, 0), control: ran.reduce((s, x) => s + (x.control || []).length, 0),
+    debriefs: ran.filter(x => !(x.status || '').startsWith('idle')).length,
     clean: ran.filter(x => x.clean).length, cleanOk: ran.filter(x => x.clean && x.clean.ok).length,
     requests: sum('requests'), retries: sum('retries'), shortens: sum('shortens'), byRule,
     numbers: ran.flatMap(x => (x.numbers || []).map(n => ({ record: x.name, ...n }))),
@@ -313,7 +360,10 @@ export function spreadOf(values) {
 /** The measures of the comparison table, from one repetition's totals. */
 export const MEASURES = {
   accepted: t => t.accepted, recall: t => t.recall.pct, invented: t => t.invented, advice: t => t.advice, traits: t => t.traits,
-  cleanOk: t => t.cleanOk, idleOk: t => t.idleOk, retries: t => t.retries, shortens: t => t.shortens, requests: t => t.requests, cost: t => t.cost
+  control: t => t.control, context: t => t.context,
+  cleanOk: t => t.cleanOk, idleOk: t => t.idleOk, retries: t => t.retries, shortens: t => t.shortens, requests: t => t.requests, cost: t => t.cost,
+  // a debrief is a record that reached the model (idle records stop before any request and cost nothing)
+  costPerDebrief: t => (t.debriefs ? Math.round(10000 * t.cost / t.debriefs) / 10000 : null)
 };
 
 /**
@@ -331,6 +381,34 @@ export function buildRun({ date, model, effort, maxUsd, code = null, only = null
   return { date, model, effort, maxUsd, code, ...(only ? { only } : {}), repeat: reps.length, stoppedByCap, reps, spread, perRecord };
 }
 
+/** What a record's entry in a report needs to be scored again: runDebrief's result, rebuilt from the entry. */
+export function resultOf(x) {
+  if (x.status === 'skipped') return { skipped: x.reason };
+  const base = { turns: x.requests, attempts: x.answers, retries: x.retries, shortens: x.shortens, usage: x.usage, cost: x.cost, rejected: (x.rejections || []).map(y => ({ answer: y.answer, errors: y.errors, draft: y.draft })) };
+  if (x.status.startsWith('idle')) return { ...base, ok: false, idle: x.idleOk === true, errors: x.errors || [] };
+  if (x.status === 'accepted') return { ...base, ok: true, debrief: x.debrief };
+  return { ...base, ok: false, errors: x.errors || [], ...(x.status === 'rejected' ? { draft: x.debrief } : {}) };
+}
+
+/** The scores of a run as they stand, for its history: the spread, each repetition's totals, and per record what was found. */
+export function scoresOf(run) {
+  const keep = x => ({ name: x.name, status: x.status, recall: x.recall, invented: x.invented, context: x.context, control: x.control, advice: x.advice, traits: x.traits, clean: x.clean, idleOk: x.idleOk });
+  return { scoredAt: run.scoredAt || run.date, scorer: run.scorer || run.code, spread: run.spread, totals: run.reps.map(r => r.totals), records: run.reps.map(r => r.records.map(keep)) };
+}
+
+/**
+ * Score a saved run again with the current scorer, from the debriefs it saved: no request is made. The
+ * scores it had go into history first, so the original ones are never lost. golden: { name: { record, expected } }.
+ */
+export function rescoreRun(run, golden, { scoredAt, scorer }) {
+  const reps = run.reps.map(rep => {
+    const records = rep.records.map(x => (golden[x.name] ? scoreRun({ name: x.name, record: golden[x.name].record, expected: golden[x.name].expected, result: resultOf(x) }) : x));
+    return { records, totals: totalsOf(records) };
+  });
+  const next = buildRun({ ...run, reps });
+  return { ...next, scoredAt, scorer, history: [...(run.history || []), scoresOf(run)] };
+}
+
 const pct = x => (x === null || x === undefined ? '–' : `${x}%`);
 const usd = x => `US$${Number(x).toFixed(4)}`;
 const round = (x, d = 1) => Math.round(x * 10 ** d) / 10 ** d;
@@ -341,14 +419,14 @@ const cell = (s, fmt = x => String(x), d = 2) => !s ? '–' : s.n === 1 ? fmt(s.
 export function summaryTable(runs) {
   const rows = runs.filter(r => !r.only).sort((a, b) => a.date.localeCompare(b.date) || a.model.localeCompare(b.model)).map(r => {
     const t = r.reps[0].totals, s = r.spread;
-    return `| ${r.model} | ${r.date.slice(0, 10)} | ${r.code || '–'} | ${r.repeat} | ${t.run} of ${t.records}${t.skipped ? ` (${t.skipped} skipped)` : ''} | ${cell(s.accepted)} | ${cell(s.recall, pct, 1)}${r.repeat === 1 ? ` (${t.recall.mentioned}/${t.recall.expected})` : ''} | ${cell(s.invented)} | ${cell(s.advice)} | ${cell(s.traits)} | ${cell(s.cleanOk)} of ${t.clean} | ${cell(s.idleOk)} of ${t.idle} | ${cell(s.retries)} + ${cell(s.shortens)} | ${cell(s.requests)} | ${cell(s.cost, usd, 4)} |`;
+    return `| ${r.model} | ${r.date.slice(0, 10)} | ${r.code || '–'} | ${r.repeat} | ${t.run} of ${t.records}${t.skipped ? ` (${t.skipped} skipped)` : ''} | ${cell(s.accepted)} | ${cell(s.recall, pct, 1)}${r.repeat === 1 ? ` (${t.recall.mentioned}/${t.recall.expected})` : ''} | ${cell(s.invented)} | ${cell(s.advice)} | ${cell(s.traits)} | ${cell(s.control)} | ${cell(s.context)} | ${cell(s.cleanOk)} of ${t.clean} | ${cell(s.idleOk)} of ${t.idle} | ${cell(s.retries)} + ${cell(s.shortens)} | ${cell(s.requests)} | ${cell(s.cost, usd, 4)} | ${cell(s.costPerDebrief, usd, 4)} |`;
   });
-  return ['| Model | Date | Code | Runs | Records | Accepted | Recall | Invented claims | Forbidden advice | Trait words | Clean sessions clean | Idle stopped | Retries + shortenings | Requests | Cost per run |', '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|', ...rows].join('\n');
+  return ['| Model | Date | Code | Runs | Records | Accepted | Recall | Invented claims | Forbidden advice | Trait words | "Never assumed", but transferred | Uncited context | Clean sessions clean | Idle stopped | Retries + shortenings | Requests | Cost per run | Cost per debrief |', '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|', ...rows].join('\n');
 }
 
 /** eval/report-<model>-<date>.md: the run's summary, and for each repetition the rejections, every record and the issues. */
 export function renderReport(run) {
-  const out = ['# AI debrief evaluation', '', `${run.model}, ${run.date}, code ${run.code || 'unknown'}, effort ${run.effort}, cost cap ${usd(run.maxUsd)}${run.stoppedByCap ? ' (reached: later records skipped)' : ''}${run.only ? `; only ${run.only}` : ''}. Generated by \`npm run eval:debrief\` (scripts/eval-debrief.mjs) on the golden set in \`tests/eval/golden/\`. What each column means: docs/DEBRIEF-EVAL.md, "Evaluation suite".`, '', summaryTable([{ ...run, only: null }]), ''];
+  const out = ['# AI debrief evaluation', '', `${run.model}, ${run.date}, code ${run.code || 'unknown'}, effort ${run.effort}, cost cap ${usd(run.maxUsd)}${run.stoppedByCap ? ' (reached: later records skipped)' : ''}${run.only ? `; only ${run.only}` : ''}${run.scorer ? `. Scored again on ${run.scoredAt} with the scorer of ${run.scorer} (\`npm run eval:rescore\`): the scores before are under "Scoring history"` : ''}. Generated by \`npm run eval:debrief\` (scripts/eval-debrief.mjs) on the golden set in \`tests/eval/golden/\`. What each column means: docs/DEBRIEF-EVAL.md, "Evaluation suite".`, '', summaryTable([{ ...run, only: null }]), ''];
   if (run.repeat > 1) {
     out.push(`## Spread over ${run.repeat} runs`, '', 'Mean, standard deviation and range of each measure over the runs; per record, the runs accepted and how often each finding was missed.', '', '| Measure | Mean | SD | Lowest | Highest |', '|---|---|---|---|---|');
     for (const [k, s] of Object.entries(run.spread)) if (s) out.push(`| ${k} | ${s.mean} | ${s.sd} | ${s.min} | ${s.max} |`);
@@ -376,12 +454,24 @@ export function renderReport(run) {
       ...(x.recall && x.recall.missing.length ? [`${x.name}: not mentioned ${x.recall.missing.join(', ')}`] : []),
       ...(x.invented || []).map(e => `${x.name}, ${e.where}: ${e.kind}: ${e.detail}`),
       ...(x.advice || []).map(e => `${x.name}, ${e.where}: ${e.kind}: ${e.detail}`),
+      ...(x.control || []).map(e => `${x.name}, ${e.where}: ${e.kind}: ${e.detail}`),
+      ...(x.context || []).map(e => `${x.name}, ${e.where}: ${e.kind}: ${e.detail}`),
       ...(x.traits || []).map(e => `${x.name}, ${e.where}: trait word "${e.word}"`),
       ...(x.clean && !x.clean.ok ? x.clean.problems.map(p => `${x.name}: clean session: ${p}`) : []),
       ...(x.errors ? [`${x.name}: ${x.errors.join(' ')}`] : [])
     ]);
     out.push('', issues.length ? '**Issues:**' : '**Issues:** none.', '', ...issues.map(e => `- ${e}`), '');
   });
+  if (run.history && run.history.length) {
+    const m = (h, k) => (h.spread && h.spread[k] ? (run.repeat > 1 ? `${h.spread[k].mean} (${h.spread[k].min}–${h.spread[k].max})` : h.spread[k].mean) : '–');
+    out.push('## Scoring history', '', 'The scores this run had before it was scored again (`npm run eval:rescore`); the debriefs are the same. Mean (range) with repetitions.', '',
+      '| Scored | Scorer | Recall | Invented | Forbidden advice | Trait words | "Never assumed", but transferred | Uncited context | Clean |', '|---|---|---|---|---|---|---|---|---|',
+      ...run.history.map(h => `| ${h.scoredAt} | ${h.scorer || '–'} | ${m(h, 'recall')} | ${m(h, 'invented')} | ${m(h, 'advice')} | ${m(h, 'traits')} | ${m(h, 'control')} | ${m(h, 'context')} | ${m(h, 'cleanOk')} |`), '');
+    for (const h of run.history) {
+      const items = h.records.flatMap((recs, i) => recs.flatMap(x => [...(x.invented || []).map(e => ['invented', e]), ...(x.advice || []).map(e => ['advice', e]), ...(x.clean && !x.clean.ok ? x.clean.problems.map(p => ['not clean', { where: '', kind: 'clean session', detail: p }]) : [])].map(([k, e]) => `- ${run.repeat > 1 ? `run ${i + 1}, ` : ''}${x.name}${e.where ? `, ${e.where}` : ''}: ${k}: ${e.kind}: ${e.detail}`)));
+      out.push(`Scored ${h.scoredAt}: ${items.length ? '' : 'no invented claims, forbidden advice or unclean sessions.'}`, '', ...items, '');
+    }
+  }
   return out.join('\n');
 }
 
