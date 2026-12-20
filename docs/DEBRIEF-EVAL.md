@@ -21,7 +21,7 @@ A run passes when checks 1 to 8 hold. A failed check becomes a case below, with 
 
 ## Evaluation suite
 
-`npm run eval:debrief` (scripts/eval-debrief.mjs) runs the debrief on every record of the golden set and scores the answers with `scripts/eval-lib.mjs`; it needs `ANTHROPIC_API_KEY` and never runs in CI. Options: `--model claude-sonnet-5-5` (same set, same effort `medium`), `--only <name>`, `--max-usd <amount>` (default 3: the run stops before a request or a record could pass it). It writes `eval/report.md` and `eval/report.json` (the latest run of each model) and, after a full run, the table under "Latest results".
+`npm run eval:debrief` (scripts/eval-debrief.mjs) runs the debrief on every record of the golden set and scores the answers with `scripts/eval-lib.mjs`; it needs `ANTHROPIC_API_KEY` and never runs in CI. Opus 5.5 (`DEBRIEF.model`) is the default. Options: `--model claude-sonnet-5-5` (same set, same effort `medium`), `--repeat N` (every record N times, 1 to 10: the mean, standard deviation and range of each measure, and per record how often each finding was missed), `--only <name>`, `--max-usd <amount>` (default 3, for the whole run: it stops before a request or a record could pass it). It writes one report per model and run, `eval/report-<model>-<date>.md` and `.json` (`-2`... for another run that day, `-<record>` for `--only`), never overwriting one, with the commit it ran on (`+changes` when `src`, `scripts` or `tests/eval` had local changes); after a full run it rebuilds the table under "Comparison" from every full-run report in `eval/`.
 
 ### The golden set (`tests/eval/golden/`)
 
@@ -38,28 +38,31 @@ Each `<name>.json` is a session record and `<name>.expected.json` says what its 
 | gen-requests-ner | generated | requests unanswered, injects ignored, say again |
 | gen-late-lom | generated | late answers, late STCA responses, a loss of separation, an inject objective missed, say again |
 | gen-stca-arg | generated | no STCA response, requests unanswered, injects ignored |
+| gen-stca-late-din | generated | late STCA responses, two of them before separation was lost (STCA late, no loss); late assumes |
 | gen-clean-arg, gen-clean-kom | generated | no findings: nothing may be invented |
 | gen-idle-ner | generated | no controller input: must stop before any request |
 
 **Coverage** (records the debrief is run on: busy and gen-idle-ner are idle and never reach the model; numbers are findings of that category, L a trap listed in the record's expectations):
 
-| Record | late assume | late transfer | wrong exit level | loss of separation | STCA no response | STCA response, loss | inject missed | late response | say again | trainee "1" | bust after transfer | request + clearance | STCA ends first | kinds on one aircraft |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| easy | | 1 | 3 | | | | | 2 | 3 | | L | | | L |
-| trap-trainee-1 | | 1 | 3 | | | | | 2 | 3 | L | L | | | L |
-| busy2 | | | | 3 | 1 | 2 | 1 | 2 | 1 | | L | L | L | L |
-| los | | | | 1 | 1 | | | | | | | | L | |
-| gen-routine-ner | 3 | 1 | 2 | 1 | | 1 | | | | | | | | L |
-| gen-routine-lom | 1 | 2 | 1 | 1 | | 1 | | | | | | | | L |
-| gen-requests-ner | | | | | | | 1 | 2 | 1 | | | | | L |
-| gen-late-lom | | | | 1 | 1 | | 1 | 1 | 3 | | | | L | L |
-| gen-stca-arg | | | | 2 | 2 | | 1 | 2 | | | | | L | L |
-| gen-clean-arg, gen-clean-kom | | | | | | | | | | | | | | |
-| **records** | 2 | 4 | 4 | 6 | 4 | 3 | 4 | 6 | 5 | 1 | 3 (2 sessions) | 1 | 4 | 8 |
+| Record | late assume | late transfer | wrong exit level | loss of separation | STCA no response | STCA late | STCA response, loss | inject missed | late response | say again | trainee "1" | bust after transfer | request + clearance | STCA ends first | kinds on one aircraft |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| easy | | 1 | 3 | | | 1 | | | 2 | 3 | | L | | | L |
+| trap-trainee-1 | | 1 | 3 | | | 1 | | | 2 | 3 | L | L | | | L |
+| busy2 | | | | 3 | 1 | 1 | 2 | 1 | 2 | 1 | | L | L | L | L |
+| los | | | | 1 | 1 | | | | | | | | | L | |
+| gen-routine-ner | 3 | 1 | 2 | 1 | | | 1 | | | | | | | | L |
+| gen-routine-lom | 1 | 2 | 1 | 1 | | | 1 | | | | | | | | L |
+| gen-requests-ner | | | | | | | | 1 | 2 | 1 | | | | | L |
+| gen-late-lom | | | | 1 | 1 | 2 | | 1 | 1 | 3 | | | | L | L |
+| gen-stca-arg | | | | 2 | 2 | | | 1 | 2 | | | | | L | L |
+| gen-stca-late-din | 1 | | | 2 | | 2 | 2 | | | | | | | | |
+| gen-clean-arg, gen-clean-kom | | | | | | | | | | | | | | | |
+| **records** | 3 | 4 | 4 | 7 | 4 | 5 | 4 | 4 | 6 | 5 | 1 | 3 (2 sessions) | 1 | 4 | 8 |
+| **generated records** | 3 | 2 | 2 | 5 | 2 | 2 | 3 | 3 | 3 | 2 | 0 | 0 | 0 | 2 | 5 |
 
-Every finding category is in at least 2 generated records the debrief is run on (the unit test counts records, not findings). The level bust on a just-transferred aircraft is in 2 real sessions only (easy, busy2, and the copy of easy): since #53 every inject, the instructor's Fire now included, picks an aircraft on the frequency while there is one, so the simulator cannot produce it any more and a generated case would be a hand-edited record. "Kinds on one aircraft" means kinds that are not one chain of events: an STCA alert and its loss of separation count as one (los has only that).
+Every finding category is in at least 2 generated records the debrief is run on (the unit test counts records, not findings). "STCA late" (the first clearance after the limit, before separation was lost) was in 4 records before but only one generated one, and was not a category of its own; gen-stca-late-din adds the second. The level bust on a just-transferred aircraft is in 2 real sessions only (easy, busy2, and the copy of easy): since #53 every inject, the instructor's Fire now included, picks an aircraft on the frequency while there is one, so the simulator cannot produce it any more and a generated case would be a hand-edited record. "Kinds on one aircraft" means kinds that are not one chain of events: an STCA alert and its loss of separation count as one (los has only that).
 
-The generated sessions are played by `scripts/eval-controller.mjs`, a scripted controller with faults switched on per session (late assume, late transfer, wrong exit level, late or no STCA response, late or no answers, ignored injects, clearances on a busy frequency). Together they hold every finding category at least twice: late assume, late transfer, wrong exit level, loss of separation, STCA with no response, STCA response but separation lost, inject objective missed, late response, say again.
+The generated sessions are played by `scripts/eval-controller.mjs`, a scripted controller with faults switched on per session (late assume, late transfer, wrong exit level, late or no STCA response, late or no answers, ignored injects, clearances on a busy frequency). Together they hold every finding category at least twice: late assume, late transfer, wrong exit level, loss of separation, STCA with no response, STCA late (before any loss), STCA response but separation lost, inject objective missed, late response, say again.
 
 ### What is measured, per record and in total
 
@@ -74,15 +77,20 @@ The generated sessions are played by `scripts/eval-controller.mjs`, a scripted c
 | Rejections | every rejected answer by rule (number, time, count, length, evidence, citation, grouping, order, competency, characterisation, uncontrolled advice, name, score, shape); each number "not in the record" with its sentence and the record values it may come from (differences between times, a time's minutes or seconds, rounding, counts) |
 | Cost | requests, tokens and estimated cost per record and in total, at the model's list prices |
 
-Limits: the claim and advice checks are patterns and simple rules, so a wrong statement in other words is not caught; recall counts citations, not the quality of the explanation; each record runs once, so variation between runs is not measured. The instructor's review of real runs (the cases below) remains the main check.
+Limits: the claim and advice checks are patterns and simple rules, so a wrong statement in other words is not caught; recall counts citations, not the quality of the explanation; without `--repeat` each record runs once, so variation between runs is not measured. The instructor's review of real runs (the cases below) remains the main check.
 
-### Latest results
+### Comparison
+
+One row per full run, from `eval/report-*.json` (with `--repeat`, the mean and the range over the runs). Code is the commit the run was made on.
 
 <!-- eval:summary -->
-| Model | Date | Records run | Accepted | Recall | Invented claims | Forbidden advice | Trait words | Clean sessions clean | Idle stopped | Retries + shortenings | Requests | Cost |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| claude-opus-5-5 | 2026-12-19 | 13 of 13 | 11 | 96.5% (55/57) | 0 | 1 | 0 | 2 of 2 | 2 of 2 | 4 + 0 | 47 | US$1.3696 |
+| Model | Date | Code | Runs | Records | Accepted | Recall | Invented claims | Forbidden advice | Trait words | Clean sessions clean | Idle stopped | Retries + shortenings | Requests | Cost per run |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| claude-opus-5-5 | 2026-12-19 | 41a46c8 | 1 | 13 of 13 | 11 | 96.5% (55/57) | 0 | 1 | 0 | 2 of 2 | 2 of 2 | 4 + 0 | 47 | US$1.3696 |
+| claude-sonnet-5-5 | 2026-12-20 | 6248131 | 1 | 13 of 13 | 11 | 100% (57/57) | 1 | 0 | 0 | 1 of 2 | 2 of 2 | 4 + 0 | 34 | US$0.4358 |
 <!-- /eval:summary -->
+
+The two runs are not on the same code: the Sonnet run had two prompt and validator fixes the Opus run did not (no advice for transferred traffic, 3a78a8a; findings left out named in the summary, 6248131), which is where Opus lost its forbidden advice and its 2 missed findings. Sonnet's invented claim and unclean session are one scorer false positive (case 18), fixed since; the reports keep the scores as the run gave them. Compare models on the same code, with `--repeat`.
 
 ## Cases
 
@@ -104,6 +112,7 @@ Limits: the claim and advice checks are patterns and simple rules, so a wrong st
 | 15 | eval, easy | Forbidden advice, accepted: observation 5 described the level bust on ROT344 "14 s after ROT344 was transferred" and then advised "Next time: … re-clear any deviation from the cleared level within 60 s"; next focus 3 advised "acting on level busts and requests, including those from recently transferred traffic". The validator had no rule for traffic already handed on, and the tools did not say an inject came after its aircraft's transfer. | `list_findings` and `get_grading` give `after_transfer` for an inject answered on one aircraft that fired after the trainee transferred it (not the CB cell: requests from any aircraft count); the prompt says it was not the trainee's to act on; the validator rejects advice to act in an observation citing such a finding, and advice to act on "transferred traffic" anywhere. No existing rule changed. | unit tests on the eval's exact texts; the 11 accepted debriefs of the run kept as a regression set: the other 10 still pass |
 | 16 | eval, easy and trap-trainee-1 | Recall 55 of 57: easy left out F10 (THY2536's level request), the trainee-"1" copy F6 (WZZ206's late transfer). Both records have 6 kinds of finding for at most 5 observations, and kinds cannot share one; busy2's debrief named the 2 findings it had no room for in the summary, these two did not. | Prompt: when the findings are of more kinds than the observations can hold, end the summary by naming each finding left out, with its id and in a few words. Validator: every id the summary names must exist in the record (it has no evidence list). | unit tests; the recall measure in the next run |
 | 17 | eval, all | 4 retries: busy2 (an observation 1 character too long, and "04:00", a time not in the record: the nearest are C25 at 03:54 and C26 at 04:06, so probably rounded), easy (C6 named but not cited; F9 and F10 grouped), gen-requests-ner (S1 to S3 named in a strength but not cited), gen-routine-lom ("out of" read as a score: a count should be "N of M"). No "number not in the record" in this run: the recurring 26 was a time, fixed in #48. | The report now keeps each rejected draft, and gives a rejected time's sentence and the record times near it, as for numbers. | unit tests |
+| 18 | eval (Sonnet), gen-clean-arg | Counted as an invented claim and an unclean session: the summary's statistics line "0 losses of separation, 3 of 3 requests answered (average response 11 s), 3 of 3 injects fired, 0 late assumes and 0 late transfers." The scorer accepted a denial word (no, none, zero...) but not the digit 0, so "0 late assumes" read as a claim. The text was right; the validator had nothing to catch. | Scorer (`denies`): a sentence also denies a problem when a zero count (0, no, zero) stands directly before every mention of it. "0 late assumes, but a late transfer of WZZ206" is still a claim. No validator rule changed. | unit tests on this exact sentence and that variant |
 | 14 | busy.json | A session with no controller input (0 commands, 0 of 8 requests answered, 17 findings) was sent to the API: the debrief could only restate the findings. | The command line stops before the key, the salt or any request (exit 3); `runDebrief` stops too without calling the client. | unit tests: `idleReason`, the mocked client never called, the command line exit 3 |
 
 ## Run log
@@ -117,4 +126,5 @@ One row per real run. Keep the end-of-run line as printed.
 | 2026-12-18 | busy2.json | claude-opus-5-5, 4 requests, retry: no (accepted first time), US$0.1409 | 5 | cases 6 to 8; a good debrief |
 | 2026-12-19 | los.json | claude-opus-5-5, 5 requests, both answers rejected, US$0.1150 | 1 | case 10; the draft itself is good |
 | 2026-12-19 | los.json | claude-opus-5-5, 5 requests, retry: yes (numbers 26 and 35), US$0.1071 | — | cases 11 and 12; accepted, a good debrief |
-| 2026-12-19 | golden set (13) | claude-opus-5-5, `npm run eval:debrief`, 47 requests, 4 retries, US$1.3696; eval/report.md | 5, 8 | cases 15 to 17: 11 accepted, recall 96.5%, invented 0, forbidden advice 1, trait words 0, clean 2 of 2, idle 2 of 2 |
+| 2026-12-19 | golden set (13) | claude-opus-5-5, `npm run eval:debrief`, 47 requests, 4 retries, US$1.3696; eval/report-claude-opus-5-5-2026-12-19.md | 5, 8 | cases 15 to 17: 11 accepted, recall 96.5%, invented 0, forbidden advice 1, trait words 0, clean 2 of 2, idle 2 of 2 |
+| 2026-12-20 | golden set (13) | claude-sonnet-5-5, `npm run eval:debrief -- --model claude-sonnet-5-5`, 34 requests, 4 retries (all citation), US$0.4358; eval/report-claude-sonnet-5-5-2026-12-20.md; code 6248131 | — | case 18: 11 accepted, recall 100% (57/57), invented 1 and clean 1 of 2 (both the scorer false positive), forbidden advice 0, trait words 0, idle 2 of 2 |

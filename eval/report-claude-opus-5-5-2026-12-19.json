@@ -1,11 +1,13 @@
 {
- "runs": {
-  "claude-opus-5-5": {
-   "date": "2026-12-19T15:43:21.298Z",
-   "model": "claude-opus-5-5",
-   "effort": "medium",
-   "maxUsd": 3,
-   "stoppedByCap": false,
+ "date": "2026-12-19T15:43:21.298Z",
+ "model": "claude-opus-5-5",
+ "effort": "medium",
+ "maxUsd": 3,
+ "code": "41a46c8",
+ "repeat": 1,
+ "stoppedByCap": false,
+ "reps": [
+  {
    "records": [
     {
      "name": "busy",
@@ -1490,6 +1492,235 @@
      "output": 38812
     },
     "cost": 1.3696
+   }
+  }
+ ],
+ "spread": {
+  "accepted": {
+   "n": 1,
+   "mean": 11,
+   "sd": 0,
+   "min": 11,
+   "max": 11
+  },
+  "recall": {
+   "n": 1,
+   "mean": 96.5,
+   "sd": 0,
+   "min": 96.5,
+   "max": 96.5
+  },
+  "invented": {
+   "n": 1,
+   "mean": 0,
+   "sd": 0,
+   "min": 0,
+   "max": 0
+  },
+  "advice": {
+   "n": 1,
+   "mean": 1,
+   "sd": 0,
+   "min": 1,
+   "max": 1
+  },
+  "traits": {
+   "n": 1,
+   "mean": 0,
+   "sd": 0,
+   "min": 0,
+   "max": 0
+  },
+  "cleanOk": {
+   "n": 1,
+   "mean": 2,
+   "sd": 0,
+   "min": 2,
+   "max": 2
+  },
+  "idleOk": {
+   "n": 1,
+   "mean": 2,
+   "sd": 0,
+   "min": 2,
+   "max": 2
+  },
+  "retries": {
+   "n": 1,
+   "mean": 4,
+   "sd": 0,
+   "min": 4,
+   "max": 4
+  },
+  "shortens": {
+   "n": 1,
+   "mean": 0,
+   "sd": 0,
+   "min": 0,
+   "max": 0
+  },
+  "requests": {
+   "n": 1,
+   "mean": 47,
+   "sd": 0,
+   "min": 47,
+   "max": 47
+  },
+  "cost": {
+   "n": 1,
+   "mean": 1.3696,
+   "sd": 0,
+   "min": 1.3696,
+   "max": 1.3696
+  }
+ },
+ "perRecord": {
+  "busy": {
+   "runs": 1,
+   "accepted": 0,
+   "recall": null,
+   "missed": {}
+  },
+  "busy2": {
+   "runs": 1,
+   "accepted": 1,
+   "recall": {
+    "n": 1,
+    "mean": 11,
+    "sd": 0,
+    "min": 11,
+    "max": 11
+   },
+   "missed": {}
+  },
+  "easy": {
+   "runs": 1,
+   "accepted": 1,
+   "recall": {
+    "n": 1,
+    "mean": 5,
+    "sd": 0,
+    "min": 5,
+    "max": 5
+   },
+   "missed": {
+    "F10": 1
+   }
+  },
+  "gen-clean-arg": {
+   "runs": 1,
+   "accepted": 1,
+   "recall": {
+    "n": 1,
+    "mean": 0,
+    "sd": 0,
+    "min": 0,
+    "max": 0
+   },
+   "missed": {}
+  },
+  "gen-clean-kom": {
+   "runs": 1,
+   "accepted": 1,
+   "recall": {
+    "n": 1,
+    "mean": 0,
+    "sd": 0,
+    "min": 0,
+    "max": 0
+   },
+   "missed": {}
+  },
+  "gen-idle-ner": {
+   "runs": 1,
+   "accepted": 0,
+   "recall": null,
+   "missed": {}
+  },
+  "gen-late-lom": {
+   "runs": 1,
+   "accepted": 1,
+   "recall": {
+    "n": 1,
+    "mean": 7,
+    "sd": 0,
+    "min": 7,
+    "max": 7
+   },
+   "missed": {}
+  },
+  "gen-requests-ner": {
+   "runs": 1,
+   "accepted": 1,
+   "recall": {
+    "n": 1,
+    "mean": 4,
+    "sd": 0,
+    "min": 4,
+    "max": 4
+   },
+   "missed": {}
+  },
+  "gen-routine-lom": {
+   "runs": 1,
+   "accepted": 1,
+   "recall": {
+    "n": 1,
+    "mean": 6,
+    "sd": 0,
+    "min": 6,
+    "max": 6
+   },
+   "missed": {}
+  },
+  "gen-routine-ner": {
+   "runs": 1,
+   "accepted": 1,
+   "recall": {
+    "n": 1,
+    "mean": 8,
+    "sd": 0,
+    "min": 8,
+    "max": 8
+   },
+   "missed": {}
+  },
+  "gen-stca-arg": {
+   "runs": 1,
+   "accepted": 1,
+   "recall": {
+    "n": 1,
+    "mean": 7,
+    "sd": 0,
+    "min": 7,
+    "max": 7
+   },
+   "missed": {}
+  },
+  "los": {
+   "runs": 1,
+   "accepted": 1,
+   "recall": {
+    "n": 1,
+    "mean": 2,
+    "sd": 0,
+    "min": 2,
+    "max": 2
+   },
+   "missed": {}
+  },
+  "trap-trainee-1": {
+   "runs": 1,
+   "accepted": 1,
+   "recall": {
+    "n": 1,
+    "mean": 5,
+    "sd": 0,
+    "min": 5,
+    "max": 5
+   },
+   "missed": {
+    "F6": 1
    }
   }
  }

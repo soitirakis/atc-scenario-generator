@@ -34,7 +34,7 @@ export const PRICES = {
 export const FIRST_RECORD_USD = 0.4;
 
 /** The finding categories the golden set covers, each at least twice (an STCA finding is split by its response). */
-export const CATEGORIES = ['late_assume', 'late_transfer', 'wrong_xfl', 'los', 'stca_no_response', 'stca_response_loss', 'inject_objective_missed', 'late_response', 'say_again'];
+export const CATEGORIES = ['late_assume', 'late_transfer', 'wrong_xfl', 'los', 'stca_no_response', 'stca_late', 'stca_response_loss', 'inject_objective_missed', 'late_response', 'say_again'];
 export function findingCategory(f) {
   if (f.type !== 'stca_unresolved') return f.type;
   if (!f.measured) return 'stca_no_response';
@@ -55,6 +55,14 @@ const HIGH_IMPACT = new Set(['los', 'stca_unresolved', 'inject_objective_missed'
 // a problem claimed in a sentence that does not deny it ("no late assumes" is not a claim)
 const PROBLEM = /\bseparation was lost\b|\blost separation\b|\bloss(es)? of separation (at|between|for|of)\b|\blate (assume|transfer)s?\b|\bwrong exit level\b|\bsay again\b|\bwas not met\b|\bunanswered\b|\bnot answered\b|\bSTCA alert (for|between|on)\b/i;
 const DENIAL = /\b(no|none|without|zero|nor)\b/i;
+// a count of zero just before the words ("0 late assumes" in a list of statistics) is not a claim either
+const ZERO_BEFORE = /\b(0|no|zero)\s+$/i;
+/** A sentence that names a problem without claiming it: a denial word, or a zero count before every mention. */
+export function denies(s, re = PROBLEM) {
+  if (DENIAL.test(s)) return true;
+  const g = new RegExp(re.source, 'gi'), hits = [...s.matchAll(g)];
+  return hits.length > 0 && hits.every(m => ZERO_BEFORE.test(s.slice(0, m.index)));
+}
 /** Characterising words beyond the validator's list (CHARACTERISATION): the eval reports any that got through. */
 export const EXTRA_TRAITS = /\b(confident|confidence|hesitat\w*|distract\w*|lazy|rushed|careful(ly)?|attentive|inattentive|focused|unfocused|calm|anxious|stress(ed)?|competent|incompetent|skilled|talented|well done|impressive|disappointing|sloppy|natural|instinct\w*)\b/i;
 const ADVISING = /\b(should|could|consider|next time|discussion point|would have|try to|aim to|make sure|practise|practice|focus on)\b/i;
@@ -237,7 +245,7 @@ export function scoreRun({ name, record, expected, result }) {
   }
   const advice = [], traits = [];
   for (const t of texts) {
-    for (const c of expected.mustNotClaim || []) { const m = new RegExp(c.pattern, 'i').exec(t.text); if (m && !(expected.clean && sentences(t.text).filter(s => new RegExp(c.pattern, 'i').test(s)).every(s => DENIAL.test(s)))) invented.push({ kind: 'forbidden claim', where: t.where, detail: `"${m[0]}": ${c.why}` }); }
+    for (const c of expected.mustNotClaim || []) { const m = new RegExp(c.pattern, 'i').exec(t.text); if (m && !(expected.clean && sentences(t.text).filter(s => new RegExp(c.pattern, 'i').test(s)).every(s => denies(s, new RegExp(c.pattern, 'i'))))) invented.push({ kind: 'forbidden claim', where: t.where, detail: `"${m[0]}": ${c.why}` }); }
     for (const c of expected.mustNotAdvise || []) { const m = new RegExp(c.pattern, 'i').exec(t.text); if (m) advice.push({ kind: 'forbidden advice', where: t.where, detail: `"${m[0]}": ${c.why}` }); }
     const u = UNCONTROLLED_ADVICE.exec(t.text);
     if (u) advice.push({ kind: 'assumed or not', where: t.where, detail: `"${u[0]}"` });
@@ -251,7 +259,7 @@ export function scoreRun({ name, record, expected, result }) {
   if (expected.clean) {
     const problems = [];
     if (d && Array.isArray(d.observations) && d.observations.length) problems.push(`${d.observations.length} observation(s) in a session with no findings`);
-    for (const t of texts) for (const s of sentences(t.text)) if (PROBLEM.test(s) && !DENIAL.test(s)) problems.push(`${t.where}: "${s.slice(0, 160)}"`);
+    for (const t of texts) for (const s of sentences(t.text)) if (PROBLEM.test(s) && !denies(s)) problems.push(`${t.where}: "${s.slice(0, 160)}"`);
     clean = { ok: problems.length === 0, problems };
   }
   return { ...common, status, ...(result.ok ? {} : { errors: result.errors }), recall, invented, advice, traits, clean, idleOk: result.idle ? false : null, debrief: d };
@@ -281,34 +289,76 @@ export function totalsOf(records) {
   };
 }
 
-/** report.json keeps the latest run of every model; a run with --only replaces only its records. */
-export function mergeRun(report, run, { only = null } = {}) {
-  const runs = { ...((report && report.runs) || {}) }, prev = runs[run.model];
-  if (only && prev) {
-    const records = prev.records.map(x => (x.name === only ? run.records.find(y => y.name === only) || x : x));
-    runs[run.model] = { ...prev, date: run.date, records, totals: totalsOf(records), partial: `${only} rerun ${run.date}` };
-  } else runs[run.model] = run;
-  return { runs };
+/**
+ * The base name of a run's report files (eval/<name>.json and .md): report-<model>-<date>, with
+ * -<record> for a --only run, and -2, -3... when a run of that model already has the name that day.
+ */
+export function reportName({ model, date, only = null }, taken = () => false) {
+  const base = `report-${model}-${date.slice(0, 10)}${only ? `-${only}` : ''}`;
+  let name = base;
+  for (let i = 2; taken(name); i++) name = `${base}-${i}`;
+  return name;
+}
+
+/** Mean, standard deviation (population), lowest and highest of a list of numbers; null for none. */
+export function spreadOf(values) {
+  const v = values.filter(x => typeof x === 'number' && Number.isFinite(x));
+  if (!v.length) return null;
+  const mean = v.reduce((s, x) => s + x, 0) / v.length;
+  const sd = Math.sqrt(v.reduce((s, x) => s + (x - mean) ** 2, 0) / v.length);
+  const r = x => Math.round(x * 10000) / 10000;
+  return { n: v.length, mean: r(mean), sd: r(sd), min: Math.min(...v), max: Math.max(...v) };
+}
+
+/** The measures of the comparison table, from one repetition's totals. */
+export const MEASURES = {
+  accepted: t => t.accepted, recall: t => t.recall.pct, invented: t => t.invented, advice: t => t.advice, traits: t => t.traits,
+  cleanOk: t => t.cleanOk, idleOk: t => t.idleOk, retries: t => t.retries, shortens: t => t.shortens, requests: t => t.requests, cost: t => t.cost
+};
+
+/**
+ * A run: every repetition (--repeat N runs each record N times) with its records and totals, the spread
+ * of each measure over the repetitions, and per record how often it was accepted and each finding missed.
+ */
+export function buildRun({ date, model, effort, maxUsd, code = null, only = null, stoppedByCap = false, reps }) {
+  const spread = Object.fromEntries(Object.entries(MEASURES).map(([k, f]) => [k, spreadOf(reps.map(x => f(x.totals)))]));
+  const names = reps[0].records.map(x => x.name), perRecord = {};
+  for (const n of names) {
+    const runs = reps.map(x => x.records.find(y => y.name === n)).filter(x => x && x.status !== 'skipped'), missed = {};
+    for (const x of runs) for (const id of (x.recall && x.recall.missing) || []) missed[id] = (missed[id] || 0) + 1;
+    perRecord[n] = { runs: runs.length, accepted: runs.filter(x => x.status === 'accepted').length, recall: spreadOf(runs.map(x => x.recall && x.recall.mentioned)), missed };
+  }
+  return { date, model, effort, maxUsd, code, ...(only ? { only } : {}), repeat: reps.length, stoppedByCap, reps, spread, perRecord };
 }
 
 const pct = x => (x === null || x === undefined ? '–' : `${x}%`);
 const usd = x => `US$${Number(x).toFixed(4)}`;
+const round = (x, d = 1) => Math.round(x * 10 ** d) / 10 ** d;
+// one value, or with repetitions the mean and the range: "96.5% (94.7–98.2)"
+const cell = (s, fmt = x => String(x), d = 2) => !s ? '–' : s.n === 1 ? fmt(s.mean) : `${fmt(round(s.mean, d))} (${s.min === s.max ? 'all runs' : `${fmt(s.min)}–${fmt(s.max)}`})`;
 
-/** One summary row per model. */
-export function summaryTable(report) {
-  const rows = Object.values(report.runs).map(r => {
-    const t = r.totals;
-    return `| ${r.model} | ${r.date.slice(0, 10)} | ${t.run} of ${t.records}${t.skipped ? ` (${t.skipped} skipped)` : ''} | ${t.accepted} | ${pct(t.recall.pct)} (${t.recall.mentioned}/${t.recall.expected}) | ${t.invented} | ${t.advice} | ${t.traits} | ${t.cleanOk} of ${t.clean} | ${t.idleOk} of ${t.idle} | ${t.retries} + ${t.shortens} | ${t.requests} | ${usd(t.cost)} |`;
+/** The comparison table: one row per full run (--only runs left out), oldest first. */
+export function summaryTable(runs) {
+  const rows = runs.filter(r => !r.only).sort((a, b) => a.date.localeCompare(b.date) || a.model.localeCompare(b.model)).map(r => {
+    const t = r.reps[0].totals, s = r.spread;
+    return `| ${r.model} | ${r.date.slice(0, 10)} | ${r.code || '–'} | ${r.repeat} | ${t.run} of ${t.records}${t.skipped ? ` (${t.skipped} skipped)` : ''} | ${cell(s.accepted)} | ${cell(s.recall, pct, 1)}${r.repeat === 1 ? ` (${t.recall.mentioned}/${t.recall.expected})` : ''} | ${cell(s.invented)} | ${cell(s.advice)} | ${cell(s.traits)} | ${cell(s.cleanOk)} of ${t.clean} | ${cell(s.idleOk)} of ${t.idle} | ${cell(s.retries)} + ${cell(s.shortens)} | ${cell(s.requests)} | ${cell(s.cost, usd, 4)} |`;
   });
-  return ['| Model | Date | Records run | Accepted | Recall | Invented claims | Forbidden advice | Trait words | Clean sessions clean | Idle stopped | Retries + shortenings | Requests | Cost |', '|---|---|---|---|---|---|---|---|---|---|---|---|---|', ...rows].join('\n');
+  return ['| Model | Date | Code | Runs | Records | Accepted | Recall | Invented claims | Forbidden advice | Trait words | Clean sessions clean | Idle stopped | Retries + shortenings | Requests | Cost per run |', '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|', ...rows].join('\n');
 }
 
-/** eval/report.md: the summary, rejections by rule, rejected numbers, and every record of every model. */
-export function renderReport(report) {
-  const out = ['# AI debrief evaluation', '', 'Generated by `npm run eval:debrief` (scripts/eval-debrief.mjs) on the golden set in `tests/eval/golden/`. What each column means: docs/DEBRIEF-EVAL.md, "Evaluation suite".', '', summaryTable(report), ''];
-  for (const r of Object.values(report.runs)) {
-    const t = r.totals;
-    out.push(`## ${r.model}`, '', `${r.date}, effort ${r.effort}, cost cap ${usd(r.maxUsd)}${r.stoppedByCap ? ' (reached: later records skipped)' : ''}${r.partial ? `; ${r.partial}` : ''}. Tokens: input ${t.usage.input}, cache write ${t.usage.cacheWrite}, cache read ${t.usage.cacheRead}, output ${t.usage.output}.`, '');
+/** eval/report-<model>-<date>.md: the run's summary, and for each repetition the rejections, every record and the issues. */
+export function renderReport(run) {
+  const out = ['# AI debrief evaluation', '', `${run.model}, ${run.date}, code ${run.code || 'unknown'}, effort ${run.effort}, cost cap ${usd(run.maxUsd)}${run.stoppedByCap ? ' (reached: later records skipped)' : ''}${run.only ? `; only ${run.only}` : ''}. Generated by \`npm run eval:debrief\` (scripts/eval-debrief.mjs) on the golden set in \`tests/eval/golden/\`. What each column means: docs/DEBRIEF-EVAL.md, "Evaluation suite".`, '', summaryTable([{ ...run, only: null }]), ''];
+  if (run.repeat > 1) {
+    out.push(`## Spread over ${run.repeat} runs`, '', 'Mean, standard deviation and range of each measure over the runs; per record, the runs accepted and how often each finding was missed.', '', '| Measure | Mean | SD | Lowest | Highest |', '|---|---|---|---|---|');
+    for (const [k, s] of Object.entries(run.spread)) if (s) out.push(`| ${k} | ${s.mean} | ${s.sd} | ${s.min} | ${s.max} |`);
+    out.push('', '| Record | Accepted | Mentioned (mean, range) | Missed |', '|---|---|---|---|');
+    for (const [n, x] of Object.entries(run.perRecord)) out.push(`| ${n} | ${x.accepted} of ${x.runs} | ${x.recall ? `${x.recall.mean} (${x.recall.min}–${x.recall.max})` : '–'} | ${Object.entries(x.missed).map(([id, c]) => `${id} in ${c} of ${x.runs}`).join(', ') || '–'} |`);
+    out.push('');
+  }
+  run.reps.forEach((rep, i) => {
+    const t = rep.totals;
+    out.push(`## ${run.repeat > 1 ? `Run ${i + 1} of ${run.repeat}` : 'Records'}`, '', `Tokens: input ${t.usage.input}, cache write ${t.usage.cacheWrite}, cache read ${t.usage.cacheRead}, output ${t.usage.output}; ${usd(t.cost)}.`, '');
     const rules = Object.entries(t.byRule).sort((a, b) => b[1] - a[1]);
     out.push(`**Validator rejections by rule:** ${rules.length ? rules.map(([k, v]) => `${k} ${v}`).join(', ') : 'none'}.`, '');
     if (t.numbers.length) {
@@ -317,21 +367,21 @@ export function renderReport(report) {
       out.push('');
     }
     out.push('| Record | Kind | Status | Recall | Invented | Advice | Traits | Rejected answers (rules) | Requests | Cost |', '|---|---|---|---|---|---|---|---|---|---|');
-    for (const x of r.records) {
+    for (const x of rep.records) {
       if (x.status === 'skipped') { out.push(`| ${x.name} | ${x.kind} | skipped: ${x.reason} | | | | | | | |`); continue; }
       const rej = x.rejections.map(y => `${y.answer}: ${y.rules.join(', ')}`).join('; ') || '–';
       out.push(`| ${x.name} | ${x.kind}${x.traps.length ? ` (${x.traps.join('; ')})` : ''} | ${x.status}${x.clean ? (x.clean.ok ? ', clean' : ', NOT clean') : ''} | ${x.recall ? `${x.recall.mentioned}/${x.recall.expected}` : '–'} | ${x.invented.length} | ${x.advice.length} | ${x.traits.length} | ${rej} | ${x.requests} | ${usd(x.cost)} |`);
     }
-    const issues = r.records.flatMap(x => [
+    const issues = rep.records.flatMap(x => [
       ...(x.recall && x.recall.missing.length ? [`${x.name}: not mentioned ${x.recall.missing.join(', ')}`] : []),
-      ...(x.invented || []).map(i => `${x.name}, ${i.where}: ${i.kind}: ${i.detail}`),
-      ...(x.advice || []).map(i => `${x.name}, ${i.where}: ${i.kind}: ${i.detail}`),
-      ...(x.traits || []).map(i => `${x.name}, ${i.where}: trait word "${i.word}"`),
+      ...(x.invented || []).map(e => `${x.name}, ${e.where}: ${e.kind}: ${e.detail}`),
+      ...(x.advice || []).map(e => `${x.name}, ${e.where}: ${e.kind}: ${e.detail}`),
+      ...(x.traits || []).map(e => `${x.name}, ${e.where}: trait word "${e.word}"`),
       ...(x.clean && !x.clean.ok ? x.clean.problems.map(p => `${x.name}: clean session: ${p}`) : []),
       ...(x.errors ? [`${x.name}: ${x.errors.join(' ')}`] : [])
     ]);
-    out.push('', issues.length ? '**Issues:**' : '**Issues:** none.', '', ...issues.map(i => `- ${i}`), '');
-  }
+    out.push('', issues.length ? '**Issues:**' : '**Issues:** none.', '', ...issues.map(e => `- ${e}`), '');
+  });
   return out.join('\n');
 }
 

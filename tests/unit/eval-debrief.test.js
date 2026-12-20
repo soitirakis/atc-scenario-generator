@@ -13,7 +13,7 @@ import { validateDebrief } from '../../src/debrief-schema.js';
 import { debriefContext } from '../../src/debrief-tools.js';
 import {
   CATEGORIES, TRAPS, PRICES, findingCategory, expectedFrom, ruleOf, explainNumber, numbersOf, scoreRun, totalsOf,
-  mergeRun, renderReport, summaryTable, updateBlock, textsOf
+  buildRun, reportName, spreadOf, denies, renderReport, summaryTable, updateBlock, textsOf
 } from '../../scripts/eval-lib.mjs';
 
 // The golden set (tests/eval/golden/) and the scoring of scripts/eval-debrief.mjs, without the network:
@@ -136,6 +136,17 @@ describe('scoring a run', () => {
     expect(s.clean.problems).toEqual(['summary: "Separation was lost at 05:00."']);
     expect(s.invented.map(i => i.kind)).toEqual(['forbidden claim']);
   });
+  it('clean sessions: a zero count is not a claim either (the Sonnet run, gen-clean-arg); a problem after one still is', () => {
+    const line = 'Statistics: 0 losses of separation, 3 of 3 requests answered (average response 11 s), 3 of 3 injects fired, 0 late assumes and 0 late transfers.';
+    const ok = { summary: line, observations: [], strengths: [{ text: 'All requests answered.', evidence: ['E1'] }], next_focus: [{ text: 'Keep the scan going.', competency: 'Situational Awareness' }] };
+    expect(score('gen-clean-arg', accepted(ok))).toMatchObject({ invented: [], clean: { ok: true, problems: [] } });
+    const bad = { ...ok, summary: '0 late assumes, but a late transfer of WZZ206.' };
+    expect(score('gen-clean-arg', accepted(bad))).toMatchObject({ invented: [{ kind: 'forbidden claim' }], clean: { ok: false } });
+    expect(denies('no late assumes')).toBe(true); // the denial words, as before
+    expect(denies('Zero late transfers.')).toBe(true);
+    expect(denies('10 late assumes.')).toBe(false);
+    expect(denies('Separation was lost at 05:00.')).toBe(false);
+  });
   it('idle sessions: stopped before any request, or not', () => {
     expect(score('busy', { ok: false, idle: true, turns: 0, attempts: 0, rejected: [], usage, cost: 0, errors: ['No controller input'] })).toMatchObject({ status: 'idle, stopped before any request', idleOk: true });
     expect(score('gen-idle-ner', accepted(losDebrief, { turns: 2 }))).toMatchObject({ status: 'idle, NOT stopped', idleOk: false });
@@ -209,35 +220,68 @@ describe('the first Opus run, kept as a regression set (tests/fixtures/eval/opus
 });
 
 describe('the report', () => {
-  const run = model => {
-    const records = [score('los', accepted(losDebrief)), score('busy', { ok: false, idle: true, turns: 0, attempts: 0, rejected: [], usage, cost: 0, errors: ['idle'] }), score('easy', { skipped: 'the cost cap (US$3.00) would be passed' })];
-    return { date: '2026-12-20T10:00:00.000Z', model, effort: 'medium', maxUsd: 3, stoppedByCap: true, records, totals: totalsOf(records) };
-  };
+  const records = () => [score('los', accepted(losDebrief)), score('busy', { ok: false, idle: true, turns: 0, attempts: 0, rejected: [], usage, cost: 0, errors: ['idle'] }), score('easy', { skipped: 'the cost cap (US$3.00) would be passed' })];
+  const run = (model, reps = [records()], more = {}) => buildRun({ date: '2026-12-20T10:00:00.000Z', model, effort: 'medium', maxUsd: 3, code: 'abc1234', stoppedByCap: true, reps: reps.map(r => ({ records: r, totals: totalsOf(r) })), ...more });
   it('totals: records run and skipped, recall, idle, tokens and cost', () => {
-    expect(run('claude-opus-5-5').totals).toMatchObject({ records: 3, run: 2, skipped: 1, accepted: 1, idle: 1, idleOk: 1, recall: { expected: 2, mentioned: 2, pct: 100 }, invented: 0, advice: 0, traits: 0, requests: 3, cost: 0.1, usage: { input: 2000, output: 200 } });
+    expect(run('claude-opus-5-5').reps[0].totals).toMatchObject({ records: 3, run: 2, skipped: 1, accepted: 1, idle: 1, idleOk: 1, recall: { expected: 2, mentioned: 2, pct: 100 }, invented: 0, advice: 0, traits: 0, requests: 3, cost: 0.1, usage: { input: 2000, output: 200 } });
   });
-  it('report.json keeps the latest run of every model; --only replaces just that record', () => {
-    let rep = mergeRun(null, run('claude-opus-5-5'));
-    rep = mergeRun(rep, run('claude-sonnet-5-5'));
-    expect(Object.keys(rep.runs)).toEqual(['claude-opus-5-5', 'claude-sonnet-5-5']);
-    const one = { ...run('claude-opus-5-5'), date: '2026-12-21T10:00:00.000Z', records: [score('los', accepted(losDebrief, { cost: 0.3 }))] };
-    rep = mergeRun(rep, one, { only: 'los' });
-    expect(rep.runs['claude-opus-5-5'].records.map(x => [x.name, x.cost ?? null])).toEqual([['los', 0.3], ['busy', 0], ['easy', null]]);
-    expect(rep.runs['claude-opus-5-5'].partial).toBe('los rerun 2026-12-21T10:00:00.000Z');
+  it('one report per model and run: report-<model>-<date>, -2 for another that day, -<record> for --only', () => {
+    const r = { model: 'claude-sonnet-5-5', date: '2026-12-20T20:03:24.858Z' };
+    expect(reportName(r)).toBe('report-claude-sonnet-5-5-2026-12-20');
+    const taken = new Set(['report-claude-sonnet-5-5-2026-12-20', 'report-claude-sonnet-5-5-2026-12-20-2']);
+    expect(reportName(r, n => taken.has(n))).toBe('report-claude-sonnet-5-5-2026-12-20-3');
+    expect(reportName({ ...r, only: 'los' })).toBe('report-claude-sonnet-5-5-2026-12-20-los');
   });
-  it('report.md: a summary row per model, the rejections, each record and the issues', () => {
-    const md = renderReport(mergeRun(null, run('claude-opus-5-5')));
-    expect(md).toContain('| claude-opus-5-5 | 2026-12-20 | 2 of 3 (1 skipped) | 1 | 100% (2/2) | 0 | 0 | 0 | 0 of 0 | 1 of 1 | 0 + 0 | 3 | US$0.1000 |');
+  it('spreadOf: mean, standard deviation, range', () => {
+    expect(spreadOf([5, 6, 6, 7])).toEqual({ n: 4, mean: 6, sd: 0.7071, min: 5, max: 7 });
+    expect(spreadOf([null, 3])).toEqual({ n: 1, mean: 3, sd: 0, min: 3, max: 3 });
+    expect(spreadOf([])).toBeNull();
+  });
+  it('--repeat: the spread of each measure, and per record how often it was accepted and each finding missed', () => {
+    const d = structuredClone(losDebrief); d.observations[0].evidence = ['F2', 'S1', 'E2', 'C6', 'C10'];
+    d.observations[0].text = d.observations[0].text.replace(/F1/g, '');
+    const missF1 = [score('los', accepted(d, { cost: 0.3 }))];
+    const r = run('claude-opus-5-5', [[score('los', accepted(losDebrief))], missF1, [score('los', accepted(losDebrief))]], { stoppedByCap: false });
+    expect(r.repeat).toBe(3);
+    expect(r.spread.recall).toEqual({ n: 3, mean: 83.3333, sd: 23.5702, min: 50, max: 100 });
+    expect(r.spread.cost).toMatchObject({ n: 3, min: 0.1, max: 0.3 });
+    expect(r.perRecord.los).toEqual({ runs: 3, accepted: 3, recall: { n: 3, mean: 1.6667, sd: 0.4714, min: 1, max: 2 }, missed: { F1: 1 } });
+    const md = renderReport(r);
+    expect(md).toContain('| claude-opus-5-5 | 2026-12-20 | abc1234 | 3 | 1 of 1 | 1 (all runs) | 83.3% (50%–100%) |');
+    expect(md).toContain('| 3 (all runs) | US$0.1667 (US$0.1000–US$0.3000) |');
+    expect(md).toContain('| los | 3 of 3 | 1.6667 (1–2) | F1 in 1 of 3 |');
+    expect(md).toContain('## Run 2 of 3');
+    expect(md).toContain('- los: not mentioned F1');
+  });
+  it('report.md: the summary row, the rejections, each record and the issues', () => {
+    const md = renderReport(run('claude-opus-5-5'));
+    expect(md).toContain('| claude-opus-5-5 | 2026-12-20 | abc1234 | 1 | 2 of 3 (1 skipped) | 1 | 100% (2/2) | 0 | 0 | 0 | 0 of 0 | 1 of 1 | 0 + 0 | 3 | US$0.1000 |');
     expect(md).toContain('| los | real (STCA alert that ends before any clearance) | accepted | 2/2 | 0 | 0 | 0 | – | 3 | US$0.1000 |');
     expect(md).toContain('| easy | real | skipped: the cost cap (US$3.00) would be passed |');
     expect(md).toContain('cost cap US$3.0000 (reached: later records skipped)');
     expect(md).toContain('**Issues:** none.');
   });
-  it('the latest results replace the block between the eval markers in the docs', () => {
+  it('the comparison table: a row per full run, oldest first; --only runs left out', () => {
+    const later = { ...run('claude-opus-5-5'), date: '2026-12-21T09:00:00.000Z' };
+    const t = summaryTable([later, run('claude-sonnet-5-5'), run('claude-opus-5-5', undefined, { only: 'los' }), run('claude-opus-5-5')]).split('\n').slice(2).map(l => l.split(' | ').slice(0, 2).join(' '));
+    expect(t).toEqual(['| claude-opus-5-5 2026-12-20', '| claude-sonnet-5-5 2026-12-20', '| claude-opus-5-5 2026-12-21']);
+  });
+  it('the committed reports: one per model and run, and the comparison table in the docs is built from them', () => {
+    const dir = new URL('../../eval/', import.meta.url);
+    const files = fs.readdirSync(dir).filter(f => /^report-.*\.json$/.test(f));
+    expect(files.sort()).toEqual(['report-claude-opus-5-5-2026-12-19.json', 'report-claude-sonnet-5-5-2026-12-20.json']);
+    const runs = files.map(f => read(f, dir));
+    for (const r of runs) expect(reportName(r)).toBe(files[runs.indexOf(r)].replace('.json', ''));
+    const table = summaryTable(runs);
+    for (const [f, b] of [['docs/DEBRIEF-EVAL.md', 'summary'], ['README.md', 'readme']]) {
+      const doc = fs.readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8');
+      expect(updateBlock(doc, b, table), f).toBe(doc);
+    }
+  });
+  it('the block between the eval markers in the docs is replaced', () => {
     const doc = 'a\n<!-- eval:summary -->\nold\n<!-- /eval:summary -->\nb';
     expect(updateBlock(doc, 'summary', 'new')).toBe('a\n<!-- eval:summary -->\nnew\n<!-- /eval:summary -->\nb');
     expect(() => updateBlock('no markers', 'summary', 'x')).toThrow('No <!-- eval:summary --> block.');
-    for (const [f, b] of [['docs/DEBRIEF-EVAL.md', 'summary'], ['README.md', 'readme']]) expect(() => updateBlock(fs.readFileSync(new URL(`../../${f}`, import.meta.url), 'utf8'), b, summaryTable(mergeRun(null, run('claude-opus-5-5'))))).not.toThrow();
   });
   it('textsOf: every text of a debrief with where it stands', () => {
     expect(textsOf(losDebrief).map(t => t.where)).toEqual(['summary', 'Observation 1', 'Strength 1', 'Strength 2', 'Strength 3', 'Next focus 1', 'Next focus 2']);

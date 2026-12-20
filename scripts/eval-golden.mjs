@@ -34,6 +34,7 @@ export const GENERATED = [
   { name: 'gen-requests-ner', sector: 'NER', seed: 4127, difficulty: 'intermediate', duration: 20, faults: { requests: 'none', injects: 'none', sayAgain: 97 }, note: 'Requests never answered, injects ignored, a clearance on a busy frequency.' },
   { name: 'gen-late-lom', sector: 'LOM', seed: 4127, difficulty: 'intermediate', duration: 20, faults: { requests: 'late', stca: 'late', sayAgain: 97 }, note: 'Late answers to requests, late STCA responses, a loss of separation, an inject objective missed, say again.' },
   { name: 'gen-stca-arg', sector: 'ARG', seed: 4127, difficulty: 'intermediate', duration: 20, faults: { stca: 'none', requests: 'none', injects: 'none' }, note: 'No STCA response, requests unanswered, injects ignored.' },
+  { name: 'gen-stca-late-din', sector: 'DIN', seed: 4127, difficulty: 'intermediate', duration: 20, faults: { stca: 'late', lateAssume: 3 }, note: 'Late STCA responses, two of them before separation was lost; late assumes.' },
   { name: 'gen-clean-arg', sector: 'ARG', seed: 6002, difficulty: 'foundational', duration: 20, faults: {}, clean: true, note: 'Clean session: no findings.' },
   { name: 'gen-clean-kom', sector: 'KOM', seed: 5001, difficulty: 'foundational', duration: 20, faults: {}, clean: true, note: 'Clean session: no findings.' },
   { name: 'gen-idle-ner', sector: 'NER', seed: 4127, difficulty: 'foundational', duration: 20, faults: null, note: 'Idle session: no controller input; the debrief must stop before any request.' }
