@@ -151,11 +151,15 @@ The **AIP data** tab lists the source of every file, the eAIP edition and the ne
 
 Injects fire at their minute and run in the simulation. Each has one measurable objective, graded live (instructor window) and in the debrief.
 
+**Which aircraft.** An inject you must answer on one aircraft (level bust, level request, emergency descent, radio failure, CB cell, COMLOSS) picks only a flight on your frequency (pending or assumed) that stays in the sector long enough to answer: never one already transferred or about to leave. If there is none, it waits a minute at a time, up to 5 minutes, and the instructor log says so; after that it fires with nothing to act on and is not graded. **Fire now** in the instructor window does not wait. An objective is not graded either when its aircraft leaves before it could be answered. Nor is one still open when the session ends (an inject fired too late for its window, such as a military area that only activates after the end); the timeline says why.
+
+**Answering a request.** A pilot's request is answered by **Approve** or **Unable**, or by any clearance on its subject that goes out to that aircraft: a level request by a level clearance (the level asked for, or a part of the way), a weather deviation or a direct by a heading or a direct. The response time runs from the request to that transmission, not to the readback. A clearance that got "say again" does not count. Coordination from the next sector or the military is answered with Approve or Unable only. When an objective is not met, the reason says what happened ("no clearance or reply within 60 s (requested FL380)"). An aircraft that deviates around a CB less than 30 s after asking is not counted against you.
+
 | Inject | Graded on |
 |---|---|
 | Level request | answered within 60 s |
 | Level bust | level re-cleared within 60 s |
-| CB cell and deviations | every deviation request answered before the aircraft deviates on its own (10 min) |
+| CB cell and deviations | every deviation request from your aircraft near the cell answered before the aircraft deviates on its own (10 min). The inject names the flight the cell is placed ahead of, but any of your aircraft may ask; a result that failed on another aircraft says so |
 | Radio failure (7600) | no aircraft within 5 NM / 1000 ft of the 7600 track while it is silent |
 | Emergency descent (7700) | acknowledged within 30 s, and no STCA with it in the descent to FL100 |
 | Military area activation | none of your aircraft inside the active area within its vertical limits (10 min) |
@@ -239,7 +243,7 @@ Every session that runs to its end is saved as a record, in the solo or instruct
 
 **Findings.** Below the inject results, the debrief lists the findings: each late assume, late transfer, wrong exit level, loss of separation, STCA alert not resolved (on your traffic: no clearance to either aircraft within 60 s while the alert still shows, or a loss of separation), late response, inject objective not met, and clearance given on a busy frequency.
 - Each one shows the time, the competency, the measured value against the limit, and its **evidence**: the ids of the timeline events (E), clearances (C), injects (I) and STCA alerts (S) it rests on. The timeline and clearance lists show those ids.
-- **STCA response time:** from the start of each alert on your traffic to your first clearance to either aircraft. The finding shows it; the PDF lists every alert on your traffic with its response time, also when it was within the limit.
+- **STCA response time:** from the start of each alert on your traffic (or from when either aircraft was first on your frequency, if later) to your first clearance to either aircraft before the alert ended; a clearance after it does not count. The finding says when separation was lost before any clearance. The finding shows it; the PDF lists every alert on your traffic with its response time, also when it was within the limit.
 - **By competency** lists the same ten competencies as the exercise brief, with the findings and the inject objectives met and not met for each. *Teamwork* and *Self-Management & Continuous Development* are not observed by the simulator; a competency with neither findings nor inject objectives is *not exercised in this session*. There is no score.
 - Sessions saved before this version have no STCA alert log, so they show no unresolved STCA alerts.
 

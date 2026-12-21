@@ -1,0 +1,452 @@
+{
+ "schemaVersion": 5,
+ "kind": "atc-session-record",
+ "id": "2026-12-19T12:00:00.000Z-4127",
+ "savedAt": "2026-12-19T12:00:00.000Z",
+ "trainee": "",
+ "instructor": "",
+ "country": "RO",
+ "sector": "NER",
+ "sectorName": "NERDI",
+ "seed": 4127,
+ "sectorBand": null,
+ "completed": true,
+ "elapsedS": 1200,
+ "scenario": {
+  "schemaVersion": 1,
+  "title": "NERDI: request handling under load with intermediate traffic",
+  "country": "RO",
+  "sector": "NER",
+  "difficulty": "intermediate",
+  "duration": 20,
+  "seed": 4127,
+  "objective": "Sector routine, requests and conflicts in a busy sector.",
+  "conflicts": 3,
+  "challenges": [
+   "3 built-in crossing conflicts inside NERDI that must be solved before STCA triggers",
+   "Level request while normal traffic keeps calling",
+   "CB cell and deviations overlapping with the first event"
+  ],
+  "criteria": [
+   "No loss of separation (5 NM / 1000 ft)",
+   "Every request answered within 60 s",
+   "Correct priority order: emergencies and STCA before routine requests",
+   "Every flight assumed before it enters and transferred at its agreed exit level"
+  ],
+  "wind": [
+   {
+    "fl": 50,
+    "dir": 211,
+    "kt": 17
+   },
+   {
+    "fl": 180,
+    "dir": 231,
+    "kt": 48
+   },
+   {
+    "fl": 340,
+    "dir": 241,
+    "kt": 95
+   },
+   {
+    "fl": 420,
+    "dir": 251,
+    "kt": 76
+   }
+  ],
+  "injects": [
+   {
+    "min": 3,
+    "type": "CLIMB_REQUEST",
+    "text": "An aircraft in sector requests a higher cruising level.",
+    "objective": "Answered within 60 s"
+   },
+   {
+    "min": 10,
+    "type": "WEATHER_CELL",
+    "text": "A CB cell builds on a main flow. Aircraft ask for deviations.",
+    "objective": "Every deviation request from your aircraft near the cell answered before the aircraft deviates on its own (10 min); the cell is placed ahead of one flight, but any of them may ask"
+   },
+   {
+    "min": 17,
+    "type": "LEVEL_BUST",
+    "text": "An aircraft passes its cleared level. Mode S selected level disagrees with the clearance.",
+    "objective": "Level re-cleared within 60 s"
+   }
+  ]
+ },
+ "stats": {
+  "losCount": 0,
+  "losSec": 0,
+  "minSep": null,
+  "reqs": 6,
+  "reqAnswered": 0,
+  "reqMissed": 6,
+  "avgResponse": null,
+  "selfDev": 2,
+  "tsaInf": 0,
+  "emgAckT": null,
+  "lateAssume": 0,
+  "lateXfer": 0,
+  "wrongXfl": 0,
+  "cmds": 19,
+  "injectsFired": 3,
+  "injectsTotal": 3
+ },
+ "injects": [
+  {
+   "id": "I1",
+   "min": 3,
+   "type": "CLIMB_REQUEST",
+   "label": "Level request",
+   "target": "WZZ728",
+   "status": "fired",
+   "firedAt": 180,
+   "objective": "Answered within 60 s",
+   "result": {
+    "state": "not met",
+    "t": null,
+    "reason": "no clearance or reply within 60 s (requested FL380)"
+   }
+  },
+  {
+   "id": "I2",
+   "min": 10,
+   "type": "WEATHER_CELL",
+   "label": "CB cell and deviations",
+   "target": "QTR2793",
+   "status": "fired",
+   "firedAt": 600,
+   "objective": "Every deviation request from your aircraft near the cell answered before the aircraft deviates on its own (10 min); the cell is placed ahead of one flight, but any of them may ask",
+   "result": {
+    "state": "not met",
+    "t": 122,
+    "reason": "QTR2793 deviation request not answered, 12:02"
+   }
+  },
+  {
+   "id": "I3",
+   "min": 17,
+   "type": "LEVEL_BUST",
+   "label": "Level bust",
+   "target": "AEE1846",
+   "status": "fired",
+   "firedAt": 1020,
+   "objective": "Level re-cleared within 60 s",
+   "result": {
+    "state": "not met",
+    "t": null,
+    "reason": "not re-cleared within 60 s"
+   }
+  }
+ ],
+ "timeline": [
+  {
+   "id": "E1",
+   "t": 180,
+   "text": "Level request · WZZ728 fired",
+   "cls": ""
+  },
+  {
+   "id": "E2",
+   "t": 241,
+   "text": "Level request · WZZ728: not met (no clearance or reply within 60 s (requested FL380))",
+   "cls": "w"
+  },
+  {
+   "id": "E3",
+   "t": 600,
+   "text": "CB cell and deviations · QTR2793 fired",
+   "cls": ""
+  },
+  {
+   "id": "E4",
+   "t": 722,
+   "text": "CB cell and deviations · QTR2793: not met (QTR2793 deviation request not answered, 12:02)",
+   "cls": "w"
+  },
+  {
+   "id": "E5",
+   "t": 1020,
+   "text": "Level bust · AEE1846 fired",
+   "cls": ""
+  },
+  {
+   "id": "E6",
+   "t": 1081,
+   "text": "Level bust · AEE1846: not met (not re-cleared within 60 s)",
+   "cls": "w"
+  }
+ ],
+ "clearances": [
+  {
+   "id": "C1",
+   "t": 0,
+   "cs": "WZZ728",
+   "text": "assumed at start",
+   "result": "ok",
+   "by": "system"
+  },
+  {
+   "id": "C2",
+   "t": 0,
+   "cs": "BAW553",
+   "text": "assumed at start",
+   "result": "ok",
+   "by": "system"
+  },
+  {
+   "id": "C3",
+   "t": 0,
+   "cs": "ROT490",
+   "text": "assumed at start",
+   "result": "ok",
+   "by": "system"
+  },
+  {
+   "id": "C4",
+   "t": 0,
+   "cs": "RYR1376",
+   "text": "assumed at start",
+   "result": "ok",
+   "by": "system"
+  },
+  {
+   "id": "C5",
+   "t": 5,
+   "cs": "FDB839",
+   "text": "assume",
+   "result": "ok"
+  },
+  {
+   "id": "C6",
+   "t": 5,
+   "cs": "RYR1619",
+   "text": "assume",
+   "result": "ok"
+  },
+  {
+   "id": "C7",
+   "t": 5,
+   "cs": "LOT2817",
+   "text": "assume",
+   "result": "ok"
+  },
+  {
+   "id": "C8",
+   "t": 5,
+   "cs": "FDB1132",
+   "text": "assume",
+   "result": "ok"
+  },
+  {
+   "id": "C9",
+   "t": 5,
+   "cs": "THY1695",
+   "text": "assume",
+   "result": "ok"
+  },
+  {
+   "id": "C10",
+   "t": 6,
+   "cs": "WZZ728",
+   "text": "climb FL410",
+   "result": "ok"
+  },
+  {
+   "id": "C11",
+   "t": 12,
+   "cs": "BAW553",
+   "text": "descend FL360",
+   "result": "ok"
+  },
+  {
+   "id": "C12",
+   "t": 25,
+   "cs": "QTR2793",
+   "text": "assume",
+   "result": "ok"
+  },
+  {
+   "id": "C13",
+   "t": 90,
+   "cs": "RYR1376",
+   "text": "descend FL250",
+   "result": "ok"
+  },
+  {
+   "id": "C14",
+   "t": 125,
+   "cs": "WZZ728",
+   "text": "descend FL360",
+   "result": "ok"
+  },
+  {
+   "id": "C15",
+   "t": 270,
+   "cs": "QTR2793",
+   "text": "climb FL380",
+   "result": "ok"
+  },
+  {
+   "id": "C16",
+   "t": 355,
+   "cs": "AEE1846",
+   "text": "assume",
+   "result": "ok"
+  },
+  {
+   "id": "C17",
+   "t": 365,
+   "cs": "BAW553",
+   "text": "transfer at FL360",
+   "result": "ok"
+  },
+  {
+   "id": "C18",
+   "t": 435,
+   "cs": "ROT490",
+   "text": "transfer at FL360",
+   "result": "ok"
+  },
+  {
+   "id": "C19",
+   "t": 470,
+   "cs": "RYR1376",
+   "text": "transfer at FL250",
+   "result": "ok"
+  },
+  {
+   "id": "C20",
+   "t": 485,
+   "cs": "WZZ728",
+   "text": "transfer at FL360",
+   "result": "ok"
+  },
+  {
+   "id": "C21",
+   "t": 490,
+   "cs": "LOT2817",
+   "text": "climb FL360",
+   "result": "ok"
+  },
+  {
+   "id": "C22",
+   "t": 507,
+   "cs": "AEE1846",
+   "text": "climb FL380",
+   "result": "ok"
+  },
+  {
+   "id": "C23",
+   "t": 510,
+   "cs": "THY1695",
+   "text": "transfer at FL370",
+   "result": "ok"
+  },
+  {
+   "id": "C24",
+   "t": 635,
+   "cs": "QTR2793",
+   "text": "descend FL360",
+   "result": "ok"
+  },
+  {
+   "id": "C25",
+   "t": 665,
+   "cs": "FDB839",
+   "text": "transfer at FL360",
+   "result": "ok"
+  },
+  {
+   "id": "C26",
+   "t": 710,
+   "cs": "RYR1619",
+   "text": "transfer at FL360",
+   "result": "ok"
+  },
+  {
+   "id": "C27",
+   "t": 820,
+   "cs": "LOT2817",
+   "text": "transfer at FL360",
+   "result": "ok"
+  },
+  {
+   "id": "C28",
+   "t": 930,
+   "cs": "QTR2793",
+   "text": "transfer at FL360",
+   "result": "ok"
+  },
+  {
+   "id": "C29",
+   "t": 935,
+   "cs": "FDB1132",
+   "text": "transfer at FL360",
+   "result": "ok"
+  },
+  {
+   "id": "C30",
+   "t": 970,
+   "cs": "AEE1846",
+   "text": "descend FL360",
+   "result": "ok"
+  },
+  {
+   "id": "C31",
+   "t": 970,
+   "cs": "AEE1846",
+   "text": "descend FL360",
+   "result": "blocked"
+  }
+ ],
+ "startControl": "logged",
+ "alerts": [
+  {
+   "id": "S1",
+   "a": "WZZ728",
+   "b": "BAW553",
+   "t": 1,
+   "predAt": 1,
+   "losAt": null,
+   "end": 13,
+   "minNM": null,
+   "minFt": null,
+   "vminFt": 1000,
+   "ours": true,
+   "clearableAt": 1
+  },
+  {
+   "id": "S2",
+   "a": "QTR2793",
+   "b": "FDB839",
+   "t": 265,
+   "predAt": 265,
+   "losAt": null,
+   "end": 271,
+   "minNM": null,
+   "minFt": null,
+   "vminFt": 1000,
+   "ours": true,
+   "clearableAt": 265
+  },
+  {
+   "id": "S3",
+   "a": "AEE1846",
+   "b": "RYR1619",
+   "t": 502,
+   "predAt": 502,
+   "losAt": null,
+   "end": 508,
+   "minNM": null,
+   "minFt": null,
+   "vminFt": 1000,
+   "ours": true,
+   "clearableAt": 502
+  }
+ ],
+ "snapshots": [],
+ "remarks": ""
+}

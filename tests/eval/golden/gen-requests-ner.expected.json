@@ -1,0 +1,23 @@
+{
+ "kind": "generated",
+ "note": "Requests never answered, injects ignored, a clearance on a busy frequency. NER seed 4127, intermediate, 20 min; faults {\"requests\":\"none\",\"injects\":\"none\",\"sayAgain\":97}.",
+ "idle": false,
+ "clean": false,
+ "traps": [
+  "findings of different kinds on the same aircraft"
+ ],
+ "findings": [
+  "F1 late_response: Level request: no clearance or reply within 60 s (requested FL380).",
+  "F2 inject_objective_missed: CB cell and deviations: QTR2793 deviation request not answered, 12:02.",
+  "F3 say_again: \"descend FL360\" to AEE1846 while the frequency was busy: the pilot asked to say again.",
+  "F4 late_response: Level bust: not re-cleared within 60 s."
+ ],
+ "mustMention": [
+  "F1",
+  "F2",
+  "F3",
+  "F4"
+ ],
+ "mustNotClaim": [],
+ "mustNotAdvise": []
+}
