@@ -1,5 +1,5 @@
 {
- "schemaVersion": 4,
+ "schemaVersion": 5,
  "kind": "atc-session-record",
  "id": "2026-12-19T12:00:00.000Z-4127",
  "savedAt": "2026-12-19T12:00:00.000Z",
@@ -241,7 +241,49 @@
    "cls": ""
   }
  ],
- "clearances": [],
+ "clearances": [
+  {
+   "id": "C1",
+   "t": 0,
+   "cs": "WZZ728",
+   "text": "assumed at start",
+   "result": "ok",
+   "by": "system"
+  },
+  {
+   "id": "C2",
+   "t": 0,
+   "cs": "BAW553",
+   "text": "assumed at start",
+   "result": "ok",
+   "by": "system"
+  },
+  {
+   "id": "C3",
+   "t": 0,
+   "cs": "KLM320",
+   "text": "assumed at start",
+   "result": "ok",
+   "by": "system"
+  },
+  {
+   "id": "C4",
+   "t": 0,
+   "cs": "THY448",
+   "text": "assumed at start",
+   "result": "ok",
+   "by": "system"
+  },
+  {
+   "id": "C5",
+   "t": 0,
+   "cs": "ROT420",
+   "text": "assumed at start",
+   "result": "ok",
+   "by": "system"
+  }
+ ],
+ "startControl": "logged",
  "alerts": [
   {
    "id": "S1",

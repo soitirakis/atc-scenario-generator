@@ -1,5 +1,5 @@
 {
- "schemaVersion": 4,
+ "schemaVersion": 5,
  "kind": "atc-session-record",
  "id": "2026-12-19T12:00:00.000Z-6002",
  "savedAt": "2026-12-19T12:00:00.000Z",
@@ -179,130 +179,163 @@
   {
    "id": "C1",
    "t": 0,
+   "cs": "ELY1747",
+   "text": "assumed at start",
+   "result": "ok",
+   "by": "system"
+  },
+  {
+   "id": "C2",
+   "t": 0,
+   "cs": "FDB1507",
+   "text": "assumed at start",
+   "result": "ok",
+   "by": "system"
+  },
+  {
+   "id": "C3",
+   "t": 0,
+   "cs": "BAW22",
+   "text": "assumed at start",
+   "result": "ok",
+   "by": "system"
+  },
+  {
+   "id": "C4",
+   "t": 0,
+   "cs": "ELY2637",
+   "text": "assumed at start",
+   "result": "ok",
+   "by": "system"
+  },
+  {
+   "id": "C5",
+   "t": 0,
    "cs": "FDB1507",
    "text": "climb FL370",
    "result": "ok"
   },
   {
-   "id": "C2",
+   "id": "C6",
    "t": 25,
    "cs": "PGT1141",
    "text": "assume",
    "result": "ok"
   },
   {
-   "id": "C3",
+   "id": "C7",
    "t": 188,
    "cs": "ELY2637",
    "text": "approved: requests climb FL380 (ride report)",
    "result": "ok"
   },
   {
-   "id": "C4",
+   "id": "C8",
    "t": 190,
    "cs": "BAW22",
    "text": "transfer at FL360",
    "result": "ok"
   },
   {
-   "id": "C5",
+   "id": "C9",
    "t": 230,
    "cs": "KLM252",
    "text": "assume",
    "result": "ok"
   },
   {
-   "id": "C6",
+   "id": "C10",
    "t": 245,
    "cs": "AUA208",
    "text": "assume",
    "result": "ok"
   },
   {
-   "id": "C7",
+   "id": "C11",
    "t": 295,
    "cs": "ELY1747",
    "text": "transfer at FL350",
    "result": "ok"
   },
   {
-   "id": "C8",
+   "id": "C12",
    "t": 295,
    "cs": "FDB1507",
    "text": "transfer at FL370",
    "result": "ok"
   },
   {
-   "id": "C9",
+   "id": "C13",
    "t": 305,
    "cs": "ELY2637",
    "text": "descend FL360",
    "result": "ok"
   },
   {
-   "id": "C10",
+   "id": "C14",
    "t": 388,
    "cs": "KLM252",
    "text": "climb FL380",
    "result": "ok"
   },
   {
-   "id": "C11",
+   "id": "C15",
    "t": 600,
    "cs": "KLM252",
    "text": "descend FL380",
    "result": "ok"
   },
   {
-   "id": "C12",
+   "id": "C16",
    "t": 665,
    "cs": "ELY2637",
    "text": "transfer at FL360",
    "result": "ok"
   },
   {
-   "id": "C13",
+   "id": "C17",
    "t": 800,
    "cs": "AUA208",
    "text": "descend FL340",
    "result": "ok"
   },
   {
-   "id": "C14",
+   "id": "C18",
    "t": 1029,
    "cs": "KLM252",
    "text": "approved: requests 25° right for weather",
    "result": "ok"
   },
   {
-   "id": "C15",
+   "id": "C19",
    "t": 1038,
    "cs": "PGT1141",
    "text": "approved: requests 25° right for weather",
    "result": "ok"
   },
   {
-   "id": "C16",
+   "id": "C20",
    "t": 1050,
    "cs": "PGT1141",
    "text": "climb FL360",
    "result": "ok"
   },
   {
-   "id": "C17",
+   "id": "C21",
    "t": 1080,
    "cs": "KLM252",
    "text": "descend FL360",
    "result": "ok"
   },
   {
-   "id": "C18",
+   "id": "C22",
    "t": 1160,
    "cs": "AUA208",
    "text": "transfer at FL340",
    "result": "ok"
   }
  ],
+ "startControl": "logged",
  "alerts": [
   {
    "id": "S1",

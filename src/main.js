@@ -16,7 +16,7 @@ import { parseCommand, completeCallsign } from './cmdline.js';
 import { Renderer } from './render.js';
 import { Link, SimView, makeSnapshot, CHANNEL_NAME } from './link.js';
 import { tasToMach, machToCas } from './atmos.js';
-import { buildRecord, readImport, summary, debriefOf, bundle, recordFileName, pdfFileName, upgradeRecord, statRows, SNAPSHOT_MAX } from './records.js';
+import { buildRecord, readImport, summary, debriefOf, bundle, recordFileName, pdfFileName, upgradeRecord, statRows, SNAPSHOT_MAX, byTrainee } from './records.js';
 import { buildDebriefPdf, buildBriefPdf, TRAINING_MARK } from './pdf.js';
 import { exerciseBrief, briefFileName, EXERCISE } from './exercise.js';
 import { findingsOf, competencySummary, quantity, summaryWords } from './findings.js';
@@ -804,9 +804,13 @@ function debriefTimeline(d) {
   return `<h4>Timeline</h4><div class="deb-tl">${d.timeline.map(e => `<div class="${e.cls}"><b>${fmtT(e.t)}</b>${e.id ? `<span class="eid">${e.id}</span>` : ''} ${esc(e.text)}</div>`).join('')}</div>`;
 }
 const statHtml = i => `<div class="stat"><div class="k">${esc(i[0])}</div><div class="v" style="color:${i[2] === 'a' ? 'var(--alert)' : i[2] === 'w' ? 'var(--warn)' : 'var(--text)'}">${esc(String(i[1]))}</div></div>`;
+// the count is the trainee's actions; the traffic assumed at the start (system entries) is listed, marked
 function debriefClearances(list) {
   if (!list || !list.length) return '';
-  return `<h4>Clearances (${list.length})</h4><div class="deb-tl">${list.map(c => `<div class="${c.result === 'ok' ? '' : 'w'}"><b>${fmtT(c.t)}</b>${c.id ? `<span class="eid">${c.id}</span>` : ''} ${esc(c.cs)} ${esc(c.text)}${c.result === 'ok' ? '' : ` <span class="clr-r">(${esc(c.result)})</span>`}</div>`).join('')}</div>`;
+  const own = list.filter(byTrainee).length, sys = list.length - own;
+  return `<h4>Clearances (${own})${sys ? ` · ${sys} assumed at the start` : ''}</h4><div class="deb-tl">${list.map(c => byTrainee(c)
+    ? `<div class="${c.result === 'ok' ? '' : 'w'}"><b>${fmtT(c.t)}</b>${c.id ? `<span class="eid">${c.id}</span>` : ''} ${esc(c.cs)} ${esc(c.text)}${c.result === 'ok' ? '' : ` <span class="clr-r">(${esc(c.result)})</span>`}</div>`
+    : `<div class="sys"><b>${fmtT(c.t)}</b>${c.id ? `<span class="eid">${c.id}</span>` : ''} ${esc(c.cs)} ${esc(c.text)} <span class="clr-r">(in the sector at the start; not a controller action)</span></div>`).join('')}</div>`;
 }
 /** The debrief of the session that just ended, or of a saved record (Replay instead of Run again). */
 function showDebrief(rec = null) {

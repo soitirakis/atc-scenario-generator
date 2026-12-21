@@ -1,5 +1,5 @@
 {
- "schemaVersion": 4,
+ "schemaVersion": 5,
  "kind": "atc-session-record",
  "id": "2026-12-19T12:00:00.000Z-4127",
  "savedAt": "2026-12-19T12:00:00.000Z",
@@ -214,227 +214,276 @@
    "id": "C1",
    "t": 0,
    "cs": "THY1614",
+   "text": "assumed at start",
+   "result": "ok",
+   "by": "system"
+  },
+  {
+   "id": "C2",
+   "t": 0,
+   "cs": "THY403",
+   "text": "assumed at start",
+   "result": "ok",
+   "by": "system"
+  },
+  {
+   "id": "C3",
+   "t": 0,
+   "cs": "RYR540",
+   "text": "assumed at start",
+   "result": "ok",
+   "by": "system"
+  },
+  {
+   "id": "C4",
+   "t": 0,
+   "cs": "DLH704",
+   "text": "assumed at start",
+   "result": "ok",
+   "by": "system"
+  },
+  {
+   "id": "C5",
+   "t": 0,
+   "cs": "ROT172",
+   "text": "assumed at start",
+   "result": "ok",
+   "by": "system"
+  },
+  {
+   "id": "C6",
+   "t": 0,
+   "cs": "AFR2332",
+   "text": "assumed at start",
+   "result": "ok",
+   "by": "system"
+  },
+  {
+   "id": "C7",
+   "t": 0,
+   "cs": "THY1614",
    "text": "climb FL360",
    "result": "ok"
   },
   {
-   "id": "C2",
+   "id": "C8",
    "t": 5,
    "cs": "DLH2625",
    "text": "assume",
    "result": "ok"
   },
   {
-   "id": "C3",
+   "id": "C9",
    "t": 5,
    "cs": "AUA542",
    "text": "assume",
    "result": "ok"
   },
   {
-   "id": "C4",
+   "id": "C10",
    "t": 5,
    "cs": "WZZ70",
    "text": "assume",
    "result": "ok"
   },
   {
-   "id": "C5",
+   "id": "C11",
    "t": 5,
    "cs": "LOT1301",
    "text": "assume",
    "result": "ok"
   },
   {
-   "id": "C6",
+   "id": "C12",
    "t": 6,
    "cs": "DLH704",
    "text": "descend FL360",
    "result": "ok"
   },
   {
-   "id": "C7",
+   "id": "C13",
    "t": 25,
    "cs": "UAE781",
    "text": "climb FL380",
    "result": "ok"
   },
   {
-   "id": "C8",
+   "id": "C14",
    "t": 30,
    "cs": "AFR2332",
    "text": "transfer at FL370",
    "result": "ok"
   },
   {
-   "id": "C9",
+   "id": "C15",
    "t": 129,
    "cs": "ROT172",
    "text": "approved: requests descent",
    "result": "ok"
   },
   {
-   "id": "C10",
+   "id": "C16",
    "t": 188,
    "cs": "DLH2625",
    "text": "approved: requests climb FL380 (ride report)",
    "result": "ok"
   },
   {
-   "id": "C11",
+   "id": "C17",
    "t": 245,
    "cs": "THY1614",
    "text": "transfer at FL360",
    "result": "ok"
   },
   {
-   "id": "C12",
+   "id": "C18",
    "t": 263,
    "cs": "UAE781",
    "text": "assume",
    "result": "ok"
   },
   {
-   "id": "C13",
+   "id": "C19",
    "t": 270,
    "cs": "ROT172",
    "text": "descend FL250",
    "result": "ok"
   },
   {
-   "id": "C14",
+   "id": "C20",
    "t": 325,
    "cs": "DLH704",
    "text": "transfer at FL360",
    "result": "ok"
   },
   {
-   "id": "C15",
+   "id": "C21",
    "t": 380,
    "cs": "THY403",
    "text": "transfer at FL360",
    "result": "ok"
   },
   {
-   "id": "C16",
+   "id": "C22",
    "t": 415,
    "cs": "RYR791",
    "text": "assume",
    "result": "ok"
   },
   {
-   "id": "C17",
+   "id": "C23",
    "t": 455,
    "cs": "AUA41",
    "text": "assume",
    "result": "ok"
   },
   {
-   "id": "C18",
+   "id": "C24",
    "t": 475,
    "cs": "WZZ70",
    "text": "climb FL380",
    "result": "ok"
   },
   {
-   "id": "C19",
+   "id": "C25",
    "t": 555,
    "cs": "DLH2625",
    "text": "descend FL360",
    "result": "ok"
   },
   {
-   "id": "C20",
+   "id": "C26",
    "t": 570,
    "cs": "RYR540",
    "text": "transfer at FL350",
    "result": "ok"
   },
   {
-   "id": "C21",
+   "id": "C27",
    "t": 600,
    "cs": "UAE781",
    "text": "transfer at FL380",
    "result": "ok"
   },
   {
-   "id": "C22",
+   "id": "C28",
    "t": 609,
    "cs": "AUA542",
    "text": "approved: requests 25° left for weather",
    "result": "ok"
   },
   {
-   "id": "C23",
+   "id": "C29",
    "t": 690,
    "cs": "WZZ70",
    "text": "descend FL360",
    "result": "ok"
   },
   {
-   "id": "C24",
+   "id": "C30",
    "t": 700,
    "cs": "QTR1180",
    "text": "assume",
    "result": "ok"
   },
   {
-   "id": "C25",
+   "id": "C31",
    "t": 739,
    "cs": "WZZ70",
    "text": "approved: requests 25° right for weather",
    "result": "ok"
   },
   {
-   "id": "C26",
+   "id": "C32",
    "t": 746,
    "cs": "QTR1180",
    "text": "descend FL360",
    "result": "ok"
   },
   {
-   "id": "C27",
+   "id": "C33",
    "t": 783,
    "cs": "QTR1180",
    "text": "approved: requests 25° right for weather",
    "result": "ok"
   },
   {
-   "id": "C28",
+   "id": "C34",
    "t": 825,
    "cs": "AUA542",
    "text": "transfer at FL360",
    "result": "ok"
   },
   {
-   "id": "C29",
+   "id": "C35",
    "t": 1020,
    "cs": "AUA41",
    "text": "descend FL350",
    "result": "ok"
   },
   {
-   "id": "C30",
+   "id": "C36",
    "t": 1045,
    "cs": "WZZ70",
    "text": "transfer at FL360",
    "result": "ok"
   },
   {
-   "id": "C31",
+   "id": "C37",
    "t": 1060,
    "cs": "RYR791",
    "text": "climb FL350",
    "result": "ok"
   },
   {
-   "id": "C32",
+   "id": "C38",
    "t": 1080,
    "cs": "LOT1301",
    "text": "transfer at FL360",
    "result": "ok"
   }
  ],
+ "startControl": "logged",
  "alerts": [
   {
    "id": "S1",

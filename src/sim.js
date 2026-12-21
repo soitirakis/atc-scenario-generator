@@ -11,6 +11,9 @@ import { mtcd, MTCD } from './nets/mtcd.js';
 import { levelProbe } from './tools/probe.js';
 import { parseCommand } from './cmdline.js';
 
+/** The clearance-log text of an aircraft in the sector when the session starts: assumed then, by: 'system'. */
+export const START_ASSUME = 'assumed at start';
+
 export const TYPES = {
   CLIMB_REQUEST: 'Level request',
   LEVEL_BUST: 'Level bust',
@@ -165,7 +168,8 @@ export class Sim {
   /** who: 'i' for instructor-only lines (not sent to a trainee window). */
   log(text, cls = '', who = '') { this.logs.unshift({ t: this.t, text, cls, who }); if (this.logs.length > 120) this.logs.pop(); }
   /** Clearance log for the session record: every controller transmission or action and how it ended (never trimmed, no rng). */
-  clr(a, text, result = 'ok') { this.clearances.push({ t: this.t, cs: a.cs, text, result }); }
+  // by: 'system' for an entry that is not a controller action (START_ASSUME); a controller action has none
+  clr(a, text, result = 'ok', by = null) { this.clearances.push({ t: this.t, cs: a.cs, text, result, ...(by ? { by } : {}) }); }
   get(id) { return this.ac.find(a => a.id === id) || null; }
 
   callsign() {
@@ -507,6 +511,8 @@ export class Sim {
     for (const a of this.ac) {
       a.plots = []; a.px = a.x; a.py = a.y; a.lastIn = a.everIn = inSector([a.x, a.y], this.sector, a.fl);
       a.ctl = a.lastIn ? 'ass' : 'none'; a.pendAt = null; a.wasOurs = a.lastIn;
+      // logged, so the record says which aircraft were the trainee's from the start; not a controller action
+      if (a.lastIn) this.clr(a, START_ASSUME, 'ok', 'system');
     }
     this.computeInbound();
     this.log(`Session loaded: ${scenario.title}`, '', 'i');

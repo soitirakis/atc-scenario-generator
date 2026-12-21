@@ -1,5 +1,5 @@
 {
- "schemaVersion": 4,
+ "schemaVersion": 5,
  "kind": "atc-session-record",
  "id": "2026-12-19T12:00:00.000Z-5001",
  "savedAt": "2026-12-19T12:00:00.000Z",
@@ -180,136 +180,161 @@
    "id": "C1",
    "t": 0,
    "cs": "LOT166",
+   "text": "assumed at start",
+   "result": "ok",
+   "by": "system"
+  },
+  {
+   "id": "C2",
+   "t": 0,
+   "cs": "THY658",
+   "text": "assumed at start",
+   "result": "ok",
+   "by": "system"
+  },
+  {
+   "id": "C3",
+   "t": 0,
+   "cs": "QTR1617",
+   "text": "assumed at start",
+   "result": "ok",
+   "by": "system"
+  },
+  {
+   "id": "C4",
+   "t": 0,
+   "cs": "LOT166",
    "text": "climb FL330",
    "result": "ok"
   },
   {
-   "id": "C2",
+   "id": "C5",
    "t": 5,
    "cs": "ROT271",
    "text": "assume",
    "result": "ok"
   },
   {
-   "id": "C3",
+   "id": "C6",
    "t": 8,
    "cs": "THY658",
    "text": "descend FL340",
    "result": "ok"
   },
   {
-   "id": "C4",
+   "id": "C7",
    "t": 15,
    "cs": "QTR1617",
    "text": "climb FL360",
    "result": "ok"
   },
   {
-   "id": "C5",
+   "id": "C8",
    "t": 75,
    "cs": "THY658",
    "text": "transfer at FL340",
    "result": "ok"
   },
   {
-   "id": "C6",
+   "id": "C9",
    "t": 80,
    "cs": "QTR1617",
    "text": "transfer at FL360",
    "result": "ok"
   },
   {
-   "id": "C7",
+   "id": "C10",
    "t": 140,
    "cs": "FDB2813",
    "text": "assume",
    "result": "ok"
   },
   {
-   "id": "C8",
+   "id": "C11",
    "t": 145,
    "cs": "WZZ563",
    "text": "assume",
    "result": "ok"
   },
   {
-   "id": "C9",
+   "id": "C12",
    "t": 188,
    "cs": "LOT166",
    "text": "approved: requests climb FL350 (ride report)",
    "result": "ok"
   },
   {
-   "id": "C10",
+   "id": "C13",
    "t": 198,
    "cs": "LOT166",
    "text": "descend FL330",
    "result": "ok"
   },
   {
-   "id": "C11",
+   "id": "C14",
    "t": 310,
    "cs": "LOT166",
    "text": "transfer at FL330",
    "result": "ok"
   },
   {
-   "id": "C12",
+   "id": "C15",
    "t": 365,
    "cs": "ROT271",
    "text": "transfer at FL350",
    "result": "ok"
   },
   {
-   "id": "C13",
+   "id": "C16",
    "t": 405,
    "cs": "WZZ563",
    "text": "climb FL380",
    "result": "ok"
   },
   {
-   "id": "C14",
+   "id": "C17",
    "t": 495,
    "cs": "FDB2813",
    "text": "climb FL370",
    "result": "ok"
   },
   {
-   "id": "C15",
+   "id": "C18",
    "t": 600,
    "cs": "WZZ563",
    "text": "descend FL380",
    "result": "ok"
   },
   {
-   "id": "C16",
+   "id": "C19",
    "t": 705,
    "cs": "FDB2813",
    "text": "transfer at FL370",
    "result": "ok"
   },
   {
-   "id": "C17",
+   "id": "C20",
    "t": 870,
    "cs": "WZZ563",
    "text": "descend FL360",
    "result": "ok"
   },
   {
-   "id": "C18",
+   "id": "C21",
    "t": 1099,
    "cs": "WZZ563",
    "text": "approved: requests 25° right for weather",
    "result": "ok"
   },
   {
-   "id": "C19",
+   "id": "C22",
    "t": 1170,
    "cs": "WZZ563",
    "text": "transfer at FL360",
    "result": "ok"
   }
  ],
+ "startControl": "logged",
  "alerts": [
   {
    "id": "S1",
