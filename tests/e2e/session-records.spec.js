@@ -21,7 +21,9 @@ test('a finished session is saved, listed after a reload, re-opened with its deb
   await open(page, '/');
   const seed = await page.evaluate(() => window.__sim.scenario.seed);
   await endSession(page);
-  await expect(page.locator('#debClearances')).toBeEmpty(); // no clearances given
+  // no clearances given: only the traffic assumed at the start, listed as such
+  await expect(page.locator('#debClearances h4')).toHaveText(/^Clearances \(0\)( · \d+ assumed at the start)?$/);
+  await expect(page.locator('#debClearances .deb-tl > div:not(.sys)')).toHaveCount(0);
   await expect(page.locator('#debExport')).toBeVisible();
   await expect(page.locator('#debReplay')).toBeHidden();
   await page.locator('#debClose').click();
@@ -92,9 +94,10 @@ test('export one and all, delete, then import them back; a bad file is refused',
   expect(one.suggestedFilename()).toMatch(/^session-ro-arg-\d+-\d{4}-\d\d-\d\d-\d{4}\.json$/);
   const oneFile = info.outputPath('one.json'); await one.saveAs(oneFile);
   const rec = JSON.parse(fs.readFileSync(oneFile, 'utf8'));
-  expect(rec).toMatchObject({ kind: 'atc-session-record', schemaVersion: 4, trainee: 'Ana Pop', country: 'RO', sector: 'ARG', completed: true });
+  expect(rec).toMatchObject({ kind: 'atc-session-record', schemaVersion: 5, startControl: 'logged', trainee: 'Ana Pop', country: 'RO', sector: 'ARG', completed: true });
   for (const k of ['scenario', 'stats', 'injects', 'timeline', 'clearances']) expect(rec, k).toHaveProperty(k);
-  expect(rec.clearances[0]).toMatchObject({ cs, text: expect.stringMatching(/^descend FL\d{3}$/), result: 'ok' });
+  expect(rec.clearances.find(c => c.by !== 'system')).toMatchObject({ cs, text: expect.stringMatching(/^descend FL\d{3}$/), result: 'ok' });
+  expect(rec.clearances.filter(c => c.by === 'system').every(c => c.t === 0 && c.text === 'assumed at start')).toBe(true);
 
   const [all] = await Promise.all([page.waitForEvent('download'), page.locator('#histExportAll').click()]);
   expect(all.suggestedFilename()).toMatch(/^sessions-\d{4}-\d\d-\d\d\.json$/);
@@ -165,7 +168,7 @@ test('Download PDF from the debrief and from History; remarks and radar snapshot
   const [j] = await Promise.all([page.waitForEvent('download'), page.locator('#debExport').click()]);
   const fj = info.outputPath('record.json'); await j.saveAs(fj);
   const rec = JSON.parse(fs.readFileSync(fj, 'utf8'));
-  expect(rec).toMatchObject({ schemaVersion: 4, remarks: 'Good scan. Review the level bust.' });
+  expect(rec).toMatchObject({ schemaVersion: 5, remarks: 'Good scan. Review the level bust.' });
   expect(rec.snapshots.length).toBeGreaterThan(0);
   expect(rec.snapshots[0]).toMatchObject({ kind: expect.stringMatching(/^(inject|los)$/), image: expect.stringMatching(/^data:image\/jpeg;base64,/) });
   expect(errors).toEqual([]);

@@ -234,6 +234,7 @@ body[data-role="solo"][data-mode="practice"] .not-practice { display: none !impo
 .hist-row .hist-sum { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
 .hist-row [data-h="del"][data-armed] { border-color: var(--alert); color: var(--alert); }
 .deb-tl .clr-r { color: var(--muted); }
+.deb-tl .sys { color: var(--muted); }
 .deb-tl .eid { font-family: var(--f-data); font-size: 11px; color: var(--muted); margin-right: 6px; }
 .check { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); cursor: pointer; }
 .hist-bar { margin: 8px 0 4px; }

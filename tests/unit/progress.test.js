@@ -137,7 +137,7 @@ describe('records of every version', () => {
   });
   it('version 1, 2 and 3 records, and a mix of them, give the same progress and trainees', () => {
     const v3 = records.map(upgradeRecord), v2 = records.map(asV2), v1 = records.map(asV1), mixed = records.map((r, k) => [asV1, asV2, upgradeRecord][k % 3](r));
-    expect(v3[0].schemaVersion).toBe(4); // the current version
+    expect(v3[0].schemaVersion).toBe(5); // the current version
     const p = progressOf(v3, 'Ana Pop');
     for (const list of [v2, v1, mixed]) {
       expect(progressOf(list, 'Ana Pop')).toEqual(p);

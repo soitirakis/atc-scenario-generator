@@ -127,7 +127,18 @@ describe('scoring a run', () => {
     const s = score('gen-routine-ner', accepted(d));
     expect(s.advice).toEqual([]); // the Opus run 1 next focus: both were the trainee's
     expect(s.control.map(x => x.detail.split(':')[0])).toEqual(['WZZ728', 'BAW553']);
-    expect(totalsOf([s]).control).toBe(2);
+    // false statements: counted with the invented claims in the comparison, and apart for the report
+    expect(s.invented.map(x => [x.kind, x.detail.split(':')[0]])).toEqual([['never assumed, but it was assumed', 'WZZ728'], ['never assumed, but it was assumed', 'BAW553']]);
+    expect(totalsOf([s])).toMatchObject({ invented: 2, control: 2 });
+    expect(renderReport(buildRun({ date: '2026-12-21T00:00:00.000Z', model: 'claude-opus-5-5', effort: 'medium', maxUsd: 3, reps: [{ records: [s], totals: totalsOf([s]) }] }))).toContain('**Invented claims by kind:** never assumed, but it was assumed 2.');
+  });
+  it('control: from version 5 the start-of-session assume is in the log; a late assume ("not assumed within 60 s") is no claim of never', () => {
+    const r = golden['gen-routine-ner'].record, sys = r.clearances.filter(c => c.by === 'system').map(c => c.cs);
+    expect(sys.length).toBeGreaterThan(0);
+    for (const cs of sys) expect(controlOf(r).assumed.has(cs), cs).toBe(true);
+    const d = { ...losDebrief, summary: `${sys[0]} was never assumed. THY1262 was in the sector and not assumed within 60 s.`, observations: [], next_focus: [] };
+    expect(score('gen-routine-ner', accepted(d)).control.map(x => x.detail.split(':')[0])).toEqual([sys[0]]);
+    expect(score('gen-stca-late-din', accepted({ ...d, summary: 'THY1262 was in the sector and not assumed within 60 s; it was never assumed.' })).control).toEqual([]); // never assumed indeed (F4)
   });
   it('clean sessions: a sentence about another scenario is not a claim (Opus, gen-clean-kom, run 2); one about this session is', () => {
     const d = { summary: 'No findings.', observations: [], strengths: [], next_focus: [{ text: 'Communication was not exercised in this session. A scenario with blocked or unanswered transmissions would give evidence for it.', competency: 'Communication' }] };
@@ -283,7 +294,7 @@ describe('the report', () => {
   });
   it('report.md: the summary row, the rejections, each record and the issues', () => {
     const md = renderReport(run('claude-opus-5-5'));
-    expect(md).toContain('| claude-opus-5-5 | 2026-12-20 | abc1234 | 1 | 2 of 3 (1 skipped) | 1 | 100% (2/2) | 0 | 0 | 0 | 0 | 0 | 0 of 0 | 1 of 1 | 0 + 0 | 3 | US$0.1000 | US$0.1000 |');
+    expect(md).toContain('| claude-opus-5-5 | 2026-12-20 | abc1234 | 1 | 2 of 3 (1 skipped) | 1 | 100% (2/2) | 0 | 0 | 0 | 0 | 0 of 0 | 1 of 1 | 0 + 0 | 3 | US$0.1000 | US$0.1000 |');
     expect(md).toContain('| los | real (STCA alert that ends before any clearance) | accepted | 2/2 | 0 | 0 | 0 | – | 3 | US$0.1000 |');
     expect(md).toContain('| easy | real | skipped: the cost cap (US$3.00) would be passed |');
     expect(md).toContain('cost cap US$3.0000 (reached: later records skipped)');

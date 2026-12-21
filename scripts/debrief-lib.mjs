@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import { createHash, randomBytes } from 'node:crypto';
 import { DEBRIEF_TOOLS, debriefContext } from '../src/debrief-tools.js';
+import { byTrainee } from '../src/records.js';
 import { DEBRIEF_SCHEMA, DEBRIEF_LIMITS, validateDebrief, parseDebrief, isLengthError, OBSERVED_COMPETENCIES } from '../src/debrief-schema.js';
 
 /**
@@ -36,7 +37,7 @@ Use only numbers that appear in what you read: times, measured values, limits, l
 
 Observations describe what happened: times, clearances, levels, distances. Never characterise the trainee ("loses the picture", "struggled", "careless", "excellent"): judgements are for the instructor. The objective in the overview is what the instructor set out to train, not something that happened.
 
-Write at most ${DEBRIEF_LIMITS.observations} observations, ordered by safety impact: losses of separation first, then STCA alerts, then the rest. If the findings are of more kinds than the observations can hold, end the summary by naming each finding left out, with its id and in a few words ("Not covered below: F10, THY2536's level request not answered within 60 s."), so that every finding appears somewhere. Every observation cites at least one finding id (F...) plus any timeline event (E), clearance (C), inject (I) or STCA alert (S) ids it rests on; every id written in its text must be in its evidence, so do not mention a finding in passing without citing it, and names the competency of one of the findings it cites. Group findings in one observation only when they are of the same kind (the same finding type and, for inject findings, the same kind of inject) or concern the same aircraft as one chain of events, such as the STCA alert and the loss of separation of one pair. Never present findings of different kinds as if they were one: a level bust is not a request. Advise a clearance only for an aircraft under the trainee's control at that time: get_aircraft gives when it was assumed and transferred (control). For an aircraft the trainee never assumed, the advice is to assume it first; never advise acting on an aircraft "assumed or not". An inject on an aircraft the trainee had already transferred (list_findings and get_grading give after_transfer) was not the trainee's to act on: say that it came after the transfer, and give no advice to act on it or on transferred traffic. Strengths cite the events, clearances or injects that went well, never a finding. next_focus names one to three competencies to work on next, from: ${OBSERVED_COMPETENCIES.join(', ')}. If the session has no findings, say so and keep the observations empty.
+Write at most ${DEBRIEF_LIMITS.observations} observations, ordered by safety impact: losses of separation first, then STCA alerts, then the rest. If the findings are of more kinds than the observations can hold, end the summary by naming each finding left out, with its id and in a few words ("Not covered below: F10, THY2536's level request not answered within 60 s."), so that every finding appears somewhere. Every observation cites at least one finding id (F...) plus any timeline event (E), clearance (C), inject (I) or STCA alert (S) ids it rests on; every id written in its text must be in its evidence, so do not mention a finding in passing without citing it, and names the competency of one of the findings it cites. Group findings in one observation only when they are of the same kind (the same finding type and, for inject findings, the same kind of inject) or concern the same aircraft as one chain of events, such as the STCA alert and the loss of separation of one pair. Never present findings of different kinds as if they were one: a level bust is not a request. Advise a clearance only for an aircraft under the trainee's control at that time: get_aircraft gives its control state. Traffic in the sector when the session started was assumed then: that is not a trainee action, and the aircraft was the trainee's. Say an aircraft was never assumed only when its control state is "never assumed"; when the state is inferred or unknown, do not say it was never assumed. For an aircraft the trainee never assumed, the advice is to assume it first; never advise acting on an aircraft "assumed or not". An inject on an aircraft the trainee had already transferred (list_findings and get_grading give after_transfer) was not the trainee's to act on: say that it came after the transfer, and give no advice to act on it or on transferred traffic. Strengths cite the events, clearances or injects that went well, never a finding. next_focus names one to three competencies to work on next, from: ${OBSERVED_COMPETENCIES.join(', ')}. If the session has no findings, say so and keep the observations empty.
 
 Lengths, in characters including spaces; an answer over any of them is rejected:
 - summary: at most ${DEBRIEF_LIMITS.summaryChars} characters (a few sentences);
@@ -76,11 +77,11 @@ export function pseudonymOf(trainee, salt) {
 
 /**
  * Why a record is not worth a debrief, or null: a session with no controller input (no clearance,
- * assume, transfer or reply in the record) has nothing for the model to explain beyond the findings,
+ * assume, transfer or reply in the record; the system entries for traffic assumed at the start are not input) has nothing for the model to explain beyond the findings,
  * which the app already lists (busy.json: 0 commands, 17 findings). Checked before any API call.
  */
 export function idleReason(record) {
-  if (record.clearances.length) return null;
+  if (record.clearances.some(byTrainee)) return null;
   return 'No controller input in this session: the record has no clearances, assumes, transfers or replies, so there is nothing to debrief beyond the findings the app already lists. Nothing was sent.';
 }
 
