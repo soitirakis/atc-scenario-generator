@@ -4,6 +4,7 @@ import { exportScenario, validateScenarioFile } from './scenario.js';
 import { TYPES, START_ASSUME } from './sim.js';
 import { bandText } from './country.js';
 import { fmtT } from './geo.js';
+import { validateAiDebrief } from './ai-review-schema.js';
 
 // Version 2 adds sectorBand, snapshots and remarks. Version 3 adds an id to every timeline event
 // (E1, E2, ...), clearance (C1, ...) and inject (I1, ...), and the STCA alert log (alerts, S1, ...),
@@ -15,7 +16,10 @@ import { fmtT } from './geo.js';
 // "assumed at start" at 00:00 with by: 'system' (not a controller action), and startControl 'logged'.
 // Older records get startControl 'not logged': which aircraft were assumed at the start is not known,
 // only inferred (debrief-tools.js, controlOf).
-export const SCHEMA_VERSION = 5;
+// Version 6 adds aiDebrief: the AI debrief drafted in the app and the instructor's review of it
+// (src/ai-review.js; null until one is drafted). Never the API key: only the fields validateAiDebrief
+// knows are allowed. Older records get aiDebrief null.
+export const SCHEMA_VERSION = 6;
 /** Whether a clearance entry is a controller action, not a system entry (START_ASSUME). */
 export const byTrainee = c => c.by !== 'system';
 export const KIND = 'atc-session-record';
@@ -59,6 +63,7 @@ export function buildRecord(sim, o) {
     timeline: withIds(d.timeline.map(e => ({ t: e.t, text: e.text, cls: e.cls || '' })), ID_PREFIX.timeline),
     clearances: withIds(sim.clearances.map(c => ({ t: c.t, cs: c.cs, text: c.text, result: c.result, ...(c.by ? { by: c.by } : {}) })), ID_PREFIX.clearances),
     startControl: 'logged',
+    aiDebrief: null,
     // an alert still open when the session ends gets end null
     alerts: withIds(sim.alerts.map(a => ({ a: a.a, b: a.b, t: a.t, predAt: a.predAt, losAt: a.losAt, end: a.end, minNM: r2(a.minNM), minFt: a.minFt === null ? null : Math.round(a.minFt), vminFt: a.vminFt, ours: a.ours, clearableAt: a.clearableAt })), ID_PREFIX.alerts),
     snapshots: (o.snapshots || []).slice(0, SNAPSHOT_MAX).map(s => ({ t: s.t, kind: s.kind, label: s.label, image: s.image, w: s.w, h: s.h })),
@@ -85,6 +90,7 @@ export function upgradeRecord(j) {
   }
   if (j.schemaVersion === 3) j = { ...j, schemaVersion: 4, alerts: Array.isArray(j.alerts) ? j.alerts.map(a => ({ ...a, clearableAt: null })) : j.alerts };
   if (j.schemaVersion === 4) j = { ...j, schemaVersion: 5, startControl: 'not logged' };
+  if (j.schemaVersion === 5) j = { ...j, schemaVersion: 6, aiDebrief: null };
   return j;
 }
 
@@ -124,7 +130,7 @@ export const debriefOf = r => ({ ...r.stats, injects: r.injects, timeline: r.tim
 /** Several records in one file (Export all). */
 export const bundle = records => ({ schemaVersion: SCHEMA_VERSION, kind: BUNDLE_KIND, records });
 /** Bundle versions Import reads: its records are checked one by one, and upgraded. */
-const BUNDLE_VERSIONS = [2, 3, 4, 5];
+const BUNDLE_VERSIONS = [2, 3, 4, 5, 6];
 
 const isNum = v => typeof v === 'number' && Number.isFinite(v);
 const isStr = v => typeof v === 'string';
@@ -171,6 +177,8 @@ export function validateRecord(j, countries) {
     if (c.by === undefined && c.text === START_ASSUME) errors.push(`clearances ${k + 1}: "${START_ASSUME}" is a system entry (by: 'system').`);
   });
   if (!['logged', 'not logged'].includes(j.startControl)) errors.push("startControl must be 'logged' or 'not logged'.");
+  if (j.aiDebrief === undefined) errors.push('aiDebrief must be null or the AI debrief review.');
+  else errors.push(...validateAiDebrief(j.aiDebrief));
   if (j.savedVersion !== undefined && !(Number.isInteger(j.savedVersion) && j.savedVersion >= 1 && j.savedVersion < SCHEMA_VERSION)) errors.push(`savedVersion, when there, must be the version the record was saved as, 1 to ${SCHEMA_VERSION - 1}.`);
   const num = v => v === null || isNum(v);
   if (!Array.isArray(j.alerts) || j.alerts.some(a => !a || !isStr(a.a) || !isStr(a.b) || !isNum(a.t) || ![a.predAt, a.losAt, a.end, a.minNM, a.minFt, a.clearableAt].every(num) || !isNum(a.vminFt) || typeof a.ours !== 'boolean')) errors.push('alerts must be a list of { id, a, b, t, predAt, losAt, end, minNM, minFt, vminFt, ours, clearableAt }.');

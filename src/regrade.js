@@ -5,7 +5,8 @@
 // debrief reads records through regradeRecord, so the model and the instructor see current results, and
 // are told which results it could not check.
 //
-// The record's schemaVersion says which engine graded it: a change to grading bumps SCHEMA_VERSION.
+// The record's schemaVersion says which engine graded it: a change to grading bumps SCHEMA_VERSION
+// (version 6 changed no grading: it adds the AI debrief review).
 // ENGINE_CHANGES lists the grading changes made since each version: upTo is the last version that may
 // have been graded before the change (#54, #57 and #58 came after version 4 without a bump, so a
 // version 4 record may have either).

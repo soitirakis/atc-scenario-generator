@@ -1,5 +1,5 @@
 {
- "schemaVersion": 5,
+ "schemaVersion": 6,
  "kind": "atc-session-record",
  "id": "2026-12-19T12:00:00.000Z-4127",
  "savedAt": "2026-12-19T12:00:00.000Z",
@@ -466,6 +466,7 @@
   }
  ],
  "startControl": "logged",
+ "aiDebrief": null,
  "alerts": [
   {
    "id": "S1",

@@ -397,13 +397,18 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 </div>
 
 <div class="modal" id="debrief" hidden>
-  <div class="modal-card">
+  <div class="modal-card" id="debCard">
     <h3 id="debTitle">Session debrief</h3>
     <div class="deb" id="debStats"></div>
-    <div id="debInjects"></div>
-    <div id="debFindings" class="not-trainee"></div>
-    <div id="debTimeline"></div>
-    <div id="debClearances"></div>
+    <div class="deb-split">
+      <div class="deb-main">
+        <div id="debInjects"></div>
+        <div id="debFindings" class="not-trainee"></div>
+        <div id="debTimeline"></div>
+        <div id="debClearances"></div>
+      </div>
+      <section id="debAi" class="ai not-trainee" aria-label="AI debrief draft" hidden></section>
+    </div>
     <div class="form not-trainee not-practice" id="debRemarksBox" hidden>
       <div class="full"><label for="debRemarks">Instructor remarks</label><textarea id="debRemarks" maxlength="4000" placeholder="Optional. Saved with the session and printed in the PDF."></textarea></div>
     </div>
@@ -416,6 +421,24 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       <label class="check not-trainee not-practice" id="debPdfProgressBox"><input type="checkbox" id="debPdfProgress"> with progress page</label>
       <button class="btn not-trainee not-practice" id="debExport">Export record</button>
       <button class="btn" id="debClose">Close</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="aiKeyDlg" hidden>
+  <div class="modal-card" role="dialog" aria-labelledby="aiKeyTitle">
+    <h3 id="aiKeyTitle">AI debrief: API key</h3>
+    <p class="note">The AI debrief uses your own Anthropic API key (Claude Console, API keys). The page sends it only to the Anthropic API, with each request. By default it is kept in this tab only and is gone when the tab closes.</p>
+    <div class="form">
+      <div class="full"><label for="aiKeyInput">API key</label><input id="aiKeyInput" type="password" autocomplete="off" spellcheck="false" placeholder="Paste the key"></div>
+      <label class="check full"><input type="checkbox" id="aiKeyRemember"> Remember on this device</label>
+      <p class="note warn-note full" id="aiKeyWarn" hidden>A remembered key is stored in this browser, and anyone using this browser profile can read it and spend on your account. Do not remember it on a shared or public computer.</p>
+    </div>
+    <p class="note" id="aiKeyState" aria-live="polite"></p>
+    <div class="row-btns">
+      <button class="btn primary" id="aiKeySave">Use this key</button>
+      <button class="btn" id="aiKeyForget">Forget key</button>
+      <button class="btn" id="aiKeyClose">Close</button>
     </div>
   </div>
 </div>

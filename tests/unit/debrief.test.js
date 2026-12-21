@@ -8,7 +8,7 @@ import RO from '../../data/RO/index.js';
 import { loadCountry } from '../../src/country.js';
 import { Sim } from '../../src/sim.js';
 import { buildLocalScenario } from '../../src/scenario.js';
-import { buildRecord, validateRecord } from '../../src/records.js';
+import { buildRecord, validateRecord, SCHEMA_VERSION } from '../../src/records.js';
 import { DEBRIEF_SCHEMA, validateDebrief, parseDebrief, numberErrors, OBSERVED_COMPETENCIES, DEBRIEF_LIMITS } from '../../src/debrief-schema.js';
 import { DEBRIEF_TOOLS, debriefContext, freeText, replaceableName } from '../../src/debrief-tools.js';
 import { spawnSync } from 'node:child_process';
@@ -351,7 +351,7 @@ describe('debrief tools', () => {
 describe('version 4 records: the STCA first-clearable time reaches the model', () => {
   it('the fixture is a version 4 record and opens as the current one, its start control not logged', () => {
     expect(fixture.schemaVersion).toBe(4);
-    expect(validateRecord(fixture, countries)).toMatchObject({ ok: true, record: { schemaVersion: 5, startControl: 'not logged' } });
+    expect(validateRecord(fixture, countries)).toMatchObject({ ok: true, record: { schemaVersion: SCHEMA_VERSION, startControl: 'not logged' } });
   });
   it('get_aircraft: when either aircraft was first on the frequency, and from when the response counts (S7: 19:10, 45 s)', () => {
     expect(JSON.parse(ctx.run('get_aircraft', { callsign: 'KLM88' }).content).stca_alerts).toEqual([{
@@ -363,12 +363,12 @@ describe('version 4 records: the STCA first-clearable time reaches the model', (
     d.summary = 'KLM88 was first on the frequency at 19:10; the clearance came 45 s after that.';
     expect(validateDebrief(d, ctx)).toEqual({ ok: true });
   });
-  it('a record saved by the simulator now (version 5) opens, and the overview says how the response counts', () => {
+  it('a record saved by the simulator now (the current version) opens, and the overview says how the response counts', () => {
     const sim = new Sim(C);
     sim.load(buildLocalScenario(C, { sector: 'ARG', difficulty: 'advanced', duration: 20, seed: 4127, objective: 'x' }));
     while (!sim.ended) sim.step();
     const rec = JSON.parse(JSON.stringify(buildRecord(sim, { country: 'RO', savedAt: '2026-12-19T09:00:00.000Z', trainee: 'Ana Pop' })));
-    expect(rec.schemaVersion).toBe(5);
+    expect(rec.schemaVersion).toBe(SCHEMA_VERSION);
     expect(validateRecord(rec, countries).ok).toBe(true);
     const c = debriefContext(rec, { pseudonym: 'T-x' });
     expect(c.overview.alert_log).toMatch(/^recorded; an STCA response time counts from when the trainee could first clear/);

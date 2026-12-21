@@ -5,7 +5,7 @@ import { loadCountry } from '../../src/country.js';
 import { TYPES, DIFF } from '../../src/sim.js';
 import { validateScenarioFile, DURATIONS } from '../../src/scenario.js';
 import { mulberry32 } from '../../src/geo.js';
-import { upgradeRecord } from '../../src/records.js';
+import { upgradeRecord, SCHEMA_VERSION } from '../../src/records.js';
 import { suggestScenario, sessionRate, difficultyStep, sectorNotRecent, overlapStats, placeInjects, RECOMMEND } from '../../src/recommend.js';
 
 // upgradeRecord as it is, watched, to check recommend.js reads every record through it
@@ -192,7 +192,7 @@ describe('records of every version', () => {
   });
   it('version 1, 2 and 3 records, and a mix of them, give the same suggestion', () => {
     const v3 = fixture.map(upgradeRecord), s = suggestScenario(v3, 'Ana Pop', countries);
-    expect(v3.every(r => r.schemaVersion === 5)).toBe(true); // the current version
+    expect(v3.every(r => r.schemaVersion === SCHEMA_VERSION)).toBe(true); // the current version
     for (const list of [fixture.map(asV2), fixture.map(asV1), fixture.map((r, k) => [asV1, asV2, upgradeRecord][k % 3](r))]) expect(suggestScenario(list, 'Ana Pop', countries)).toEqual(s);
   });
 });

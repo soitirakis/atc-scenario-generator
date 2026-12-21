@@ -4,7 +4,7 @@ import RO from '../../data/RO/index.js';
 import { loadCountry } from '../../src/country.js';
 import { Sim, TYPES, ROUTINE, SEPARATION } from '../../src/sim.js';
 import { buildLocalScenario } from '../../src/scenario.js';
-import { buildRecord, validateRecord, upgradeRecord } from '../../src/records.js';
+import { buildRecord, validateRecord, upgradeRecord, SCHEMA_VERSION } from '../../src/records.js';
 import { COMPETENCY_NAMES, COMPETENCIES, NOT_OBSERVED } from '../../src/competencies.js';
 import { findingsOf, validateFindings, competencySummary, alertResponses, summaryWords, quantity, typeWords, FINDINGS, FINDING_TYPES, RESPONSE_LIMITS } from '../../src/findings.js';
 
@@ -61,7 +61,7 @@ const copy = () => structuredClone(fixture);
 
 describe('the fixture record', () => {
   it('is a valid version 4 record, opened as the current version with its start control not logged', () => {
-    expect(validateRecord(fixture, countries)).toEqual({ ok: true, record: { ...fixture, schemaVersion: 5, startControl: 'not logged', savedVersion: 4 } });
+    expect(validateRecord(fixture, countries)).toEqual({ ok: true, record: { ...fixture, schemaVersion: SCHEMA_VERSION, startControl: 'not logged', aiDebrief: null, savedVersion: 4 } });
     expect(fixture.schemaVersion).toBe(4);
   });
 });

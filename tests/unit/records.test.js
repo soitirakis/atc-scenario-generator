@@ -28,7 +28,7 @@ const base = (() => { const { sim, a } = finished(); return { sim, a, rec: build
 const copy = () => structuredClone(base.rec);
 /** A record as version 4 wrote it: no system entries for the traffic assumed at the start, ids renumbered. */
 const v4Of = r => {
-  const { startControl, ...rest } = r;
+  const { startControl, aiDebrief, ...rest } = r;
   return { ...rest, schemaVersion: 4, clearances: r.clearances.filter(byTrainee).map((c, k) => ({ ...c, id: `C${k + 1}` })) };
 };
 /** A record as version 2 wrote it: no ids, no alert log. */
@@ -83,10 +83,10 @@ describe('building a session record', () => {
   it('a version 4 record opens with startControl "not logged" and no entry invented', () => {
     const v4 = v4Of(copy()), v = validateRecord(v4, countries);
     expect(v.ok).toBe(true);
-    expect(v.record).toEqual({ ...v4, schemaVersion: 5, startControl: 'not logged', savedVersion: 4 });
+    expect(v.record).toEqual({ ...v4, schemaVersion: SCHEMA_VERSION, startControl: 'not logged', aiDebrief: null, savedVersion: 4 });
     // stored upgraded (Import keeps what validateRecord returns), it still says what it was saved as
     expect(validateRecord(v.record, countries).record.savedVersion).toBe(4);
-    expect(validateRecord({ ...v.record, savedVersion: 5 }, countries).errors).toEqual(['savedVersion, when there, must be the version the record was saved as, 1 to 4.']);
+    expect(validateRecord({ ...v.record, savedVersion: SCHEMA_VERSION }, countries).errors).toEqual([`savedVersion, when there, must be the version the record was saved as, 1 to ${SCHEMA_VERSION - 1}.`]);
     expect(copy().savedVersion).toBeUndefined(); // a record saved now has none
     expect(v.record.clearances.every(byTrainee)).toBe(true);
   });
@@ -151,7 +151,7 @@ describe('validating a record', () => {
   it('rejects what is not a record, another kind, or another schema version', () => {
     expect(validateRecord([], countries).errors).toEqual(['This is not a session record: expected a JSON object.']);
     expect(validateRecord(base.rec.scenario, countries).errors[0]).toMatch(/This is not a session record: kind is undefined/);
-    expect(validateRecord({ ...copy(), schemaVersion: 6 }, countries).errors).toEqual([`Record schema version 6 is not supported. This simulator reads schemaVersion 1 to ${SCHEMA_VERSION}.`]);
+    expect(validateRecord({ ...copy(), schemaVersion: SCHEMA_VERSION + 1 }, countries).errors).toEqual([`Record schema version ${SCHEMA_VERSION + 1} is not supported. This simulator reads schemaVersion 1 to ${SCHEMA_VERSION}.`]);
   });
   it('lists every problem in plain words', () => {
     const r = copy();
@@ -224,7 +224,7 @@ describe('version 2: layer band, radar snapshots and remarks', () => {
 
   it('the record keeps snapshots (at most SNAPSHOT_MAX), remarks (cut to REMARKS_MAX) and the band of a layer', () => {
     const r = buildRecord(base.sim, { country: 'RO', savedAt: SAVED, snapshots: Array.from({ length: SNAPSHOT_MAX + 3 }, (_, i) => snap({ t: i })), remarks: 'x'.repeat(REMARKS_MAX + 9) });
-    expect([r.schemaVersion, r.snapshots.length, r.remarks.length, r.sectorBand]).toEqual([5, SNAPSHOT_MAX, REMARKS_MAX, null]);
+    expect([r.schemaVersion, r.snapshots.length, r.remarks.length, r.sectorBand]).toEqual([SCHEMA_VERSION, SNAPSHOT_MAX, REMARKS_MAX, null]);
     expect(validateRecord(r, countries).ok).toBe(true);
     const sim = new Sim(C);
     sim.load(buildLocalScenario(C, { sector: 'KOM2', difficulty: 'foundational', duration: 20, seed: 5, objective: 'x' }));
@@ -234,8 +234,8 @@ describe('version 2: layer band, radar snapshots and remarks', () => {
     const v1 = v2Of(copy()); v1.schemaVersion = 1; delete v1.sectorBand; delete v1.snapshots; delete v1.remarks;
     const v = validateRecord(v1, countries);
     expect(v.ok).toBe(true);
-    expect(v.record).toMatchObject({ schemaVersion: 5, sectorBand: null, snapshots: [], remarks: '', alerts: [], startControl: 'not logged' });
-    expect(readImport(bundle([v1]), countries).records[0].schemaVersion).toBe(5);
+    expect(v.record).toMatchObject({ schemaVersion: SCHEMA_VERSION, sectorBand: null, snapshots: [], remarks: '', alerts: [], startControl: 'not logged', aiDebrief: null });
+    expect(readImport(bundle([v1]), countries).records[0].schemaVersion).toBe(SCHEMA_VERSION);
     expect(upgradeRecord(base.rec)).toBe(base.rec);
   });
   it('rejects a bad snapshot, too many snapshots, or remarks that are not text', () => {
@@ -308,7 +308,7 @@ describe('version 3: ids and the STCA alert log', () => {
 describe('version 4: from when the trainee could clear the aircraft of an alert', () => {
   it('each alert on our traffic has clearableAt, at or after its start; other alerts have none', () => {
     const r = base.rec;
-    expect(r.schemaVersion).toBe(5);
+    expect(r.schemaVersion).toBe(SCHEMA_VERSION);
     for (const a of r.alerts) {
       if (a.ours) { expect(a.clearableAt, a.id).not.toBeNull(); expect(a.clearableAt).toBeGreaterThanOrEqual(a.t); }
       else expect(a.clearableAt, a.id).toBeNull();
@@ -333,7 +333,7 @@ describe('version 4: from when the trainee could clear the aircraft of an alert'
     const v3 = { ...v4Of(copy()), schemaVersion: 3, alerts: copy().alerts.map(({ clearableAt, ...a }) => a) };
     const v = validateRecord(v3, countries);
     expect(v.ok).toBe(true);
-    expect(v.record.schemaVersion).toBe(5);
+    expect(v.record.schemaVersion).toBe(SCHEMA_VERSION);
     expect(v.record.alerts.every(a => a.clearableAt === null)).toBe(true);
     expect(readImport({ schemaVersion: 3, kind: 'atc-session-records', records: [v3] }, countries).records).toHaveLength(1);
   });

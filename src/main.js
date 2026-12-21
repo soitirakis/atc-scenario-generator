@@ -23,6 +23,11 @@ import { findingsOf, competencySummary, quantity, summaryWords } from './finding
 import { progressOf, trainees, traineeKey, PROGRESS } from './progress.js';
 import { barsSvg, closestSvg, squaresSvg, profileSvg } from './charts.js';
 import { openRecords } from './store.js';
+import { regradeRecord, gradingNote } from './regrade.js';
+import { DEBRIEF, MODELS, runDebrief, idleReason, pseudonymOf } from './debrief-core.js';
+import { keyStore } from './ai-key.js';
+import { browserClient, apiErrorText } from './ai-transport.js';
+import { reviewFromRun, decide, reviewCounts, itemLabel, evidenceTarget, nearestSnapshot } from './ai-review.js';
 import PERF from '../data/performance.json';
 
 const $ = id => document.getElementById(id);
@@ -779,29 +784,34 @@ function debriefInjects(d) {
   const rows = d.injects.map(i => {
     const r = i.result, st = r ? r.state : i.status === 'fired' ? 'not graded' : 'not fired';
     const cls = st === 'met' ? 'met' : st === 'not met' ? 'fail' : st === 'pending' ? 'pending' : 'none';
-    return `<tr><td>${i.firedAt === null ? String(i.min).padStart(2, '0') + ':00' : fmtT(i.firedAt)}</td><td>${esc(i.label)}${i.target ? ' · ' + esc(i.target) : ''}</td><td><span class="grade ${cls}"><b>${esc(st)}</b></span></td><td>${r && r.t !== null ? r.t + ' s' : '—'}</td><td>${esc(r ? r.reason : i.objective)}</td></tr>`;
+    return `<tr${i.id ? ` data-ref="${esc(i.id)}"` : ''}><td>${i.firedAt === null ? String(i.min).padStart(2, '0') + ':00' : fmtT(i.firedAt)}</td><td>${esc(i.label)}${i.target ? ' · ' + esc(i.target) : ''}</td><td><span class="grade ${cls}"><b>${esc(st)}</b></span></td><td>${r && r.t !== null ? r.t + ' s' : '—'}</td><td>${esc(r ? r.reason : i.objective)}</td></tr>`;
   }).join('');
   const met = d.injects.filter(i => i.result && i.result.state === 'met').length, graded = d.injects.filter(i => i.result).length;
   return `<h4>Injects: ${met}/${graded} objectives met</h4><div class="deb-scroll"><table class="deb-table"><thead><tr><th>Time</th><th>Inject</th><th>Result</th><th>Measured</th><th>Reason</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
-/** Findings (src/findings.js) of a record: each with what it rests on, then the count per competency. */
+/**
+ * Findings (src/findings.js) of a record: each with what it rests on, then the count per competency.
+ * Read re-graded with the current rules (src/regrade.js), as the AI debrief reads it, so a draft's F ids
+ * are these; a record graded by an older engine says which results were judged again.
+ */
 function debriefFindings(rec) {
   if (!rec) return '';
-  const fs = findingsOf(rec), sum = competencySummary(fs, rec);
-  const items = fs.map(f => `<div class="find-item"><div class="find-h"><b>${fmtT(f.t)}</b> ${esc(f.label)} <span class="find-c">${esc(f.competency)}</span></div>`
+  const g = regradeRecord(rec), fs = findingsOf(g.record), sum = competencySummary(fs, g.record), note = gradingNote(g);
+  const regraded = note.regraded.length ? `<p class="note">Re-graded with the current rules (the record was saved as version ${note.record_version}): ${note.regraded.map(esc).join(' ')}</p>` : '';
+  const items = fs.map(f => `<div class="find-item" data-ref="${esc(f.id)}"><div class="find-h"><span class="eid">${esc(f.id)}</span><b>${fmtT(f.t)}</b> ${esc(f.label)} <span class="find-c">${esc(f.competency)}</span></div>`
     + `<div>${esc(f.text)}</div><div class="find-m">measured ${esc(quantity(f.measured))} · limit ${esc(quantity(f.limit))} · evidence <span class="refs">${esc(f.refs.join(' '))}</span></div></div>`).join('');
   const comp = sum.map(c => {
     const w = summaryWords(c);
     return `<li class="${c.status === 'exercised' ? '' : 'find-off'}"><b>${esc(c.name)}</b>: ${esc(w.status || `${w.findings}; inject objectives ${w.objectives}`)}</li>`;
   }).join('');
-  return `<h4>Findings (${fs.length}) <small class="ex-mark">${esc(TRAINING_MARK)}</small></h4>`
+  return `<h4>Findings (${fs.length}) <small class="ex-mark">${esc(TRAINING_MARK)}</small></h4>` + regraded
     + (fs.length ? `<div class="find-list">${items}</div>` : '<p class="note">None: nothing in this record is outside the limits.</p>')
     + `<h4>By competency</h4><ul class="find-comp">${comp}</ul>`
     + '<p class="note">Counts from the findings and the inject grading only; no score. Evidence: ids of timeline events (E), clearances (C), injects (I) and STCA alerts (S) in the record.</p>';
 }
 function debriefTimeline(d) {
   if (!d.timeline || !d.timeline.length) return '';
-  return `<h4>Timeline</h4><div class="deb-tl">${d.timeline.map(e => `<div class="${e.cls}"><b>${fmtT(e.t)}</b>${e.id ? `<span class="eid">${e.id}</span>` : ''} ${esc(e.text)}</div>`).join('')}</div>`;
+  return `<h4>Timeline</h4><div class="deb-tl">${d.timeline.map(e => `<div class="${e.cls}"${e.id ? ` data-ref="${esc(e.id)}"` : ''}><b>${fmtT(e.t)}</b>${e.id ? `<span class="eid">${e.id}</span>` : ''} ${esc(e.text)}</div>`).join('')}</div>`;
 }
 const statHtml = i => `<div class="stat"><div class="k">${esc(i[0])}</div><div class="v" style="color:${i[2] === 'a' ? 'var(--alert)' : i[2] === 'w' ? 'var(--warn)' : 'var(--text)'}">${esc(String(i[1]))}</div></div>`;
 // the count is the trainee's actions; the traffic assumed at the start (system entries) is listed, marked
@@ -809,8 +819,8 @@ function debriefClearances(list) {
   if (!list || !list.length) return '';
   const own = list.filter(byTrainee).length, sys = list.length - own;
   return `<h4>Clearances (${own})${sys ? ` · ${sys} assumed at the start` : ''}</h4><div class="deb-tl">${list.map(c => byTrainee(c)
-    ? `<div class="${c.result === 'ok' ? '' : 'w'}"><b>${fmtT(c.t)}</b>${c.id ? `<span class="eid">${c.id}</span>` : ''} ${esc(c.cs)} ${esc(c.text)}${c.result === 'ok' ? '' : ` <span class="clr-r">(${esc(c.result)})</span>`}</div>`
-    : `<div class="sys"><b>${fmtT(c.t)}</b>${c.id ? `<span class="eid">${c.id}</span>` : ''} ${esc(c.cs)} ${esc(c.text)} <span class="clr-r">(in the sector at the start; not a controller action)</span></div>`).join('')}</div>`;
+    ? `<div class="${c.result === 'ok' ? '' : 'w'}"${c.id ? ` data-ref="${esc(c.id)}"` : ''}><b>${fmtT(c.t)}</b>${c.id ? `<span class="eid">${c.id}</span>` : ''} ${esc(c.cs)} ${esc(c.text)}${c.result === 'ok' ? '' : ` <span class="clr-r">(${esc(c.result)})</span>`}</div>`
+    : `<div class="sys"${c.id ? ` data-ref="${esc(c.id)}"` : ''}><b>${fmtT(c.t)}</b>${c.id ? `<span class="eid">${c.id}</span>` : ''} ${esc(c.cs)} ${esc(c.text)} <span class="clr-r">(in the sector at the start; not a controller action)</span></div>`).join('')}</div>`;
 }
 /** The debrief of the session that just ended, or of a saved record (Replay instead of Run again). */
 function showDebrief(rec = null) {
@@ -832,7 +842,143 @@ function showDebrief(rec = null) {
   $('debReplay').hidden = !rec;
   $('debExport').hidden = $('debPdf').hidden = $('debPdfProgressBox').hidden = $('debRemarksBox').hidden = !rec && !ui.lastRecord;
   $('debRemarks').value = (rec || ui.lastRecord || { remarks: '' }).remarks;
+  ai.editing = null;
+  renderAi();
   $('debrief').hidden = false;
+}
+
+/* ---------- AI debrief draft (src/debrief-core.js, the same agent as the command line) ---------- */
+// The AI drafts, the findings decide, the instructor approves. The key is the instructor's own, in
+// aiKeys (src/ai-key.js): memory for this tab, or this device when remembered; nothing else holds it.
+// the trainee window gets no storage either: a key remembered on this device is never read there
+const aiKeys = keyStore(ROLE === 'trainee' ? null : (() => { try { return globalThis.localStorage; } catch { return null; } })());
+const ai = { running: null, editing: null, model: DEBRIEF.model };
+const aiRecord = () => ui.viewRecord || ui.lastRecord;
+const modelLabel = m => (MODELS[m] ? MODELS[m].label : m);
+const usd = x => `US$${Number(x).toFixed(4)}`;
+// a salt for this draft only: the pseudonym is needed in the request, not afterwards
+const draftSalt = () => [...crypto.getRandomValues(new Uint8Array(32))].map(b => b.toString(16).padStart(2, '0')).join('');
+
+function renderAi() {
+  const box = $('debAi'), rec = aiRecord(), card = $('debCard');
+  if (ROLE === 'trainee' || !rec) { box.hidden = true; card.classList.remove('wide'); return; }
+  box.hidden = false;
+  const review = rec.aiDebrief, key = aiKeys.get();
+  card.classList.toggle('wide', Boolean(review && review.ok));
+  const settings = `<button class="btn" data-act="key">${key ? 'AI settings' : 'Add API key'}</button>`;
+  if (ai.running && ai.running.rec === rec) { box.innerHTML = `<h4>AI debrief draft</h4><p class="ai-line" aria-live="polite">Drafting with ${esc(modelLabel(ai.running.model))}: request ${ai.running.turn}…</p>`; return; }
+  if (review && review.ok) { box.innerHTML = aiReviewHtml(rec, review); return; }
+  const failed = review && !review.ok ? `<p class="ai-line"><b>No draft</b>: it did not pass the checks, so nothing is shown. ${esc(aiRunLine(review))}</p><ul class="ai-why">${review.validator.errors.map(e => `<li>${esc(e)}</li>`).join('')}</ul>` : '';
+  if (!key) {
+    box.innerHTML = `<h4>AI debrief draft</h4>${failed}<p class="ai-line">Claude can draft a debrief of these findings for you to review. Add your Anthropic API key to draft one: it stays in this tab unless you choose to remember it.</p><div class="ai-row">${settings}</div>`;
+    return;
+  }
+  const idle = idleReason(upgradeRecord(rec));
+  if (idle) { box.innerHTML = `<h4>AI debrief draft</h4>${failed}<p class="ai-line" id="aiIdle">${esc(idle)}</p><div class="ai-row">${settings}</div>`; return; }
+  const opts = Object.entries(MODELS).map(([m, x]) => `<option value="${esc(m)}"${m === ai.model ? ' selected' : ''}>${esc(x.label)}${m === DEBRIEF.model ? ' (default)' : ''}</option>`).join('');
+  box.innerHTML = `<h4>AI debrief draft</h4>${failed}`
+    + `<p class="ai-line" id="aiNotice">Sends the findings, events, clearances and a pseudonymous trainee ID to Anthropic (${esc(modelLabel(ai.model))}). No names, remarks or snapshots.</p>`
+    + `<div class="ai-row"><label class="check" for="aiModel">Model</label><select id="aiModel">${opts}</select><button class="btn primary" data-act="draft">${failed ? 'Draft again' : 'Draft AI debrief'}</button>${settings}</div>`;
+}
+const aiRunLine = r => `${modelLabel(r.model)} · ${r.requests} request${r.requests === 1 ? '' : 's'} · retry: ${r.retry ? 'yes' : 'no'} · ${usd(r.cost)} estimated`;
+
+function aiReviewHtml(rec, review) {
+  const c = reviewCounts(review);
+  const state = c.pending ? `${c.pending} pending` : 'review finished';
+  const items = review.items.map(it => {
+    const editing = ai.editing === it.id;
+    const chip = `<span class="ai-chip ${it.status}">${it.status === 'edited' ? 'edited by instructor' : it.status}</span>`;
+    const ev = it.evidence.length ? `<div class="ai-ev" aria-label="Evidence">${it.evidence.map(id => `<button data-ev="${esc(id)}" title="Show ${esc(id)}">${esc(id)}</button>`).join('')}</div>` : '';
+    const body = editing ? `<textarea data-edit="${esc(it.id)}" aria-label="Edit ${esc(itemLabel(it))}">${esc(it.text)}</textarea>` : `<div class="ai-text">${esc(it.text)}</div>`;
+    const acts = editing ? `<button class="btn primary" data-act="save" data-item="${esc(it.id)}">Save</button><button class="btn" data-act="cancel">Cancel</button>`
+      : it.status === 'pending' ? `<button class="btn primary" data-act="accept" data-item="${esc(it.id)}">Accept</button><button class="btn" data-act="edit" data-item="${esc(it.id)}">Edit</button><button class="btn" data-act="delete" data-item="${esc(it.id)}">Delete</button>`
+        : `<button class="btn" data-act="edit" data-item="${esc(it.id)}">Edit</button><button class="btn" data-act="undo" data-item="${esc(it.id)}">Undo</button>`;
+    return `<div class="ai-item" data-item="${esc(it.id)}" data-status="${it.status}"><div class="ai-h"><b>${esc(itemLabel(it))}</b>${it.competency ? `<span class="find-c">${esc(it.competency)}</span>` : ''}${chip}</div>${body}${ev}<div class="ai-acts">${acts}</div></div>`;
+  }).join('');
+  return `<h4>AI-drafted debrief: for your review</h4>`
+    + `<p class="ai-line">${esc(aiRunLine(review))} · ${esc(fmtDate(review.date))}. The findings decide; accept, edit or delete each item. Only accepted and edited items are used.</p>`
+    + `<p class="ai-line" id="aiCounts"><b>${esc(state)}</b> · ${c.accepted} accepted · ${c.edited} edited · ${c.deleted} deleted</p>`
+    + `<figure class="ai-snap" id="aiSnap" hidden></figure>${items}`;
+}
+
+async function aiDraft() {
+  const rec = aiRecord(), key = aiKeys.get();
+  if (!rec || !key || ai.running) return;
+  const model = ai.model;
+  ai.running = { rec, model, turn: 1 }; renderAi();
+  let r, errors = null;
+  try {
+    r = await runDebrief({
+      client: browserClient({ key }), record: upgradeRecord(rec), pseudonym: pseudonymOf(rec.trainee, draftSalt()),
+      config: { ...DEBRIEF, model, price: MODELS[model].price },
+      log: m => { if (/^tool /.test(m) && ai.running) { ai.running.turn++; if (aiRecord() === rec) renderAi(); } }
+    });
+    if (r.error) errors = [apiErrorText(r.error, model)];
+  } catch (e) {
+    r = { ok: false, errors: [e.message], turns: 0, attempts: 0, usage: {}, cost: 0 };
+  }
+  ai.running = null;
+  if (r.idle) { toast(r.errors[0]); renderAi(); return; }
+  rec.aiDebrief = reviewFromRun(r, { model, date: new Date().toISOString(), errors });
+  toast(r.ok ? `AI draft ready: ${rec.aiDebrief.items.length} items to review.` : 'No AI draft: see the reasons in the debrief.');
+  await aiSave(rec);
+  if (aiRecord() === rec) renderAi();
+}
+async function aiSave(rec) {
+  try { await (await recordsReady).put(rec); } catch (e) { toast(`AI review not saved: ${e.message}`); }
+}
+function aiDecide(id, action, text) {
+  const rec = aiRecord(); if (!rec || !rec.aiDebrief) return;
+  try { rec.aiDebrief = decide(rec.aiDebrief, id, action, { text }); } catch (e) { toast(e.message); return; }
+  ai.editing = null;
+  aiSave(rec); renderAi();
+}
+/** An evidence id clicked in the draft: its line in the findings, timeline, clearances or injects, highlighted; the nearest radar snapshot. */
+function aiShowEvidence(id) {
+  const rec = aiRecord(); if (!rec) return;
+  const t = evidenceTarget(upgradeRecord(rec), id), el = t && $('debrief').querySelector(`.deb-main [data-ref="${t.id}"]`);
+  for (const x of $('debrief').querySelectorAll('[data-ref].hl')) x.classList.remove('hl');
+  if (el) { el.classList.add('hl'); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(() => el.classList.remove('hl'), 4000); }
+  else toast(`${id} is not shown in this debrief.`);
+  const snap = nearestSnapshot(rec, id), fig = $('aiSnap');
+  if (!fig) return;
+  fig.hidden = !snap;
+  fig.innerHTML = snap ? `<img src="${snap.image}" alt="Radar at ${fmtT(snap.t)}"><figcaption>Radar at ${fmtT(snap.t)} · ${esc(snap.label)} (nearest snapshot to ${esc(id)})</figcaption>` : '';
+}
+function aiClick(e) {
+  const ev = e.target.closest('[data-ev]'); if (ev) { aiShowEvidence(ev.dataset.ev); return; }
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const act = b.dataset.act, id = b.dataset.item;
+  if (act === 'key') openKeyDialog();
+  else if (act === 'draft') aiDraft();
+  else if (act === 'edit') { ai.editing = id; renderAi(); const ta = $('debAi').querySelector('textarea'); if (ta) ta.focus(); }
+  else if (act === 'cancel') { ai.editing = null; renderAi(); }
+  else if (act === 'save') aiDecide(id, 'edit', $('debAi').querySelector(`textarea[data-edit="${id}"]`).value);
+  else aiDecide(id, act);
+}
+function openKeyDialog() {
+  const key = aiKeys.get();
+  $('aiKeyInput').value = '';
+  $('aiKeyRemember').checked = aiKeys.remembered();
+  $('aiKeyWarn').hidden = !$('aiKeyRemember').checked;
+  $('aiKeyState').textContent = key ? `A key is set${aiKeys.remembered() ? ' and remembered on this device' : ' for this tab'}. Paste a new one to replace it.` : 'No key is set.';
+  $('aiKeyForget').hidden = !key;
+  $('aiKeyDlg').hidden = false;
+  $('aiKeyInput').focus();
+}
+function initAi() {
+  $('debAi').onclick = aiClick;
+  $('debAi').onchange = e => { if (e.target.id === 'aiModel') { ai.model = e.target.value; renderAi(); } };
+  $('aiKeyRemember').onchange = () => { $('aiKeyWarn').hidden = !$('aiKeyRemember').checked; };
+  $('aiKeySave').onclick = () => {
+    const typed = $('aiKeyInput').value, key = typed.trim() ? typed : aiKeys.get();
+    const r = aiKeys.set(key, { remember: $('aiKeyRemember').checked });
+    $('aiKeyInput').value = '';
+    $('aiKeyState').textContent = r.msg;
+    if (r.ok) { $('aiKeyDlg').hidden = true; toast(r.msg); renderAi(); }
+  };
+  $('aiKeyForget').onclick = () => { aiKeys.forget(); $('aiKeyDlg').hidden = true; toast('Key forgotten: removed from this tab and this device.'); renderAi(); };
+  $('aiKeyClose').onclick = () => { $('aiKeyInput').value = ''; $('aiKeyDlg').hidden = true; };
 }
 
 /* ---------- input ---------- */
@@ -1007,6 +1153,7 @@ function bindInput() {
   $('debRemarks').oninput = remarksChanged;
   $('debExport').onclick = () => { const rec = ui.viewRecord || ui.lastRecord; if (rec) { download(rec, recordFileName(rec)); toast(`Exported ${recordFileName(rec)}`); } };
   $('histList').onclick = historyClick;
+  if (ROLE !== 'trainee') initAi();
   if (voice) initVoice();
   $('histSeg').onclick = e => { const b = e.target.closest('button'); if (b) setHistView(b.dataset.v); };
   $('progTrainee').onchange = () => { ui.progKey = $('progTrainee').value; $('suggestBox').hidden = true; ui.suggest = null; renderHistory(); };
