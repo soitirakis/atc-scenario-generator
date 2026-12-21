@@ -13,7 +13,9 @@
 // (scripts/debrief-lib.mjs). The trainee's pseudonym uses DEBRIEF_SALT, or a random salt kept in
 // .debrief-salt (created on first run, gitignored). See README "AI debrief (optional)".
 // Every run ends with one line on stderr: model, retry, tokens and the estimated cost. A session with
-// no controller input stops first (exit 3), before anything is sent.
+// no controller input stops first (exit 3), before anything is sent. A record graded by an older engine
+// is re-graded with the current rules where it allows (src/regrade.js): the output's grading says which
+// results were judged again and which could not be checked, and stderr says so before the run.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -31,8 +33,8 @@ if (!file) fail('Usage: npm run debrief -- <session-record.json> [--out <debrief
 // the app's modules import JSON data, which plain Node does not load: Vite loads them, as in the tests
 const vite = await createServer({ root, configFile: false, logLevel: 'silent', appType: 'custom', server: { middlewareMode: true, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true } });
 try {
-  const [{ validateRecord }, { loadCountry }, { COUNTRIES }, lib, { debriefContext, DEBRIEF_TOOLS }] = await Promise.all(
-    ['/src/records.js', '/src/country.js', '/data/countries.js', '/scripts/debrief-lib.mjs', '/src/debrief-tools.js'].map(m => vite.ssrLoadModule(m)));
+  const [{ validateRecord }, { loadCountry }, { COUNTRIES }, lib, { debriefContext, DEBRIEF_TOOLS }, { regradeRecord, gradingNote }] = await Promise.all(
+    ['/src/records.js', '/src/country.js', '/data/countries.js', '/scripts/debrief-lib.mjs', '/src/debrief-tools.js', '/src/regrade.js'].map(m => vite.ssrLoadModule(m)));
 
   let j;
   try { j = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { fail(`${file}: not a JSON file (${e.message}).`); }
@@ -47,6 +49,9 @@ try {
   try { salt = lib.debriefSalt({ file: path.join(root, lib.SALT_FILE) }); } catch (e) { fail(e.message); }
   if (salt.source === 'created') console.error(`Created ${lib.SALT_FILE} with a random salt for trainee ids. Keep it: the same trainee gets the same id only with the same salt.`);
   const record = v.record, pseudonym = lib.pseudonymOf(record.trainee, salt.salt), model = lib.DEBRIEF.model;
+  // for the instructor: results judged again with the current rules, and the ones from an older engine
+  const grading = gradingNote(regradeRecord(record));
+  for (const line of lib.gradingLines(grading)) console.error(line);
 
   if (dry) {
     const ctx = debriefContext(record, { pseudonym });
@@ -63,7 +68,7 @@ try {
     }
     const paths = lib.outputPaths(file, outFile);
     if (r.ok) {
-      const json = JSON.stringify({ trainee: pseudonym, record: record.id, model, retry: r.attempts > 1, note: 'Draft by Claude for the instructor. Training aid, not an official assessment.', ...r.debrief }, null, 2) + '\n';
+      const json = JSON.stringify({ trainee: pseudonym, record: record.id, model, retry: r.attempts > 1, note: 'Draft by Claude for the instructor. Training aid, not an official assessment.', ...(grading.regraded.length || grading.older_engine.length ? { grading } : {}), ...r.debrief }, null, 2) + '\n';
       if (paths.out) { fs.writeFileSync(paths.out, json); console.error(`Wrote ${paths.out}.`); } else process.stdout.write(json);
     } else {
       console.error(`No debrief: ${r.errors.join(' ')}`);

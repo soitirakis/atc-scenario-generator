@@ -6,6 +6,7 @@
 // objective and the criteria (typed by the instructor) is searched for a name, as a whole word.
 import { GRADING, TYPES, TARGETING, START_ASSUME } from './sim.js';
 import { upgradeRecord, byTrainee } from './records.js';
+import { regradeRecord, gradingNote } from './regrade.js';
 import { findingsOf, competencySummary, alertResponses } from './findings.js';
 import { fmtT } from './geo.js';
 
@@ -55,8 +56,15 @@ export function freeText(text, names, pseudonym) {
  * run(name, input) for the tools, and what validateDebrief needs (ids, findingIds, findingCompetency,
  * names). `pseudonym`: the trainee's id in everything sent (scripts/debrief-lib.mjs pseudonymOf).
  */
-export function debriefContext(record, { pseudonym }) {
-  const r = upgradeRecord(record), findings = findingsOf(r);
+// The record is read re-graded with the current rules where it allows (src/regrade.js): the findings,
+// the overview and get_grading use the current results, and say which were re-graded and which come from
+// the older engine that saved the record. regrade: false reads the stored results (the eval, for runs
+// made before re-grading, so their scores stay comparable).
+export function debriefContext(record, { pseudonym, regrade = true }) {
+  const g = regradeRecord(record), r = regrade ? g.record : upgradeRecord(record);
+  const findings = findingsOf(r), note = regrade ? gradingNote(g) : null;
+  const regradedOf = id => (regrade ? g.regraded.find(x => x.id === id) : null), olderOf = id => (regrade ? g.olderEngine.find(x => x.id === id) : null);
+  const olderText = id => note.older_engine.find(t => t.startsWith(`${id} `)), regradedText = id => note.regraded.find(t => t.startsWith(`${id} `));
   // longest first, so "Ana Pop" goes before a shorter name inside it
   const names = [r.trainee, r.instructor].map(n => String(n || '').trim().replace(/\s+/g, ' ')).filter(Boolean).sort((a, b) => b.length - a.length);
   const criteria = r.scenario.criteria.map(c => freeText(c, names, pseudonym));
@@ -74,7 +82,9 @@ export function debriefContext(record, { pseudonym }) {
     if (x) handedOff.set(i.id, { cs: i.target, transferred: at(x.t), fired: at(i.firedAt) });
   }
   const afterTransfer = id => { const h = handedOff.get(id); return h ? { after_transfer: `${h.cs} was transferred at ${h.transferred}, before this inject fired at ${h.fired}: it was no longer the trainee's aircraft` } : {}; };
-  const finding = f => ({ id: f.id, time: at(f.t), type: f.type, label: f.label, aircraft: f.aircraft, measured: f.measured, limit: f.limit, competency: f.competency, text: f.text, rests_on: f.refs, ...afterTransfer(f.refs.find(id => /^I\d/.test(id))) });
+  const injectOf = f => f.refs.find(id => /^I\d/.test(id));
+  const engine = id => (id && olderOf(id) ? { older_engine: olderText(id) } : id && regradedOf(id) ? { regraded: regradedText(id) } : {});
+  const finding = f => ({ id: f.id, time: at(f.t), type: f.type, label: f.label, aircraft: f.aircraft, measured: f.measured, limit: f.limit, competency: f.competency, text: f.text, rests_on: f.refs, ...afterTransfer(injectOf(f)), ...engine(injectOf(f)) });
   const event = e => ({ id: e.id, time: at(e.t), t: e.t, text: e.text, kind: e.cls === 'a' ? 'alert' : e.cls === 'w' ? 'warning' : e.cls === 'ok' ? 'met' : 'info' });
   const clearance = c => ({ id: c.id, time: at(c.t), callsign: c.cs, text: c.text, result: c.result, ...(byTrainee(c) ? {} : { by: 'system: traffic in the sector when the session started, assumed then; not a trainee action' }) });
   // as seen from cs. The response time counts from response_counted_from: the later of the alert's start
@@ -119,6 +129,7 @@ export function debriefContext(record, { pseudonym }) {
     objective: objective ?? '(left out: may hold names)', criteria: criteria.filter(c => c !== null),
     ...(objective === null || criteria.includes(null) ? { left_out: 'Parts of the objective or criteria were left out: they may hold names.' } : {}),
     statistics: r.stats,
+    ...(note && (note.regraded.length || note.older_engine.length) ? { grading: { ...note, how: 'regraded: results the record allowed to judge again with the current rules; they replace the stored ones, and the findings use them. older_engine: results kept as the engine that saved the record graded them, which a later grading change may affect. The timeline events still show the stored results.' } } : {}),
     start_control: r.startControl === 'logged'
       ? 'logged: traffic in the sector when the session started was assumed then; the clearance log has "assumed at start" for each (a system entry, not a trainee action), so every aircraft\'s control state is known'
       : 'not logged (saved before version 5): which aircraft were assumed at the start is not in the record; get_aircraft infers it and says so',
@@ -151,7 +162,8 @@ export function debriefContext(record, { pseudonym }) {
       const i = r.injects.find(x => x.id === inject);
       if (!i) return { error: `No inject ${inject}; the injects are ${r.injects.map(x => x.id).join(', ') || 'none'}.` };
       const about = r.timeline.filter(e => e.text.startsWith(`${i.label}${i.target ? ` · ${i.target}` : ''}`) || e.text.startsWith(`${i.label}:`));
-      return { id: i.id, type: i.type, label: i.label, minute: i.min, fired: at(i.firedAt), status: i.status, acts_on: i.target, ...afterTransfer(i.id), objective: GRADING[i.type].text, result: i.result, events: about.map(event) };
+      const re = regradedOf(i.id);
+      return { id: i.id, type: i.type, label: i.label, minute: i.min, fired: at(i.firedAt), status: i.status, acts_on: i.target, ...afterTransfer(i.id), objective: GRADING[i.type].text, result: i.result, ...(re ? { stored_result: re.stored, regraded: regradedText(i.id) } : {}), ...(olderOf(i.id) ? { older_engine: olderText(i.id) } : {}), events: about.map(event) };
     }
   };
 

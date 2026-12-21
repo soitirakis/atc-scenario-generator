@@ -83,7 +83,11 @@ describe('building a session record', () => {
   it('a version 4 record opens with startControl "not logged" and no entry invented', () => {
     const v4 = v4Of(copy()), v = validateRecord(v4, countries);
     expect(v.ok).toBe(true);
-    expect(v.record).toEqual({ ...v4, schemaVersion: 5, startControl: 'not logged' });
+    expect(v.record).toEqual({ ...v4, schemaVersion: 5, startControl: 'not logged', savedVersion: 4 });
+    // stored upgraded (Import keeps what validateRecord returns), it still says what it was saved as
+    expect(validateRecord(v.record, countries).record.savedVersion).toBe(4);
+    expect(validateRecord({ ...v.record, savedVersion: 5 }, countries).errors).toEqual(['savedVersion, when there, must be the version the record was saved as, 1 to 4.']);
+    expect(copy().savedVersion).toBeUndefined(); // a record saved now has none
     expect(v.record.clearances.every(byTrainee)).toBe(true);
   });
   it('records a radio failure and the routine actions', () => {

@@ -70,12 +70,13 @@ try {
         if (result.capped) stoppedByCap = true;
         console.error(`${result.idle ? 'stopped before any request (idle)' : result.ok ? 'accepted' : `not accepted: ${result.errors.join(' ')}`} · ${lib.runSummary(result)}`);
       }
-      records.push(ev.scoreRun({ name, record: v.record, expected, result }));
+      records.push(ev.scoreRun({ name, record: v.record, expected, result, regrade: true }));
     }
     reps.push({ records, totals: ev.totalsOf(records) });
   }
 
-  const run = ev.buildRun({ date: new Date().toISOString(), model, effort: config.effort, maxUsd, code, only, stoppedByCap, reps });
+  // the debrief reads every record re-graded with the current rules (src/regrade.js): scored the same way
+  const run = ev.buildRun({ date: new Date().toISOString(), model, effort: config.effort, maxUsd, code, only, stoppedByCap, regraded: true, reps });
   const out = path.join(root, 'eval');
   fs.mkdirSync(out, { recursive: true });
   const name = ev.reportName(run, n => fs.existsSync(path.join(out, `${n}.json`)));

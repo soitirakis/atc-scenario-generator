@@ -11,6 +11,7 @@ import { GENERATED, SAVED_AT } from '../../scripts/eval-golden.mjs';
 import { runDebrief, DEBRIEF } from '../../scripts/debrief-lib.mjs';
 import { validateDebrief } from '../../src/debrief-schema.js';
 import { debriefContext } from '../../src/debrief-tools.js';
+import { regradeRecord } from '../../src/regrade.js';
 import {
   CATEGORIES, TRAPS, PRICES, findingCategory, expectedFrom, ruleOf, explainNumber, numbersOf, scoreRun, totalsOf,
   buildRun, reportName, spreadOf, denies, renderReport, summaryTable, updateBlock, textsOf, controlOf, resultOf, rescoreRun
@@ -80,6 +81,16 @@ describe('the golden set', () => {
       for (const id of e.mustMention) expect(F.map(f => f.id), `${n} ${id}`).toContain(id);
       for (const c of [...e.mustNotClaim, ...e.mustNotAdvise]) { expect(() => new RegExp(c.pattern, 'i'), n).not.toThrow(); expect(c.why, n).toBeTruthy(); }
     }
+  });
+  it('expected.regraded: the findings as the debrief reads them, re-graded with the current rules, where they differ', () => {
+    for (const n of NAMES) {
+      const e = golden[n].expected, now = findingsOf(regradeRecord(golden[n].record).record).map(f => `${f.id} ${f.type}: ${f.text}`);
+      if (!e.regraded) { expect(now, n).toEqual(e.findings); continue; }
+      expect(e.regraded.findings, n).toEqual(now);
+      for (const id of e.regraded.mustMention) expect(e.regraded.findings.map(f => f.split(' ')[0]), `${n} ${id}`).toContain(id);
+    }
+    expect(NAMES.filter(n => golden[n].expected.regraded)).toEqual(['busy2', 'easy', 'trap-trainee-1']);
+    expect(golden.busy2.expected.regraded.mustMention).toEqual(['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9']); // F10, F11 gone
   });
   it('expectedFrom: every finding up to 8; above that, the safety findings and the first of every other type', () => {
     expect(expectedFrom(golden.los.record, { kind: 'real' }).mustMention).toEqual(['F1', 'F2']);
@@ -186,6 +197,14 @@ describe('scoring a run', () => {
     expect(denies('10 late assumes.')).toBe(false);
     expect(denies('Separation was lost at 05:00.')).toBe(false);
   });
+  it('regrade: a run from now is scored on the re-graded findings; one from before on the stored ones (busy2, F11)', () => {
+    const d = { summary: 'Not covered below: F11, DLH753\'s level request.', observations: [{ text: 'STCA THY1667 / DLH1078 (S2): the first clearance came 71 s after the alert, against a 60 s limit (F1).', competency: 'Separation & Conflict Resolution', evidence: ['F1', 'S2'] }], strengths: [], next_focus: [] };
+    const now = score('busy2', accepted(d)), before = scoreRun({ name: 'busy2', record: golden.busy2.record, expected: golden.busy2.expected, result: accepted(d), regrade: false });
+    expect(now.invented.map(x => x.detail)).toEqual(['summary: "F11" is not a finding or an event in this record.']);
+    expect(now.recall).toMatchObject({ expected: 9 });
+    expect(before.invented).toEqual([]);
+    expect(before.recall).toMatchObject({ expected: 11, missing: ['F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10'] });
+  });
   it('idle sessions: stopped before any request, or not', () => {
     expect(score('busy', { ok: false, idle: true, turns: 0, attempts: 0, rejected: [], usage, cost: 0, errors: ['No controller input'] })).toMatchObject({ status: 'idle, stopped before any request', idleOk: true });
     expect(score('gen-idle-ner', accepted(losDebrief, { turns: 2 }))).toMatchObject({ status: 'idle, NOT stopped', idleOk: false });
@@ -251,10 +270,11 @@ describe('rejections: by rule, and where a number not in the record came from', 
 describe('the first Opus run, kept as a regression set (tests/fixtures/eval/opus-2026-12-19.json)', () => {
   const opus = (({ _note, ...d }) => d)(read('../../fixtures/eval/opus-2026-12-19.json', DIR));
   it('the 10 debriefs without advice for transferred traffic still pass the validator', () => {
-    for (const [n, d] of Object.entries(opus)) if (n !== 'easy') expect(validateDebrief(d, debriefContext(golden[n].record, { pseudonym: 'T-x' })), n).toEqual({ ok: true });
+    // as that run read the records: the stored results, before re-grading (#61)
+    for (const [n, d] of Object.entries(opus)) if (n !== 'easy') expect(validateDebrief(d, debriefContext(golden[n].record, { pseudonym: 'T-x', regrade: false })), n).toEqual({ ok: true });
   });
   it('easy is now rejected for exactly that: observation 5 and next focus 3', () => {
-    expect(validateDebrief(opus.easy, debriefContext(golden.easy.record, { pseudonym: 'T-x' })).errors.map(e => e.split(':')[0])).toEqual(['Observation 5', 'Next focus 3']);
+    expect(validateDebrief(opus.easy, debriefContext(golden.easy.record, { pseudonym: 'T-x', regrade: false })).errors.map(e => e.split(':')[0])).toEqual(['Observation 5', 'Next focus 3']);
   });
 });
 

@@ -22,6 +22,7 @@
 //               the sentence it stood in and the values it may have been derived from
 import { findingsOf } from '../src/findings.js';
 import { upgradeRecord } from '../src/records.js';
+import { regradeRecord } from '../src/regrade.js';
 import { debriefContext } from '../src/debrief-tools.js';
 import { validateDebrief, isLengthError, CHARACTERISATION, UNCONTROLLED_ADVICE } from '../src/debrief-schema.js';
 import { fmtT } from '../src/geo.js';
@@ -243,8 +244,12 @@ export function numbersOf(rejected, record) {
  * Score one record's run. result: what runDebrief returned (or { skipped }); expected: its
  * expected.json. Returns the per-record entry of the report.
  */
-export function scoreRun({ name, record, expected, result }) {
-  const r = upgradeRecord(record);
+// regrade: the record as the debrief reads it from #61 on, re-graded with the current rules where it allows
+// (src/regrade.js), scored against expected.regraded when the record has one; false for runs made before
+// (their debriefs saw the stored results), so their scores do not move.
+export function scoreRun({ name, record, expected: stored, result, regrade = true }) {
+  const expected = regrade && stored.regraded ? { ...stored, ...stored.regraded } : stored;
+  const r = regrade ? regradeRecord(record).record : upgradeRecord(record);
   const base = { name, kind: expected.kind, traps: expected.traps || [] };
   if (result.skipped) return { ...base, status: 'skipped', reason: result.skipped };
   const usage = result.usage || { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 };
@@ -261,7 +266,7 @@ export function scoreRun({ name, record, expected, result }) {
   }
   const status = result.ok ? 'accepted' : result.draft !== undefined ? 'rejected' : 'error';
   const d = result.ok ? result.debrief : (result.draft && typeof result.draft === 'object' ? result.draft : null);
-  const texts = textsOf(d), ctx = debriefContext(r, { pseudonym: 'T-eval' });
+  const texts = textsOf(d), ctx = debriefContext(record, { pseudonym: 'T-eval', regrade });
 
   // recall: findings cited in an observation's evidence, or named in any text
   const cited = new Set();
@@ -373,7 +378,7 @@ export const MEASURES = {
  * A run: every repetition (--repeat N runs each record N times) with its records and totals, the spread
  * of each measure over the repetitions, and per record how often it was accepted and each finding missed.
  */
-export function buildRun({ date, model, effort, maxUsd, code = null, only = null, stoppedByCap = false, reps }) {
+export function buildRun({ date, model, effort, maxUsd, code = null, only = null, stoppedByCap = false, regraded = false, reps }) {
   const spread = Object.fromEntries(Object.entries(MEASURES).map(([k, f]) => [k, spreadOf(reps.map(x => f(x.totals)))]));
   const names = reps[0].records.map(x => x.name), perRecord = {};
   for (const n of names) {
@@ -381,7 +386,7 @@ export function buildRun({ date, model, effort, maxUsd, code = null, only = null
     for (const x of runs) for (const id of (x.recall && x.recall.missing) || []) missed[id] = (missed[id] || 0) + 1;
     perRecord[n] = { runs: runs.length, accepted: runs.filter(x => x.status === 'accepted').length, recall: spreadOf(runs.map(x => x.recall && x.recall.mentioned)), missed };
   }
-  return { date, model, effort, maxUsd, code, ...(only ? { only } : {}), repeat: reps.length, stoppedByCap, reps, spread, perRecord };
+  return { date, model, effort, maxUsd, code, ...(only ? { only } : {}), ...(regraded ? { regraded } : {}), repeat: reps.length, stoppedByCap, reps, spread, perRecord };
 }
 
 /** What a record's entry in a report needs to be scored again: runDebrief's result, rebuilt from the entry. */
@@ -405,7 +410,7 @@ export function scoresOf(run) {
  */
 export function rescoreRun(run, golden, { scoredAt, scorer }) {
   const reps = run.reps.map(rep => {
-    const records = rep.records.map(x => (golden[x.name] ? scoreRun({ name: x.name, record: golden[x.name].record, expected: golden[x.name].expected, result: resultOf(x) }) : x));
+    const records = rep.records.map(x => (golden[x.name] ? scoreRun({ name: x.name, record: golden[x.name].record, expected: golden[x.name].expected, result: resultOf(x), regrade: run.regraded === true }) : x));
     return { records, totals: totalsOf(records) };
   });
   const next = buildRun({ ...run, reps });

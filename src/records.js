@@ -70,10 +70,14 @@ export function buildRecord(sim, o) {
  * An older record as the current version. Version 1 gets no layer band, no snapshots and no remarks;
  * version 2 gets ids by position and an empty alert log (STCA alerts were not recorded); version 3 gets
  * clearableAt null on each alert (not recorded); version 4 gets startControl 'not logged' (the assumes at
- * the start were not in the clearance log; no entry is invented for them). Others are returned as they are.
+ * the start were not in the clearance log; no entry is invented for them). An upgraded record keeps the
+ * version it was saved as in savedVersion. Others are returned as they are.
  */
 export function upgradeRecord(j) {
   if (!j || j.kind !== KIND) return j;
+  // the version it was saved as stays with it (savedVersion), even once stored upgraded: it says which
+  // engine graded it (src/regrade.js)
+  if (isNum(j.schemaVersion) && j.schemaVersion < SCHEMA_VERSION && j.savedVersion === undefined) j = { ...j, savedVersion: j.schemaVersion };
   if (j.schemaVersion === 1) j = { ...j, schemaVersion: 2, sectorBand: null, snapshots: [], remarks: '' };
   if (j.schemaVersion === 2) {
     const ids = (list, p) => (Array.isArray(list) ? withIds(list, p) : list);
@@ -167,6 +171,7 @@ export function validateRecord(j, countries) {
     if (c.by === undefined && c.text === START_ASSUME) errors.push(`clearances ${k + 1}: "${START_ASSUME}" is a system entry (by: 'system').`);
   });
   if (!['logged', 'not logged'].includes(j.startControl)) errors.push("startControl must be 'logged' or 'not logged'.");
+  if (j.savedVersion !== undefined && !(Number.isInteger(j.savedVersion) && j.savedVersion >= 1 && j.savedVersion < SCHEMA_VERSION)) errors.push(`savedVersion, when there, must be the version the record was saved as, 1 to ${SCHEMA_VERSION - 1}.`);
   const num = v => v === null || isNum(v);
   if (!Array.isArray(j.alerts) || j.alerts.some(a => !a || !isStr(a.a) || !isStr(a.b) || !isNum(a.t) || ![a.predAt, a.losAt, a.end, a.minNM, a.minFt, a.clearableAt].every(num) || !isNum(a.vminFt) || typeof a.ours !== 'boolean')) errors.push('alerts must be a list of { id, a, b, t, predAt, losAt, end, minNM, minFt, vminFt, ours, clearableAt }.');
   // every id: its list's prefix and a number, used once in the record
