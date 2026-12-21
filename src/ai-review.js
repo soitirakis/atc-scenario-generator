@@ -152,6 +152,32 @@ export function evidenceTime(record, id) {
   return null;
 }
 
+/** The aircraft an evidence id concerns: a finding's, an alert's pair, a clearance's, an inject's target, the callsigns of an event. */
+export function aircraftOf(record, id) {
+  const cs = /\b[A-Z]{3}\d{1,4}[A-Z]{0,2}\b/g, find = list => (record[list] || []).find(x => x.id === id);
+  if (id[0] === 'F') { const f = findingsOf(record).find(x => x.id === id); return f ? [...f.aircraft] : []; }
+  if (id[0] === 'S') { const a = find('alerts'); return a ? [a.a, a.b] : []; }
+  if (id[0] === 'C') { const c = find('clearances'); return c ? [c.cs] : []; }
+  if (id[0] === 'I') { const i = find('injects'); return i && i.target ? String(i.target).split(' / ').filter(Boolean) : []; }
+  if (id[0] === 'E') { const e = find('timeline'); return e ? [...new Set(e.text.match(cs) || [])] : []; }
+  return [];
+}
+
+/** How far a snapshot may be from the clicked item and still be shown as that moment (s). */
+export const SNAPSHOT_SAME_MOMENT_S = 30;
+
+/**
+ * The radar picture for an evidence id: { at (the item's time), snap, dt (snapshot time minus at),
+ * sameMoment (within SNAPSHOT_SAME_MOMENT_S), aircraft } or null when the id has no time. snap is the
+ * nearest one within withinS seconds, or null.
+ */
+export function snapshotFor(record, id, withinS = 300) {
+  const at = evidenceTime(record, id);
+  if (at === null) return null;
+  const snap = nearestSnapshot(record, id, withinS);
+  return { at, snap, dt: snap ? snap.t - at : null, sameMoment: Boolean(snap) && Math.abs(snap.t - at) <= SNAPSHOT_SAME_MOMENT_S, aircraft: aircraftOf(record, id) };
+}
+
 /** The radar snapshot nearest the time of an evidence id, within withinS seconds, or null. */
 export function nearestSnapshot(record, id, withinS = 300) {
   const t = evidenceTime(record, id), snaps = record.snapshots || [];

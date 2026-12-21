@@ -27,9 +27,15 @@ export const KIND = 'atc-session-record';
 export const BUNDLE_KIND = 'atc-session-records';
 export const NAME_MAX = 60;
 export const REMARKS_MAX = 4000;
-/** Radar snapshots kept per session: one at each inject and each loss of separation, the first ones only. */
+/**
+ * Radar snapshots kept per session: one at each inject, each loss of separation and (version 6) each
+ * STCA alert on the trainee's traffic when it starts, the first ones only; at most SNAPSHOT_STCA of them
+ * STCA, so the alerts of a busy session do not crowd out the others. A version 6 snapshot may hold
+ * marks: where each aircraft was in the picture ({ cs, x, y } in its pixels), to mark one when enlarged.
+ */
 export const SNAPSHOT_MAX = 24;
-export const SNAPSHOT_KINDS = ['inject', 'los'];
+export const SNAPSHOT_STCA = 8;
+export const SNAPSHOT_KINDS = ['inject', 'los', 'stca'];
 /** Debrief statistics kept in a record (the ones the debrief shows). null where nothing was measured. */
 export const STAT_KEYS = ['losCount', 'losSec', 'minSep', 'reqs', 'reqAnswered', 'reqMissed', 'avgResponse', 'selfDev', 'tsaInf', 'emgAckT', 'lateAssume', 'lateXfer', 'wrongXfl', 'cmds', 'injectsFired', 'injectsTotal'];
 const NULLABLE = new Set(['minSep', 'avgResponse', 'emgAckT']);
@@ -46,7 +52,7 @@ const name = s => String(s || '').trim().replace(/\s+/g, ' ').slice(0, NAME_MAX)
  * The record of a session, from the Sim that ran it.
  * @param sim  a Sim with a loaded scenario (usually ended)
  * @param o    { country, trainee, instructor, savedAt (ISO, default now), id (default from savedAt and seed),
- *               snapshots ([{ t, kind, label, image (JPEG data URL), w, h }]), remarks }
+ *               snapshots ([{ t, kind, label, image (JPEG data URL), w, h, marks }]), remarks }
  */
 export function buildRecord(sim, o) {
   const scn = sim.scenario, d = sim.debrief(), savedAt = o.savedAt || new Date().toISOString();
@@ -67,7 +73,7 @@ export function buildRecord(sim, o) {
     aiDebrief: null,
     // an alert still open when the session ends gets end null
     alerts: withIds(sim.alerts.map(a => ({ a: a.a, b: a.b, t: a.t, predAt: a.predAt, losAt: a.losAt, end: a.end, minNM: r2(a.minNM), minFt: a.minFt === null ? null : Math.round(a.minFt), vminFt: a.vminFt, ours: a.ours, clearableAt: a.clearableAt })), ID_PREFIX.alerts),
-    snapshots: (o.snapshots || []).slice(0, SNAPSHOT_MAX).map(s => ({ t: s.t, kind: s.kind, label: s.label, image: s.image, w: s.w, h: s.h })),
+    snapshots: (o.snapshots || []).slice(0, SNAPSHOT_MAX).map(s => ({ t: s.t, kind: s.kind, label: s.label, image: s.image, w: s.w, h: s.h, ...(s.marks ? { marks: s.marks.map(m => ({ cs: m.cs, x: m.x, y: m.y })) } : {}) })),
     remarks: String(o.remarks || '').slice(0, REMARKS_MAX)
   };
 }
@@ -201,7 +207,9 @@ export function validateRecord(j, countries) {
   else j.snapshots.forEach((s, k) => {
     if (!s || !isNum(s.t) || !SNAPSHOT_KINDS.includes(s.kind) || !isStr(s.label) || !isNum(s.w) || !isNum(s.h) || s.w <= 0 || s.h <= 0 || !isStr(s.image) || !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(s.image))
       errors.push(`Snapshot ${k + 1} must be { t, kind: ${SNAPSHOT_KINDS.join(' | ')}, label, image: a JPEG data URL, w, h }.`);
+    else if (s.marks !== undefined && (!Array.isArray(s.marks) || !s.marks.every(m => m && isStr(m.cs) && isNum(m.x) && isNum(m.y) && Object.keys(m).length === 3))) errors.push(`Snapshot ${k + 1}: marks must be a list of { cs, x, y }.`);
   });
+  if (Array.isArray(j.snapshots) && j.snapshots.filter(s => s && s.kind === 'stca').length > SNAPSHOT_STCA) errors.push(`At most ${SNAPSHOT_STCA} snapshots are STCA alerts.`);
   return errors.length ? { ok: false, errors } : { ok: true, record: j };
 }
 

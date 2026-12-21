@@ -14,6 +14,11 @@ import * as lib from '../../scripts/debrief-lib.mjs';
 import { PRICES } from '../../scripts/eval-lib.mjs';
 import { keyStore, keyHint, KEY_ITEM } from '../../src/ai-key.js';
 import { browserClient, apiErrorText, API, ApiError } from '../../src/ai-transport.js';
+import { aircraftOf, snapshotFor, SNAPSHOT_SAME_MOMENT_S } from '../../src/ai-review.js';
+import { validateDebrief } from '../../src/debrief-schema.js';
+import { debriefContext } from '../../src/debrief-tools.js';
+import { ruleOf } from '../../scripts/eval-lib.mjs';
+import { SNAPSHOT_STCA } from '../../src/records.js';
 import { reviewFromRun, decide, reviewCounts, reviewStats, reviewLine, editsOf, wordDiff, idsIn, regradeBanner, upgradeReview, validatePreviousDrafts, itemLabel, evidenceTarget, evidenceTime, nearestSnapshot, validateAiDebrief } from '../../src/ai-review.js';
 import { regradeRecord, gradingNote } from '../../src/regrade.js';
 
@@ -36,6 +41,7 @@ const good = () => ({
 const message = (content, stop = 'end_turn') => ({ id: 'm', type: 'message', role: 'assistant', model: core.DEBRIEF.model, content, stop_reason: stop, usage: { input_tokens: 5000, output_tokens: 400, cache_read_input_tokens: 1000, cache_creation_input_tokens: 0 } });
 const reply = (body, status = 200, headers = {}) => ({ ok: status < 300, status, headers: { get: h => headers[h.toLowerCase()] ?? null }, json: async () => body });
 /** A fetch that answers with the queued replies in turn and keeps every call. */
+const findingsOfFixture = () => JSON.parse(debriefContext(fixture, { pseudonym: 'T-x', regrade: false }).run('list_findings', {}).content);
 const fetchOf = (...replies) => { const f = vi.fn(async () => { const r = replies.shift(); if (r instanceof Error) throw r; return r; }); return f; };
 
 describe('the shared core (src/debrief-core.js)', () => {
@@ -132,6 +138,21 @@ describe('the API transport in the browser (src/ai-transport.js)', () => {
     for (const name of [fixture.trainee, fixture.instructor].filter(Boolean)) expect(sent).not.toContain(name);
     expect(sent).not.toMatch(/data:image\//); // no snapshot
     expect(JSON.parse(f.mock.calls[0][1].body)).toMatchObject({ model: 'claude-opus-5-5', system: core.SYSTEM, output_config: { effort: 'medium' } });
+  });
+});
+
+describe('wording: flight levels change by a level change, a climb or a descent, never an "altitude change"', () => {
+  const ctx = debriefContext(fixture, { pseudonym: 'T-x' });
+  const withText = t => { const d = good(); d.observations[1].text = t; return validateDebrief(d, ctx); };
+  it('the prompt says so; the validator rejects the altitude wording; the eval counts it under its own rule', () => {
+    expect(core.SYSTEM).toContain('For flight levels write "level change", "climb" or "descend", never "altitude change".');
+    for (const t of ['THY2799 was assumed after an altitude change, 70 s after it was transferred, past the 60 s limit.', 'THY2799 changed altitude 70 s after it was transferred, past the 60 s limit.', 'The altitude clearance to THY2799 came 70 s after it was transferred, past the 60 s limit.']) {
+      const v = withText(t);
+      expect(v.ok, t).toBe(false);
+      expect(v.errors.filter(e => /never "altitude change"/.test(e)), t).toHaveLength(1);
+      expect(ruleOf(v.errors.find(e => /altitude/.test(e)))).toBe('wording');
+    }
+    expect(withText('THY2799 was assumed 70 s after it was transferred, past the 60 s limit; the level change came later.')).toEqual({ ok: true });
   });
 });
 
@@ -275,6 +296,17 @@ describe('the review (src/ai-review.js)', () => {
     expect(evidenceTime(fixture, 'E4')).toBe(fixture.timeline.find(e => e.id === 'E4').t);
     expect(evidenceTime(fixture, 'F99')).toBeNull();
   });
+  it('the picture for a clicked id: that moment within 30 s, otherwise only the nearest, said so; the aircraft to mark', () => {
+    const snaps = [{ t: 20, kind: 'stca', label: 'STCA a', image: 'x', w: 1, h: 1 }, { t: 180, kind: 'inject', label: 'CB cell and deviations · THY2799 fired', image: 'y', w: 1, h: 1 }];
+    const rec = { ...fixture, snapshots: snaps, timeline: [...fixture.timeline, { id: 'E90', t: 1, text: 'STCA ROT344 / UAE1839', cls: '' }, { id: 'E91', t: 60, text: 'x', cls: '' }, { id: 'E92', t: 900, text: 'x', cls: '' }] };
+    expect(SNAPSHOT_SAME_MOMENT_S).toBe(30);
+    expect(snapshotFor(rec, 'E90')).toMatchObject({ at: 1, dt: 19, sameMoment: true, aircraft: ['ROT344', 'UAE1839'], snap: { label: 'STCA a' } });
+    expect(snapshotFor(rec, 'E91')).toMatchObject({ at: 60, dt: -40, sameMoment: false, snap: { t: 20 } }); // 40 s away: the nearest, not that moment
+    expect(snapshotFor(rec, 'E92')).toMatchObject({ at: 900, snap: null, dt: null, sameMoment: false });
+    expect(snapshotFor(rec, 'X1')).toBeNull();
+    expect(['F1', 'S1', 'C4', 'I4', 'E1', 'E99'].map(id => aircraftOf(fixture, id))).toEqual([
+      findingsOfFixture()[0].aircraft, [fixture.alerts[0].a, fixture.alerts[0].b], [fixture.clearances.find(c => c.id === 'C4').cs], String(fixture.injects.find(i => i.id === 'I4').target).split(' / '), fixture.timeline[0].text.match(/\b[A-Z]{3}\d{1,4}[A-Z]{0,2}\b/g), []]);
+  });
   it('the nearest radar snapshot, within 5 minutes', () => {
     const rec = { ...fixture, snapshots: [{ t: 100, kind: 'inject', label: 'a', image: 'data:image/jpeg;base64,AA', w: 1, h: 1 }, { t: 700, kind: 'los', label: 'b', image: 'data:image/jpeg;base64,BB', w: 1, h: 1 }] };
     const at = t => ({ ...rec, timeline: [...rec.timeline, { id: 'E99', t, text: 'x', cls: '' }] });
@@ -339,6 +371,17 @@ describe('storage in the session record (version 6), and where the key never goe
     const r = readImport(JSON.parse(JSON.stringify(bundle([bad]))), countries);
     expect(r.records).toEqual([]);
     expect(r.errors).toEqual(['Record 1: aiDebrief: unknown field apiKey.']);
+  });
+  it('snapshots: an STCA kind, aircraft marks kept; at most SNAPSHOT_STCA STCA pictures; marks checked', () => {
+    const img = JSON.parse(read('tests/fixtures/session-record.json')).snapshots[0].image;
+    const snap = (t, kind, more = {}) => ({ t, kind, label: `${kind} ${t}`, image: img, w: 240, h: 150, ...more });
+    const built = JSON.parse(JSON.stringify(buildRecord(sim, { country: 'RO', trainee: '', snapshots: [snap(1, 'stca', { marks: [{ cs: 'ROT344', x: 10, y: 20 }] }), snap(30, 'inject')] })));
+    expect(built.snapshots.map(s => [s.kind, s.marks])).toEqual([['stca', [{ cs: 'ROT344', x: 10, y: 20 }]], ['inject', undefined]]);
+    expect(validateRecord(built, countries).ok).toBe(true);
+    expect(SNAPSHOT_STCA).toBe(8);
+    const many = { ...built, snapshots: Array.from({ length: 9 }, (_, k) => snap(k * 20, 'stca')) };
+    expect(validateRecord(many, countries).errors).toEqual(['At most 8 snapshots are STCA alerts.']);
+    expect(validateRecord({ ...built, snapshots: [snap(1, 'stca', { marks: [{ cs: 'X', x: 1 }] })] }, countries).errors).toEqual(['Snapshot 1: marks must be a list of { cs, x, y }.']);
   });
   it('the key is in none of: the record, an export, the PDF, the trainee snapshot, the logs', () => {
     const k = keyStore(null); k.set(KEY);

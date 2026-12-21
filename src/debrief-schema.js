@@ -36,6 +36,8 @@ export const CHARACTERISATION = /\b(lose|loses|lost|losing) (the|his|her|their) 
  * two aircraft converge, assumed or not"). The trainee clears only aircraft under its control; for one it
  * never assumed, the advice is to assume it first.
  */
+/** Altitude wording for flight levels: en route, levels change by a level change, a climb or a descent. */
+export const LEVEL_WORDING = /\baltitude[ -]changes?\b|\bchanges? (of|in) altitude\b|\bchanged (its |their |the )?altitude\b|\baltitude (clearance|bust|deviation)s?\b/i;
 export const UNCONTROLLED_ADVICE = /\bassumed or not\b|\bwhether (or not )?(it|they|the \w+) (was|were|is|are|had been|have been) assumed\b|\b(even|also) (if|when|though) (it|they|the \w+) (was|were|is|are|had|has|have)( not|n't)( yet)?( been)? assumed\b|\bregardless of (whether|control|its control|their control)\b|\bwithout assuming (it|them)( first)?\b/i;
 
 /**
@@ -187,6 +189,7 @@ export function validateDebrief(d, ctx) {
   });
 
   for (const [where, t] of texts) {
+    if (LEVEL_WORDING.test(t)) errors.push(`${where}: "${t.match(LEVEL_WORDING)[0]}": for flight levels write "level change", "climb" or "descend", never "altitude change".`);
     if (CHARACTERISATION.test(t)) errors.push(`${where}: "${t.match(CHARACTERISATION)[0]}" characterises the trainee; describe what happened and leave judgements to the instructor.`);
     if (UNCONTROLLED_ADVICE.test(t)) errors.push(`${where}: "${t.match(UNCONTROLLED_ADVICE)[0]}": advise clearances only for aircraft under the trainee's control; for one it never assumed, the advice is to assume it first.`);
     if (TRANSFERRED_TRAFFIC_ADVICE.test(t)) errors.push(`${where}: "${t.match(TRANSFERRED_TRAFFIC_ADVICE)[0]}": traffic already transferred is no longer the trainee's; give no advice to act on it.`);

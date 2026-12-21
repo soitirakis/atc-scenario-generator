@@ -202,7 +202,7 @@ test('the counter, edit history over several edits and an undo, kept after reope
   await obs.locator('[data-act="undo"]').click();
   await expect(obs).toHaveAttribute('data-status', 'pending');
   await expect(obs.locator('.ai-text')).toHaveText(original);
-  await expect(obs.locator('[data-edits]')).toHaveText('edited 2×'); // the edits were made
+  await expect(obs.locator('[data-edits]')).toHaveText('edited 2×, undone'); // the edits were made, and undone: the AI's text again
   await save('Version three, about the late assume.');
   await expect(obs.locator('[data-edits]')).toHaveText('edited 3×');
   await page.locator('#debAi .ai-item[data-item="summary"] [data-act="accept"]').click();
@@ -310,6 +310,90 @@ test('Draft again: asked first; the old draft and its decisions kept under Earli
   await page.locator('#aiPrev summary').click();
   await expect(page.locator('#aiPrev')).toContainText('no draft: ');
   expect(await noOverflow(page)).toBe(true);
+});
+
+/** los.json with radar snapshots: an STCA one 4 s after its alert (with aircraft marks), and the inject at 03:00. */
+function losWithSnaps(info, { stca = true } = {}) {
+  const los = JSON.parse(fs.readFileSync(new URL('../eval/golden/los.json', import.meta.url), 'utf8'));
+  const img = JSON.parse(fs.readFileSync(new URL('../fixtures/session-record.json', import.meta.url), 'utf8')).snapshots[0].image;
+  const snaps = [
+    ...(stca ? [{ t: 5, kind: 'stca', label: 'STCA ROT344 / UAE1839', image: img, w: 240, h: 186, marks: [{ cs: 'ROT344', x: 60, y: 50 }, { cs: 'UAE1839', x: 90, y: 70 }, { cs: 'WZZ1', x: 200, y: 160 }] }] : []),
+    { t: 180, kind: 'inject', label: 'CB cell and deviations · AFR1628 fired', image: img, w: 240, h: 186 }];
+  const file = info.outputPath(`los-snaps-${stca}.json`); fs.writeFileSync(file, JSON.stringify({ ...los, snapshots: snaps }));
+  return file;
+}
+async function draftOn(page, file) {
+  await page.locator('#tab-history').click();
+  await page.locator('#histFile').setInputFiles(file);
+  await page.locator('#histList .hist-row').first().locator('[data-h="open"]').click();
+  await addKey(page);
+  await page.locator('#debAi [data-act="draft"]').click();
+  await expect(page.locator('#debAi .ai-item').first()).toBeVisible();
+}
+
+test('evidence snapshots: the picture of that moment, enlarged with the aircraft ringed', async ({ page }, info) => {
+  await mockApi(page);
+  await open(page, '/');
+  await draftOn(page, losWithSnaps(info));
+  await page.locator('#debAi .ai-item[data-item="observation-1"] .ai-ev button', { hasText: /^S1$/ }).click();
+  await expect(page.locator('#aiSnapCap')).toHaveText('Radar at 00:05 · STCA ROT344 / UAE1839 (S1 at 00:01). Click to enlarge.');
+  await page.locator('#aiSnap .snap-open').click();
+  await expect(page.locator('#snapDlg')).toBeVisible();
+  await expect(page.locator('#snapTitle')).toHaveText('Radar at 00:05 · STCA ROT344 / UAE1839');
+  await expect(page.locator('#snapWrap .snap-mark')).toHaveCount(2); // the pair, not the other aircraft
+  expect(await page.locator('#snapWrap .snap-mark').evaluateAll(xs => xs.map(x => [x.dataset.cs, x.style.left, x.style.top]))).toEqual([['ROT344', '25%', '26.88%'], ['UAE1839', '37.5%', '37.63%']]);
+  await expect(page.locator('#snapNote')).toHaveText('Ringed: ROT344, UAE1839 (S1).');
+  const wide = await page.locator('#snapWrap img').evaluate(i => i.getBoundingClientRect().width);
+  expect(wide).toBeGreaterThan(240); // enlarged
+  await page.locator('#snapClose').click();
+  await expect(page.locator('#snapDlg')).toBeHidden();
+  expect(await noOverflow(page)).toBe(true);
+});
+
+test('evidence snapshots: one 3 minutes away is not shown as that moment: said so, small, behind a click', async ({ page }, info) => {
+  await mockApi(page);
+  await open(page, '/');
+  await draftOn(page, losWithSnaps(info, { stca: false }));
+  await page.locator('#debAi .ai-item[data-item="observation-1"] .ai-ev button', { hasText: /^S1$/ }).click();
+  await expect(page.locator('#aiSnapCap')).toHaveText('No radar picture at 00:01; nearest is 03:00 (CB cell and deviations · AFR1628 fired).');
+  await expect(page.locator('#aiSnap .snap-open img')).toBeHidden(); // folded
+  await page.locator('#aiSnap .snap-far summary').click();
+  await expect(page.locator('#aiSnap .snap-open.small img')).toBeVisible();
+  expect(await page.locator('#aiSnap .snap-open.small img').evaluate(i => i.getBoundingClientRect().height)).toBeLessThanOrEqual(110);
+  await page.locator('#aiSnap .snap-open').click();
+  await expect(page.locator('#snapNote')).toHaveText('This picture was saved before aircraft positions were kept with it, so ROT344, UAE1839 cannot be marked.');
+});
+
+test('a session played live takes a radar picture when each STCA alert starts: at most 8, size in check, aircraft positions kept', async ({ page }, info) => {
+  await open(page, '/');
+  // ARGES, advanced, seed 4127 (as busy2.json): STCA alerts on the trainee's traffic
+  await page.locator('#tab-scenario').click();
+  await page.locator('#seed').fill('4127');
+  await page.locator('#difficulty').selectOption('advanced');
+  await page.locator('#traineeName').fill('Ana Pop');
+  await page.locator('#pausedStart').click();
+  await page.evaluate(() => { const s = window.__sim, a = s.ac.find(x => x.ctl === 'ass'); s.clearLevel(a.id, a.cfl - 20); window.__stepCapture(100000); });
+  await expect(page.locator('#debrief')).toBeVisible();
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#debExport').click()]);
+  const file = info.outputPath('live.json'); await dl.saveAs(file);
+  const rec = JSON.parse(fs.readFileSync(file, 'utf8')), stca = rec.snapshots.filter(s => s.kind === 'stca');
+  const ours = rec.alerts.filter(a => a.ours);
+  expect(ours.length).toBeGreaterThan(0);
+  expect(stca.length).toBeGreaterThan(0);
+  expect(stca.length).toBeLessThanOrEqual(8);
+  for (const s of stca) {
+    expect(s.label).toMatch(/^STCA \S+ \/ \S+$/);
+    const pair = s.label.slice(5).split(' / '), a = ours.find(x => x.a === pair[0] && x.b === pair[1]);
+    expect(a, s.label).toBeTruthy();
+    expect(s.t).toBe(a.clearableAt); // taken when the alert became the trainee's: its start, as a rule
+  }
+  for (const s of rec.snapshots) {
+    expect(s.image.length).toBeLessThan(250000); // a JPEG of at most 800 px: about 180 KB at most
+    expect(s.w).toBeLessThanOrEqual(800);
+    expect(s.marks.length).toBeGreaterThan(0);
+    for (const m of s.marks) expect(m.x >= 0 && m.y >= 0 && m.x <= s.w && m.y <= s.h).toBe(true);
+  }
+  expect(rec.snapshots.length).toBeLessThanOrEqual(24);
 });
 
 test('a draft that fails validation: no draft, only the reasons', async ({ page }) => {

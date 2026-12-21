@@ -16,7 +16,7 @@ import { parseCommand, completeCallsign } from './cmdline.js';
 import { Renderer } from './render.js';
 import { Link, SimView, makeSnapshot, CHANNEL_NAME } from './link.js';
 import { tasToMach, machToCas } from './atmos.js';
-import { buildRecord, readImport, summary, debriefOf, bundle, recordFileName, pdfFileName, upgradeRecord, statRows, SNAPSHOT_MAX, byTrainee } from './records.js';
+import { buildRecord, readImport, summary, debriefOf, bundle, recordFileName, pdfFileName, upgradeRecord, statRows, SNAPSHOT_MAX, SNAPSHOT_STCA, byTrainee } from './records.js';
 import { buildDebriefPdf, buildBriefPdf, TRAINING_MARK } from './pdf.js';
 import { exerciseBrief, briefFileName, EXERCISE } from './exercise.js';
 import { findingsOf, competencySummary, quantity, summaryWords } from './findings.js';
@@ -27,7 +27,7 @@ import { regradeRecord, instructorNotes } from './regrade.js';
 import { DEBRIEF, MODELS, runDebrief, idleReason, pseudonymOf } from './debrief-core.js';
 import { keyStore } from './ai-key.js';
 import { browserClient, apiErrorText } from './ai-transport.js';
-import { reviewFromRun, decide, itemLabel, evidenceTarget, nearestSnapshot, reviewStats, reviewLine, editsOf, wordDiff, regradeBanner } from './ai-review.js';
+import { reviewFromRun, decide, itemLabel, evidenceTarget, snapshotFor, reviewStats, reviewLine, editsOf, wordDiff, regradeBanner } from './ai-review.js';
 import PERF from '../data/performance.json';
 
 const $ = id => document.getElementById(id);
@@ -48,7 +48,7 @@ let C = countryData(COUNTRIES.find(c => !c.planned).code);
 const link = ROLE === 'solo' ? null : new Link(new BroadcastChannel(CHANNEL_NAME), ROLE);
 const sim = ROLE === 'trainee' ? new SimView(link, countryData) : new Sim(C);
 const R = new Renderer($('scope'), sim);
-const ui = { lastRecord: null, viewRecord: null, snaps: [], tlSeen: 0, histView: 'sessions', progKey: null, pdfProgress: false, running: false, speed: 1, debriefShown: false, acBoxFor: null, acBoxSig: '', lastPanel: 0, toastT: 0, session: 0, lastPub: 0, editInj: null, ppFor: null, ppSig: '', ex: null };
+const ui = { lastRecord: null, viewRecord: null, snaps: [], tlSeen: 0, alertsSnapped: new Set(), histView: 'sessions', progKey: null, pdfProgress: false, running: false, speed: 1, debriefShown: false, acBoxFor: null, acBoxSig: '', lastPanel: 0, toastT: 0, session: 0, lastPub: 0, editInj: null, ppFor: null, ppSig: '', ex: null };
 // session records (src/records.js) in IndexedDB (src/store.js); the trainee window has no Sim, so it keeps none
 let records = null;
 const recordsReady = ROLE === 'trainee' ? Promise.resolve(null) : openRecords().then(s => { records = s; return s; });
@@ -58,6 +58,8 @@ window.__voice = voice;
 window.__sim = sim; // handy for e2e tests and console debugging
 window.__radar = R;
 window.__link = link;
+// e2e: step as the run loop does, with the radar snapshots it takes (captureEvents), n seconds
+window.__stepCapture = n => { for (let k = 0; k < n && !sim.ended; k++) { sim.step(); captureEvents(); } };
 
 /* ---------- session control ---------- */
 function readCfg() {
@@ -74,7 +76,7 @@ function applyScenario(scn) {
 }
 function startSession(scn = sim.scenario) {
   sim.load(scn);
-  ui.session++; ui.editInj = null; ui.lastRecord = null; ui.snaps = []; ui.tlSeen = 0;
+  ui.session++; ui.editInj = null; ui.lastRecord = null; ui.snaps = []; ui.tlSeen = 0; ui.alertsSnapped = new Set();
   ui.debriefShown = false; R.sel = null; ui.acBoxFor = -1; R.resetLabels();
   setRunning(false);
   $('pausedTag').hidden = false;
@@ -560,22 +562,37 @@ function histMessage(lines, error = false) {
   m.hidden = !lines.length; m.classList.toggle('err', error);
   m.innerHTML = lines.map(l => `<div>${esc(l)}</div>`).join('');
 }
+/** The radar as it is drawn now, at most 800 px wide as JPEG, with where each aircraft is in it (marks). */
+function snapshotNow(t, kind, label) {
+  const src = $('scope');
+  if (!src.width || !src.height) return;
+  R.draw();
+  const w = Math.min(800, src.width), h = Math.round((src.height * w) / src.width), c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  c.getContext('2d').drawImage(src, 0, 0, w, h);
+  const k = w / R.V.w, marks = [];
+  for (const a of sim.ac) {
+    const x = Math.round(R.sx([a.x, a.y]) * k), y = Math.round(R.sy([a.x, a.y]) * k);
+    if (x >= 0 && y >= 0 && x <= w && y <= h) marks.push({ cs: a.cs, x, y });
+  }
+  ui.snaps.push({ t, kind, label, image: c.toDataURL('image/jpeg', 0.72), w, h, marks });
+}
 /**
- * Radar snapshots for the record: at each inject and each loss of separation (timeline marks),
- * the radar as it is drawn, scaled to at most 800 px wide as JPEG. Called after every step.
+ * Radar snapshots for the record: at each inject and each loss of separation (timeline marks), and
+ * when each STCA alert on the trainee's traffic starts (at most SNAPSHOT_STCA, none within 10 s of
+ * another picture). Only reads the Sim. Called after every step.
  */
 function captureEvents() {
   if (ROLE === 'trainee' || !sim.timeline) return;
   for (; ui.tlSeen < sim.timeline.length; ui.tlSeen++) {
     const e = sim.timeline[ui.tlSeen], kind = /^Loss of separation /.test(e.text) ? 'los' : / fired(,|$)/.test(e.text) ? 'inject' : null;
-    if (!kind || ui.snaps.length >= SNAPSHOT_MAX) continue;
-    const src = $('scope');
-    if (!src.width || !src.height) continue;
-    R.draw();
-    const w = Math.min(800, src.width), h = Math.round((src.height * w) / src.width), c = document.createElement('canvas');
-    c.width = w; c.height = h;
-    c.getContext('2d').drawImage(src, 0, 0, w, h);
-    ui.snaps.push({ t: e.t, kind, label: e.text, image: c.toDataURL('image/jpeg', 0.72), w, h });
+    if (kind && ui.snaps.length < SNAPSHOT_MAX) snapshotNow(e.t, kind, e.text);
+  }
+  for (const a of sim.alerts || []) {
+    if (!a.ours || ui.alertsSnapped.has(a)) continue;
+    ui.alertsSnapped.add(a);
+    if (ui.snaps.length >= SNAPSHOT_MAX || ui.snaps.filter(s => s.kind === 'stca').length >= SNAPSHOT_STCA || ui.snaps.some(s => Math.abs(s.t - sim.t) <= 10)) continue;
+    snapshotNow(sim.t, 'stca', `STCA ${a.a} / ${a.b}`);
   }
 }
 /** At the end of a session: build its record, keep it for the debrief's Export, and save it. */
@@ -922,7 +939,7 @@ function aiReviewHtml(rec, review, key) {
   const st = reviewStats(review), banner = regradeBanner(regradeRecord(rec));
   const items = review.items.map(it => {
     const editing = ai.editing === it.id, open = ai.history.has(it.id), n = editsOf(it);
-    const chip = `<span class="ai-chip ${it.status}">${it.status === 'edited' ? 'edited by instructor' : it.status}</span>${n ? `<span class="ai-chip" data-edits="${n}">edited ${n}×</span>` : ''}`;
+    const chip = `<span class="ai-chip ${it.status}">${it.status === 'edited' ? 'edited by instructor' : it.status}</span>${n ? `<span class="ai-chip" data-edits="${n}">edited ${n}×${it.text === it.original ? ', undone' : ''}</span>` : ''}`;
     const ev = it.evidence.length ? `<div class="ai-ev" aria-label="Evidence">${it.evidence.map(id => `<button data-ev="${esc(id)}" title="Show ${esc(id)}">${esc(id)}</button>`).join('')}</div>` : '';
     const body = editing ? `<textarea data-edit="${esc(it.id)}" aria-label="Edit ${esc(itemLabel(it))}">${esc(it.text)}</textarea>` : `<div class="ai-text">${aiText(rec, it.text)}</div>`;
     const hist = (it.history || []).length ? `<button class="btn" data-act="history" data-item="${esc(it.id)}" aria-expanded="${open}">History</button>` : '';
@@ -982,19 +999,40 @@ function aiDecide(id, action, text) {
   ai.editing = null;
   aiSave(rec); renderAi();
 }
-/** An evidence id clicked in the draft: its line in the findings, timeline, clearances or injects, highlighted; the nearest radar snapshot. */
+/** An evidence id clicked in the draft: its line in the findings, timeline, clearances or injects, highlighted; the radar picture of that moment, or the nearest one said to be the nearest. */
 function aiShowEvidence(id) {
   const rec = aiRecord(); if (!rec) return;
-  const t = evidenceTarget(upgradeRecord(rec), id), el = t && $('debrief').querySelector(`.deb-main [data-ref="${t.id}"]`);
+  const up = upgradeRecord(rec), t = evidenceTarget(up, id), el = t && $('debrief').querySelector(`.deb-main [data-ref="${t.id}"]`);
   for (const x of $('debrief').querySelectorAll('[data-ref].hl')) x.classList.remove('hl');
   if (el) { el.classList.add('hl'); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(() => el.classList.remove('hl'), 4000); }
   else toast(`${id} is not shown in this debrief.`);
-  const snap = nearestSnapshot(rec, id), fig = $('aiSnap');
+  const fig = $('aiSnap');
   if (!fig) return;
-  fig.hidden = !snap;
-  fig.innerHTML = snap ? `<img src="${snap.image}" alt="Radar at ${fmtT(snap.t)}"><figcaption>Radar at ${fmtT(snap.t)} · ${esc(snap.label)} (nearest snapshot to ${esc(id)})</figcaption>` : '';
+  const p = snapshotFor(up, id);
+  fig.hidden = !p;
+  if (!p) { fig.innerHTML = ''; return; }
+  const k = p.snap ? (up.snapshots || []).indexOf(p.snap) : -1, cs = esc(p.aircraft.join(' '));
+  const img = (cls, alt) => `<button class="snap-open ${cls}" data-snap="${k}" data-cs="${cs}" data-for="${esc(id)}" title="Enlarge"><img src="${p.snap.image}" alt="${alt}"></button>`;
+  if (!p.snap) fig.innerHTML = `<figcaption id="aiSnapCap">No radar picture near ${fmtT(p.at)} (${esc(id)}).</figcaption>`;
+  else if (p.sameMoment) fig.innerHTML = img('', `Radar at ${fmtT(p.snap.t)}`) + `<figcaption id="aiSnapCap">Radar at ${fmtT(p.snap.t)} · ${esc(p.snap.label)} (${esc(id)} at ${fmtT(p.at)}). Click to enlarge.</figcaption>`;
+  else fig.innerHTML = `<figcaption id="aiSnapCap">No radar picture at ${fmtT(p.at)}; nearest is ${fmtT(p.snap.t)} (${esc(p.snap.label)}).</figcaption>`
+    + `<details class="snap-far"><summary>Show the ${fmtT(p.snap.t)} picture</summary>${img('small', `Radar at ${fmtT(p.snap.t)}, not at ${fmtT(p.at)}`)}</details>`;
+}
+/** A snapshot enlarged, with the aircraft of the clicked item ringed where the record knows where they were. */
+function openSnapshot(k, aircraft, id) {
+  const rec = aiRecord(), snap = rec && (upgradeRecord(rec).snapshots || [])[k];
+  if (!snap) return;
+  const marks = (snap.marks || []).filter(m => aircraft.includes(m.cs));
+  $('snapTitle').textContent = `Radar at ${fmtT(snap.t)} · ${snap.label}`;
+  // as large as fits: up to 1.6 times the picture, within the dialog's width and height
+  $('snapWrap').style.width = `min(100%, ${Math.round(snap.w * 1.6)}px, calc(74vh * ${(snap.w / snap.h).toFixed(4)}))`;
+  $('snapWrap').innerHTML = `<img src="${snap.image}" alt="Radar at ${fmtT(snap.t)}">` + marks.map(m => `<span class="snap-mark${m.x > snap.w * 0.7 ? ' left' : ''}" style="left:${(100 * m.x / snap.w).toFixed(2)}%;top:${(100 * m.y / snap.h).toFixed(2)}%" data-cs="${esc(m.cs)}"><b>${esc(m.cs)}</b></span>`).join('');
+  $('snapNote').textContent = !aircraft.length ? '' : marks.length ? `Ringed: ${marks.map(m => m.cs).join(', ')} (${id}).`
+    : snap.marks ? `${aircraft.join(', ')} (${id}) not in this picture.` : `This picture was saved before aircraft positions were kept with it, so ${aircraft.join(', ')} cannot be marked.`;
+  $('snapDlg').hidden = false;
 }
 function aiClick(e) {
+  const sn = e.target.closest('[data-snap]'); if (sn) { openSnapshot(Number(sn.dataset.snap), sn.dataset.cs ? sn.dataset.cs.split(' ') : [], sn.dataset.for); return; }
   const ev = e.target.closest('[data-ev]'); if (ev) { aiShowEvidence(ev.dataset.ev); return; }
   const b = e.target.closest('[data-act]'); if (!b) return;
   const act = b.dataset.act, id = b.dataset.item;
@@ -1021,6 +1059,8 @@ function openKeyDialog() {
 function initAi() {
   $('debAi').onclick = aiClick;
   $('debAi').onchange = e => { if (e.target.id === 'aiModel') { ai.model = e.target.value; renderAi(); } };
+  $('snapClose').onclick = () => { $('snapDlg').hidden = true; };
+  $('snapDlg').onclick = e => { if (e.target.id === 'snapDlg') $('snapDlg').hidden = true; };
   $('aiKeyRemember').onchange = () => { $('aiKeyWarn').hidden = !$('aiKeyRemember').checked; };
   $('aiKeySave').onclick = () => {
     const typed = $('aiKeyInput').value, key = typed.trim() ? typed : aiKeys.get();
