@@ -1,5 +1,5 @@
 {
- "schemaVersion": 4,
+ "schemaVersion": 5,
  "kind": "atc-session-record",
  "id": "2026-12-19T12:00:00.000Z-4127",
  "savedAt": "2026-12-19T12:00:00.000Z",
@@ -195,151 +195,232 @@
   {
    "id": "C1",
    "t": 0,
+   "cs": "ROT344",
+   "text": "assumed at start",
+   "result": "ok",
+   "by": "system"
+  },
+  {
+   "id": "C2",
+   "t": 0,
+   "cs": "UAE1839",
+   "text": "assumed at start",
+   "result": "ok",
+   "by": "system"
+  },
+  {
+   "id": "C3",
+   "t": 0,
+   "cs": "THY2536",
+   "text": "assumed at start",
+   "result": "ok",
+   "by": "system"
+  },
+  {
+   "id": "C4",
+   "t": 0,
+   "cs": "PGT1217",
+   "text": "assumed at start",
+   "result": "ok",
+   "by": "system"
+  },
+  {
+   "id": "C5",
+   "t": 0,
+   "cs": "WZZ986",
+   "text": "assumed at start",
+   "result": "ok",
+   "by": "system"
+  },
+  {
+   "id": "C6",
+   "t": 0,
+   "cs": "BAW1142",
+   "text": "assumed at start",
+   "result": "ok",
+   "by": "system"
+  },
+  {
+   "id": "C7",
+   "t": 0,
+   "cs": "AFR2332",
+   "text": "assumed at start",
+   "result": "ok",
+   "by": "system"
+  },
+  {
+   "id": "C8",
+   "t": 0,
+   "cs": "ROT667",
+   "text": "assumed at start",
+   "result": "ok",
+   "by": "system"
+  },
+  {
+   "id": "C9",
+   "t": 0,
+   "cs": "AUA50",
+   "text": "assumed at start",
+   "result": "ok",
+   "by": "system"
+  },
+  {
+   "id": "C10",
+   "t": 0,
+   "cs": "FDB2160",
+   "text": "assumed at start",
+   "result": "ok",
+   "by": "system"
+  },
+  {
+   "id": "C11",
+   "t": 0,
    "cs": "WZZ986",
    "text": "descend FL110",
    "result": "ok"
   },
   {
-   "id": "C2",
+   "id": "C12",
    "t": 0,
    "cs": "AFR2332",
    "text": "transfer at FL370",
    "result": "ok"
   },
   {
-   "id": "C3",
+   "id": "C13",
    "t": 5,
    "cs": "WZZ605",
    "text": "assume",
    "result": "ok"
   },
   {
-   "id": "C4",
+   "id": "C14",
    "t": 50,
    "cs": "BAW1142",
    "text": "climb FL370",
    "result": "ok"
   },
   {
-   "id": "C5",
+   "id": "C15",
    "t": 110,
    "cs": "ROT667",
    "text": "transfer at FL330",
    "result": "ok"
   },
   {
-   "id": "C6",
+   "id": "C16",
    "t": 125,
    "cs": "FDB2160",
    "text": "climb FL330",
    "result": "ok"
   },
   {
-   "id": "C7",
+   "id": "C17",
    "t": 250,
    "cs": "RYR1399",
    "text": "assume",
    "result": "ok"
   },
   {
-   "id": "C8",
+   "id": "C18",
    "t": 335,
    "cs": "WZZ986",
    "text": "transfer at FL110",
    "result": "ok"
   },
   {
-   "id": "C9",
+   "id": "C19",
    "t": 405,
    "cs": "BAW1142",
    "text": "transfer at FL370",
    "result": "ok"
   },
   {
-   "id": "C10",
+   "id": "C20",
    "t": 410,
    "cs": "PGT1217",
    "text": "descend FL350",
    "result": "ok"
   },
   {
-   "id": "C11",
+   "id": "C21",
    "t": 435,
    "cs": "FDB2160",
    "text": "transfer at FL330",
    "result": "ok"
   },
   {
-   "id": "C12",
+   "id": "C22",
    "t": 440,
    "cs": "ROT344",
    "text": "transfer at FL360",
    "result": "ok"
   },
   {
-   "id": "C13",
+   "id": "C23",
    "t": 705,
    "cs": "UAE1839",
    "text": "transfer at FL360",
    "result": "ok"
   },
   {
-   "id": "C14",
+   "id": "C24",
    "t": 765,
    "cs": "PGT1217",
    "text": "transfer at FL350",
    "result": "ok"
   },
   {
-   "id": "C15",
+   "id": "C25",
    "t": 790,
    "cs": "THY412",
    "text": "assume",
    "result": "ok"
   },
   {
-   "id": "C16",
+   "id": "C26",
    "t": 815,
    "cs": "WZZ605",
    "text": "climb FL360",
    "result": "ok"
   },
   {
-   "id": "C17",
+   "id": "C27",
    "t": 820,
    "cs": "AUA50",
    "text": "transfer at FL350",
    "result": "ok"
   },
   {
-   "id": "C18",
+   "id": "C28",
    "t": 840,
    "cs": "RYR1399",
    "text": "descend FL340",
    "result": "ok"
   },
   {
-   "id": "C19",
+   "id": "C29",
    "t": 945,
    "cs": "THY2536",
    "text": "transfer at FL350",
    "result": "ok"
   },
   {
-   "id": "C20",
+   "id": "C30",
    "t": 970,
    "cs": "ELY2060",
    "text": "assume",
    "result": "ok"
   },
   {
-   "id": "C21",
+   "id": "C31",
    "t": 1175,
    "cs": "WZZ605",
    "text": "transfer at FL360",
    "result": "ok"
   }
  ],
+ "startControl": "logged",
  "alerts": [
   {
    "id": "S1",

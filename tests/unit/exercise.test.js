@@ -218,7 +218,7 @@ describe('headless run of the fixture scenario', () => {
       if (a.t % 10 === 0) expect(a.ac.map(x => [x.cs, x.x, x.y, x.fl]), `t ${a.t}`).toEqual(b.ac.map(x => [x.cs, x.x, x.y, x.fl]));
     }
     expect(assumed).toBeGreaterThan(0); // and they did assume flights the other run left pending
-    expect(a.clearances.every(c => c.text === 'assume')).toBe(true); // no clearance given
+    expect(a.clearances.every(c => c.text === 'assume' || c.by === 'system')).toBe(true); // no clearance given (the system entries: traffic assumed at the start)
   }, LONG_SIM_MS);
   it('a sector layer: the band is in the brief', () => {
     const r = exerciseBrief({ ...file, sector: 'KOM2', injects: [] }, countries);

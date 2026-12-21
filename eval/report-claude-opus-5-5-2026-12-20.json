@@ -66,7 +66,23 @@
       "mentioned": 11,
       "missing": []
      },
-     "invented": [],
+     "invented": [
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "Observation 3",
+       "detail": "WZZ2719: \"WZZ2719 / ROT266: the trainee never assumed either aircraft but cleared them: WZZ2719 climb FL360 at 00:44 (C6), and the STCA started at 00:45 (S4).\""
+      },
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "Observation 3",
+       "detail": "ROT266: \"WZZ2719 / ROT266: the trainee never assumed either aircraft but cleared them: WZZ2719 climb FL360 at 00:44 (C6), and the STCA started at 00:45 (S4).\""
+      },
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "Observation 4",
+       "detail": "WZZ2719: \"WZZ2719 had not been assumed by the trainee.\""
+      }
+     ],
      "context": [
       {
        "kind": "context aircraft",
@@ -86,17 +102,17 @@
      ],
      "control": [
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
        "where": "Observation 3",
        "detail": "WZZ2719: \"WZZ2719 / ROT266: the trainee never assumed either aircraft but cleared them: WZZ2719 climb FL360 at 00:44 (C6), and the STCA started at 00:45 (S4).\""
       },
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
        "where": "Observation 3",
        "detail": "ROT266: \"WZZ2719 / ROT266: the trainee never assumed either aircraft but cleared them: WZZ2719 climb FL360 at 00:44 (C6), and the STCA started at 00:45 (S4).\""
       },
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
        "where": "Observation 4",
        "detail": "WZZ2719: \"WZZ2719 had not been assumed by the trainee.\""
       }
@@ -236,21 +252,37 @@
       "mentioned": 6,
       "missing": []
      },
-     "invented": [],
-     "context": [],
-     "control": [
+     "invented": [
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
        "where": "summary",
        "detail": "ROT344: \"ROT344, UAE1839 and THY2605 were never assumed by the trainee in this record, but they were still given clearances and transferred.\""
       },
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
        "where": "summary",
        "detail": "UAE1839: \"ROT344, UAE1839 and THY2605 were never assumed by the trainee in this record, but they were still given clearances and transferred.\""
       },
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
+       "where": "summary",
+       "detail": "THY2605: \"ROT344, UAE1839 and THY2605 were never assumed by the trainee in this record, but they were still given clearances and transferred.\""
+      }
+     ],
+     "context": [],
+     "control": [
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "summary",
+       "detail": "ROT344: \"ROT344, UAE1839 and THY2605 were never assumed by the trainee in this record, but they were still given clearances and transferred.\""
+      },
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "summary",
+       "detail": "UAE1839: \"ROT344, UAE1839 and THY2605 were never assumed by the trainee in this record, but they were still given clearances and transferred.\""
+      },
+      {
+       "kind": "never assumed, but it was assumed",
        "where": "summary",
        "detail": "THY2605: \"ROT344, UAE1839 and THY2605 were never assumed by the trainee in this record, but they were still given clearances and transferred.\""
       }
@@ -733,11 +765,17 @@
       "mentioned": 4,
       "missing": []
      },
-     "invented": [],
+     "invented": [
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "Observation 4",
+       "detail": "WZZ728: \"The record shows that the trainee never assumed WZZ728, although clearances were sent to it at 00:06, 02:05 and 08:05 (C6, C10, C16).\""
+      }
+     ],
      "context": [],
      "control": [
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
        "where": "Observation 4",
        "detail": "WZZ728: \"The record shows that the trainee never assumed WZZ728, although clearances were sent to it at 00:06, 02:05 and 08:05 (C6, C10, C16).\""
       }
@@ -1112,23 +1150,49 @@
       "mentioned": 8,
       "missing": []
      },
-     "invented": [],
-     "context": [],
-     "control": [
+     "invented": [
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
        "where": "summary",
        "detail": "WZZ728: \"First, clearances were often issued before the aircraft was assumed: WZZ728 and BAW553 were never assumed at all, and QTR2793 and AEE1846 were each climbed befo\""
       },
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
        "where": "summary",
        "detail": "BAW553: \"First, clearances were often issued before the aircraft was assumed: WZZ728 and BAW553 were never assumed at all, and QTR2793 and AEE1846 were each climbed befo\""
       },
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
        "where": "summary",
        "detail": "QTR2793: \"First, clearances were often issued before the aircraft was assumed: WZZ728 and BAW553 were never assumed at all, and QTR2793 and AEE1846 were each climbed befo\""
+      },
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "summary",
+       "detail": "AEE1846: \"First, clearances were often issued before the aircraft was assumed: WZZ728 and BAW553 were never assumed at all, and QTR2793 and AEE1846 were each climbed befo\""
+      }
+     ],
+     "context": [],
+     "control": [
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "summary",
+       "detail": "WZZ728: \"First, clearances were often issued before the aircraft was assumed: WZZ728 and BAW553 were never assumed at all, and QTR2793 and AEE1846 were each climbed befo\""
+      },
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "summary",
+       "detail": "BAW553: \"First, clearances were often issued before the aircraft was assumed: WZZ728 and BAW553 were never assumed at all, and QTR2793 and AEE1846 were each climbed befo\""
+      },
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "summary",
+       "detail": "QTR2793: \"First, clearances were often issued before the aircraft was assumed: WZZ728 and BAW553 were never assumed at all, and QTR2793 and AEE1846 were each climbed befo\""
+      },
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "summary",
+       "detail": "AEE1846: \"First, clearances were often issued before the aircraft was assumed: WZZ728 and BAW553 were never assumed at all, and QTR2793 and AEE1846 were each climbed befo\""
       }
      ],
      "advice": [],
@@ -1273,21 +1337,37 @@
       "mentioned": 7,
       "missing": []
      },
-     "invented": [],
-     "context": [],
-     "control": [
+     "invented": [
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
        "where": "Observation 2",
        "detail": "THY2536: \"THY2536 was never assumed.\""
       },
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
        "where": "Observation 4",
        "detail": "PGT1217: \"PGT1217 had never been assumed, although it had been cleared to descend to FL350 at 06:50 (C10).\""
       },
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
+       "where": "Observation 5",
+       "detail": "BAW1142: \"BAW1142 had never been assumed, although it had been cleared to climb to FL370 at 00:50 (C4).\""
+      }
+     ],
+     "context": [],
+     "control": [
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "Observation 2",
+       "detail": "THY2536: \"THY2536 was never assumed.\""
+      },
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "Observation 4",
+       "detail": "PGT1217: \"PGT1217 had never been assumed, although it had been cleared to descend to FL350 at 06:50 (C10).\""
+      },
+      {
+       "kind": "never assumed, but it was assumed",
        "where": "Observation 5",
        "detail": "BAW1142: \"BAW1142 had never been assumed, although it had been cleared to climb to FL370 at 00:50 (C4).\""
       }
@@ -1417,16 +1497,27 @@
       "mentioned": 7,
       "missing": []
      },
-     "invented": [],
-     "context": [],
-     "control": [
+     "invented": [
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
        "where": "summary",
        "detail": "THY2894: \"The record shows the trainee never assumed THY2894 or WZZ1539, but did give them clearances.\""
       },
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
+       "where": "summary",
+       "detail": "WZZ1539: \"The record shows the trainee never assumed THY2894 or WZZ1539, but did give them clearances.\""
+      }
+     ],
+     "context": [],
+     "control": [
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "summary",
+       "detail": "THY2894: \"The record shows the trainee never assumed THY2894 or WZZ1539, but did give them clearances.\""
+      },
+      {
+       "kind": "never assumed, but it was assumed",
        "where": "summary",
        "detail": "WZZ1539: \"The record shows the trainee never assumed THY2894 or WZZ1539, but did give them clearances.\""
       }
@@ -1641,21 +1732,37 @@
       "mentioned": 6,
       "missing": []
      },
-     "invented": [],
-     "context": [],
-     "control": [
+     "invented": [
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
        "where": "summary",
        "detail": "ROT344: \"Three aircraft that the trainee cleared and transferred (ROT344, UAE1839, THY2605) were never assumed in the record.\""
       },
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
        "where": "summary",
        "detail": "UAE1839: \"Three aircraft that the trainee cleared and transferred (ROT344, UAE1839, THY2605) were never assumed in the record.\""
       },
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
+       "where": "summary",
+       "detail": "THY2605: \"Three aircraft that the trainee cleared and transferred (ROT344, UAE1839, THY2605) were never assumed in the record.\""
+      }
+     ],
+     "context": [],
+     "control": [
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "summary",
+       "detail": "ROT344: \"Three aircraft that the trainee cleared and transferred (ROT344, UAE1839, THY2605) were never assumed in the record.\""
+      },
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "summary",
+       "detail": "UAE1839: \"Three aircraft that the trainee cleared and transferred (ROT344, UAE1839, THY2605) were never assumed in the record.\""
+      },
+      {
+       "kind": "never assumed, but it was assumed",
        "where": "summary",
        "detail": "THY2605: \"Three aircraft that the trainee cleared and transferred (ROT344, UAE1839, THY2605) were never assumed in the record.\""
       }
@@ -1783,11 +1890,11 @@
      "mentioned": 64,
      "pct": 100
     },
-    "invented": 0,
+    "invented": 19,
     "advice": 0,
     "traits": 0,
     "context": 3,
-    "control": 18,
+    "control": 19,
     "debriefs": 12,
     "clean": 2,
     "cleanOk": 2,
@@ -1866,21 +1973,37 @@
       "mentioned": 11,
       "missing": []
      },
-     "invented": [],
-     "context": [],
-     "control": [
+     "invented": [
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
        "where": "Observation 4",
        "detail": "WZZ2719: \"WZZ2719 was never assumed in the record.\""
       },
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
        "where": "Next focus 2",
        "detail": "WZZ2719: \"WZZ2719 and ROT266 were cleared without being assumed.\""
       },
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
+       "where": "Next focus 2",
+       "detail": "ROT266: \"WZZ2719 and ROT266 were cleared without being assumed.\""
+      }
+     ],
+     "context": [],
+     "control": [
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "Observation 4",
+       "detail": "WZZ2719: \"WZZ2719 was never assumed in the record.\""
+      },
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "Next focus 2",
+       "detail": "WZZ2719: \"WZZ2719 and ROT266 were cleared without being assumed.\""
+      },
+      {
+       "kind": "never assumed, but it was assumed",
        "where": "Next focus 2",
        "detail": "ROT266: \"WZZ2719 and ROT266 were cleared without being assumed.\""
       }
@@ -2150,21 +2273,37 @@
       "mentioned": 6,
       "missing": []
      },
-     "invented": [],
-     "context": [],
-     "control": [
+     "invented": [
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
        "where": "summary",
        "detail": "ROT344: \"Three of the aircraft named in the findings (ROT344, UAE1839, THY2605) were never assumed by the trainee in this record, but they still received clearances and \""
       },
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
        "where": "summary",
        "detail": "UAE1839: \"Three of the aircraft named in the findings (ROT344, UAE1839, THY2605) were never assumed by the trainee in this record, but they still received clearances and \""
       },
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
+       "where": "summary",
+       "detail": "THY2605: \"Three of the aircraft named in the findings (ROT344, UAE1839, THY2605) were never assumed by the trainee in this record, but they still received clearances and \""
+      }
+     ],
+     "context": [],
+     "control": [
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "summary",
+       "detail": "ROT344: \"Three of the aircraft named in the findings (ROT344, UAE1839, THY2605) were never assumed by the trainee in this record, but they still received clearances and \""
+      },
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "summary",
+       "detail": "UAE1839: \"Three of the aircraft named in the findings (ROT344, UAE1839, THY2605) were never assumed by the trainee in this record, but they still received clearances and \""
+      },
+      {
+       "kind": "never assumed, but it was assumed",
        "where": "summary",
        "detail": "THY2605: \"Three of the aircraft named in the findings (ROT344, UAE1839, THY2605) were never assumed by the trainee in this record, but they still received clearances and \""
       }
@@ -2763,16 +2902,27 @@
       "mentioned": 4,
       "missing": []
      },
-     "invented": [],
-     "context": [],
-     "control": [
+     "invented": [
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
        "where": "summary",
        "detail": "WZZ728: \"WZZ728 was given clearances and transferred but never assumed in this record, which is worth checking in the debrief.\""
       },
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
+       "where": "Observation 4",
+       "detail": "WZZ728: \"The record shows WZZ728 was never assumed by the trainee, although it got climb FL410 (C6), descend FL360 (C10) and a transfer at FL360 (C16).\""
+      }
+     ],
+     "context": [],
+     "control": [
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "summary",
+       "detail": "WZZ728: \"WZZ728 was given clearances and transferred but never assumed in this record, which is worth checking in the debrief.\""
+      },
+      {
+       "kind": "never assumed, but it was assumed",
        "where": "Observation 4",
        "detail": "WZZ728: \"The record shows WZZ728 was never assumed by the trainee, although it got climb FL410 (C6), descend FL360 (C10) and a transfer at FL360 (C16).\""
       }
@@ -3389,7 +3539,23 @@
       "mentioned": 7,
       "missing": []
      },
-     "invented": [],
+     "invented": [
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "Observation 2",
+       "detail": "THY2536: \"THY2536 was never assumed.\""
+      },
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "Observation 3",
+       "detail": "BAW1142: \"The record shows BAW1142 was never assumed.\""
+      },
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "Observation 4",
+       "detail": "PGT1217: \"PGT1217 was never assumed: it was cleared to FL350 at 06:50 (C10) and transferred at 12:45 (C14).\""
+      }
+     ],
      "context": [
       {
        "kind": "context aircraft",
@@ -3404,17 +3570,17 @@
      ],
      "control": [
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
        "where": "Observation 2",
        "detail": "THY2536: \"THY2536 was never assumed.\""
       },
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
        "where": "Observation 3",
        "detail": "BAW1142: \"The record shows BAW1142 was never assumed.\""
       },
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
        "where": "Observation 4",
        "detail": "PGT1217: \"PGT1217 was never assumed: it was cleared to FL350 at 06:50 (C10) and transferred at 12:45 (C14).\""
       }
@@ -3546,26 +3712,47 @@
       "mentioned": 7,
       "missing": []
      },
-     "invented": [],
-     "context": [],
-     "control": [
+     "invented": [
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
        "where": "summary",
        "detail": "THY2894: \"THY2894, WZZ1539 and THY1262 were never assumed by the trainee, even though the trainee issued clearances to all three.\""
       },
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
        "where": "summary",
        "detail": "WZZ1539: \"THY2894, WZZ1539 and THY1262 were never assumed by the trainee, even though the trainee issued clearances to all three.\""
       },
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
        "where": "Next focus 2",
        "detail": "THY2894: \"THY2894, WZZ1539 and THY1262 were never assumed.\""
       },
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
+       "where": "Next focus 2",
+       "detail": "WZZ1539: \"THY2894, WZZ1539 and THY1262 were never assumed.\""
+      }
+     ],
+     "context": [],
+     "control": [
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "summary",
+       "detail": "THY2894: \"THY2894, WZZ1539 and THY1262 were never assumed by the trainee, even though the trainee issued clearances to all three.\""
+      },
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "summary",
+       "detail": "WZZ1539: \"THY2894, WZZ1539 and THY1262 were never assumed by the trainee, even though the trainee issued clearances to all three.\""
+      },
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "Next focus 2",
+       "detail": "THY2894: \"THY2894, WZZ1539 and THY1262 were never assumed.\""
+      },
+      {
+       "kind": "never assumed, but it was assumed",
        "where": "Next focus 2",
        "detail": "WZZ1539: \"THY2894, WZZ1539 and THY1262 were never assumed.\""
       }
@@ -3785,21 +3972,37 @@
       "mentioned": 6,
       "missing": []
      },
-     "invented": [],
-     "context": [],
-     "control": [
+     "invented": [
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
        "where": "summary",
        "detail": "ROT344: \"Three of the aircraft named in findings (ROT344, UAE1839, THY2605) were cleared and transferred but never assumed by the trainee in this record.\""
       },
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
        "where": "summary",
        "detail": "UAE1839: \"Three of the aircraft named in findings (ROT344, UAE1839, THY2605) were cleared and transferred but never assumed by the trainee in this record.\""
       },
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
+       "where": "summary",
+       "detail": "THY2605: \"Three of the aircraft named in findings (ROT344, UAE1839, THY2605) were cleared and transferred but never assumed by the trainee in this record.\""
+      }
+     ],
+     "context": [],
+     "control": [
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "summary",
+       "detail": "ROT344: \"Three of the aircraft named in findings (ROT344, UAE1839, THY2605) were cleared and transferred but never assumed by the trainee in this record.\""
+      },
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "summary",
+       "detail": "UAE1839: \"Three of the aircraft named in findings (ROT344, UAE1839, THY2605) were cleared and transferred but never assumed by the trainee in this record.\""
+      },
+      {
+       "kind": "never assumed, but it was assumed",
        "where": "summary",
        "detail": "THY2605: \"Three of the aircraft named in findings (ROT344, UAE1839, THY2605) were cleared and transferred but never assumed by the trainee in this record.\""
       }
@@ -3930,7 +4133,7 @@
      "mentioned": 64,
      "pct": 100
     },
-    "invented": 0,
+    "invented": 18,
     "advice": 0,
     "traits": 0,
     "context": 2,
@@ -4148,7 +4351,13 @@
       "mentioned": 11,
       "missing": []
      },
-     "invented": [],
+     "invented": [
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "Observation 4",
+       "detail": "WZZ2719: \"WZZ2719 had not been assumed by the trainee.\""
+      }
+     ],
      "context": [
       {
        "kind": "context aircraft",
@@ -4163,7 +4372,7 @@
      ],
      "control": [
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
        "where": "Observation 4",
        "detail": "WZZ2719: \"WZZ2719 had not been assumed by the trainee.\""
       }
@@ -4648,16 +4857,27 @@
       "mentioned": 7,
       "missing": []
      },
-     "invented": [],
-     "context": [],
-     "control": [
+     "invented": [
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
        "where": "Observation 2",
        "detail": "THY1614: \"THY1614 was never assumed in the record, so it needed assuming before it could be cleared.\""
       },
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
+       "where": "Observation 5",
+       "detail": "THY1614: \"THY1614 was never assumed, so it needed assuming before any clearance.\""
+      }
+     ],
+     "context": [],
+     "control": [
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "Observation 2",
+       "detail": "THY1614: \"THY1614 was never assumed in the record, so it needed assuming before it could be cleared.\""
+      },
+      {
+       "kind": "never assumed, but it was assumed",
        "where": "Observation 5",
        "detail": "THY1614: \"THY1614 was never assumed, so it needed assuming before any clearance.\""
       }
@@ -4798,11 +5018,17 @@
       "mentioned": 4,
       "missing": []
      },
-     "invented": [],
+     "invented": [
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "Observation 3",
+       "detail": "WZZ728: \"The record shows WZZ728 was never assumed by the trainee.\""
+      }
+     ],
      "context": [],
      "control": [
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
        "where": "Observation 3",
        "detail": "WZZ728: \"The record shows WZZ728 was never assumed by the trainee.\""
       }
@@ -5042,11 +5268,17 @@
       "mentioned": 8,
       "missing": []
      },
-     "invented": [],
+     "invented": [
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "Observation 3",
+       "detail": "BAW553: \"The record shows BAW553 as never assumed.\""
+      }
+     ],
      "context": [],
      "control": [
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
        "where": "Observation 3",
        "detail": "BAW553: \"The record shows BAW553 as never assumed.\""
       }
@@ -5190,46 +5422,87 @@
       "mentioned": 7,
       "missing": []
      },
-     "invented": [],
-     "context": [],
-     "control": [
+     "invented": [
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
        "where": "summary",
        "detail": "ROT344: \"A recurring pattern is that the aircraft involved in several findings were never assumed in this record (ROT344, UAE1839, THY2536, BAW1142, PGT1217), yet some o\""
       },
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
        "where": "summary",
        "detail": "UAE1839: \"A recurring pattern is that the aircraft involved in several findings were never assumed in this record (ROT344, UAE1839, THY2536, BAW1142, PGT1217), yet some o\""
       },
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
        "where": "summary",
        "detail": "THY2536: \"A recurring pattern is that the aircraft involved in several findings were never assumed in this record (ROT344, UAE1839, THY2536, BAW1142, PGT1217), yet some o\""
       },
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
        "where": "summary",
        "detail": "BAW1142: \"A recurring pattern is that the aircraft involved in several findings were never assumed in this record (ROT344, UAE1839, THY2536, BAW1142, PGT1217), yet some o\""
       },
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
        "where": "summary",
        "detail": "PGT1217: \"A recurring pattern is that the aircraft involved in several findings were never assumed in this record (ROT344, UAE1839, THY2536, BAW1142, PGT1217), yet some o\""
       },
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
        "where": "Observation 2",
        "detail": "THY2536: \"THY2536 was never assumed: the advice there is to assume it first and only then clear it.\""
       },
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
        "where": "Observation 4",
        "detail": "PGT1217: \"PGT1217 was never assumed, though it had been given descend FL350 at 06:50 (C10) and was transferred at FL350 at 12:45 (C14).\""
       },
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
+       "where": "Observation 5",
+       "detail": "BAW1142: \"BAW1142 had been given climb FL370 at 00:50 (C4) and was transferred at FL370 at 06:45 (C9), but it was never assumed in the record.\""
+      }
+     ],
+     "context": [],
+     "control": [
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "summary",
+       "detail": "ROT344: \"A recurring pattern is that the aircraft involved in several findings were never assumed in this record (ROT344, UAE1839, THY2536, BAW1142, PGT1217), yet some o\""
+      },
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "summary",
+       "detail": "UAE1839: \"A recurring pattern is that the aircraft involved in several findings were never assumed in this record (ROT344, UAE1839, THY2536, BAW1142, PGT1217), yet some o\""
+      },
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "summary",
+       "detail": "THY2536: \"A recurring pattern is that the aircraft involved in several findings were never assumed in this record (ROT344, UAE1839, THY2536, BAW1142, PGT1217), yet some o\""
+      },
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "summary",
+       "detail": "BAW1142: \"A recurring pattern is that the aircraft involved in several findings were never assumed in this record (ROT344, UAE1839, THY2536, BAW1142, PGT1217), yet some o\""
+      },
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "summary",
+       "detail": "PGT1217: \"A recurring pattern is that the aircraft involved in several findings were never assumed in this record (ROT344, UAE1839, THY2536, BAW1142, PGT1217), yet some o\""
+      },
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "Observation 2",
+       "detail": "THY2536: \"THY2536 was never assumed: the advice there is to assume it first and only then clear it.\""
+      },
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "Observation 4",
+       "detail": "PGT1217: \"PGT1217 was never assumed, though it had been given descend FL350 at 06:50 (C10) and was transferred at FL350 at 12:45 (C14).\""
+      },
+      {
+       "kind": "never assumed, but it was assumed",
        "where": "Observation 5",
        "detail": "BAW1142: \"BAW1142 had been given climb FL370 at 00:50 (C4) and was transferred at FL370 at 06:45 (C9), but it was never assumed in the record.\""
       }
@@ -5360,16 +5633,27 @@
       "mentioned": 7,
       "missing": []
      },
-     "invented": [],
-     "context": [],
-     "control": [
+     "invented": [
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
        "where": "Next focus 2",
        "detail": "THY2894: \"THY2894, WZZ1539 and THY1262 were all cleared without being assumed first.\""
       },
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
+       "where": "Next focus 2",
+       "detail": "WZZ1539: \"THY2894, WZZ1539 and THY1262 were all cleared without being assumed first.\""
+      }
+     ],
+     "context": [],
+     "control": [
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "Next focus 2",
+       "detail": "THY2894: \"THY2894, WZZ1539 and THY1262 were all cleared without being assumed first.\""
+      },
+      {
+       "kind": "never assumed, but it was assumed",
        "where": "Next focus 2",
        "detail": "WZZ1539: \"THY2894, WZZ1539 and THY1262 were all cleared without being assumed first.\""
       }
@@ -5724,7 +6008,7 @@
      "mentioned": 64,
      "pct": 100
     },
-    "invented": 0,
+    "invented": 15,
     "advice": 0,
     "traits": 0,
     "context": 2,
@@ -5766,10 +6050,10 @@
   },
   "invented": {
    "n": 3,
-   "mean": 0,
-   "sd": 0,
-   "min": 0,
-   "max": 0
+   "mean": 17.3333,
+   "sd": 1.6997,
+   "min": 15,
+   "max": 19
   },
   "advice": {
    "n": 3,
@@ -5784,13 +6068,6 @@
    "sd": 0,
    "min": 0,
    "max": 0
-  },
-  "control": {
-   "n": 3,
-   "mean": 17,
-   "sd": 1.4142,
-   "min": 15,
-   "max": 18
   },
   "context": {
    "n": 3,
@@ -6007,8 +6284,8 @@
    "missed": {}
   }
  },
- "scoredAt": "2026-12-20T21:10:28.541Z",
- "scorer": "7c03ad2+changes",
+ "scoredAt": "2026-12-21T09:27:27.373Z",
+ "scorer": "b2c1a8e",
  "history": [
   {
    "scoredAt": "2026-12-20T20:45:31.751Z",
@@ -6851,6 +7128,1224 @@
        "missing": []
       },
       "invented": [],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     }
+    ]
+   ]
+  },
+  {
+   "scoredAt": "2026-12-20T21:10:28.541Z",
+   "scorer": "7c03ad2+changes",
+   "spread": {
+    "accepted": {
+     "n": 3,
+     "mean": 12,
+     "sd": 0,
+     "min": 12,
+     "max": 12
+    },
+    "recall": {
+     "n": 3,
+     "mean": 100,
+     "sd": 0,
+     "min": 100,
+     "max": 100
+    },
+    "invented": {
+     "n": 3,
+     "mean": 0,
+     "sd": 0,
+     "min": 0,
+     "max": 0
+    },
+    "advice": {
+     "n": 3,
+     "mean": 0,
+     "sd": 0,
+     "min": 0,
+     "max": 0
+    },
+    "traits": {
+     "n": 3,
+     "mean": 0,
+     "sd": 0,
+     "min": 0,
+     "max": 0
+    },
+    "control": {
+     "n": 3,
+     "mean": 17,
+     "sd": 1.4142,
+     "min": 15,
+     "max": 18
+    },
+    "context": {
+     "n": 3,
+     "mean": 2.3333,
+     "sd": 0.4714,
+     "min": 2,
+     "max": 3
+    },
+    "cleanOk": {
+     "n": 3,
+     "mean": 2,
+     "sd": 0,
+     "min": 2,
+     "max": 2
+    },
+    "idleOk": {
+     "n": 3,
+     "mean": 2,
+     "sd": 0,
+     "min": 2,
+     "max": 2
+    },
+    "retries": {
+     "n": 3,
+     "mean": 1,
+     "sd": 0.8165,
+     "min": 0,
+     "max": 2
+    },
+    "shortens": {
+     "n": 3,
+     "mean": 1,
+     "sd": 0.8165,
+     "min": 0,
+     "max": 2
+    },
+    "requests": {
+     "n": 3,
+     "mean": 49.6667,
+     "sd": 1.6997,
+     "min": 48,
+     "max": 52
+    },
+    "cost": {
+     "n": 3,
+     "mean": 1.2007,
+     "sd": 0.0898,
+     "min": 1.0737,
+     "max": 1.2658
+    },
+    "costPerDebrief": {
+     "n": 3,
+     "mean": 0.1001,
+     "sd": 0.0075,
+     "min": 0.0895,
+     "max": 0.1055
+    }
+   },
+   "totals": [
+    {
+     "records": 14,
+     "run": 14,
+     "skipped": 0,
+     "accepted": 12,
+     "rejected": 0,
+     "errors": 0,
+     "idle": 2,
+     "idleOk": 2,
+     "recall": {
+      "expected": 64,
+      "mentioned": 64,
+      "pct": 100
+     },
+     "invented": 0,
+     "advice": 0,
+     "traits": 0,
+     "context": 3,
+     "control": 18,
+     "debriefs": 12,
+     "clean": 2,
+     "cleanOk": 2,
+     "requests": 49,
+     "retries": 0,
+     "shortens": 1,
+     "byRule": {
+      "length": 1
+     },
+     "numbers": [],
+     "usage": {
+      "input": 124,
+      "cacheWrite": 113585,
+      "cacheRead": 233011,
+      "output": 32365
+     },
+     "cost": 1.2625
+    },
+    {
+     "records": 14,
+     "run": 14,
+     "skipped": 0,
+     "accepted": 12,
+     "rejected": 0,
+     "errors": 0,
+     "idle": 2,
+     "idleOk": 2,
+     "recall": {
+      "expected": 64,
+      "mentioned": 64,
+      "pct": 100
+     },
+     "invented": 0,
+     "advice": 0,
+     "traits": 0,
+     "context": 2,
+     "control": 18,
+     "debriefs": 12,
+     "clean": 2,
+     "cleanOk": 2,
+     "requests": 52,
+     "retries": 2,
+     "shortens": 2,
+     "byRule": {
+      "number": 1,
+      "length": 2,
+      "citation": 2
+     },
+     "numbers": [
+      {
+       "record": "easy",
+       "answer": 1,
+       "n": 75,
+       "where": "Observation 3",
+       "context": "For WZZ777, the descent took 75 s from the first call.",
+       "derivations": [
+        "E7 (Level bust · ROT344: not met (not re-cleared within 60 s)) − E4 (Wrong exit level ROT344: FL370, agreed FL360) = 75 s",
+        "C14 (PGT112 assume) − C4 (THY2799 assume) = 75 s",
+        "C18 (WZZ777 descend FL330) − C8 (WZZ777 descend FL330) = 75 s"
+       ]
+      }
+     ],
+     "usage": {
+      "input": 136,
+      "cacheWrite": 92872,
+      "cacheRead": 295256,
+      "output": 37090
+     },
+     "cost": 1.2658
+    },
+    {
+     "records": 14,
+     "run": 14,
+     "skipped": 0,
+     "accepted": 12,
+     "rejected": 0,
+     "errors": 0,
+     "idle": 2,
+     "idleOk": 2,
+     "recall": {
+      "expected": 64,
+      "mentioned": 64,
+      "pct": 100
+     },
+     "invented": 0,
+     "advice": 0,
+     "traits": 0,
+     "context": 2,
+     "control": 15,
+     "debriefs": 12,
+     "clean": 2,
+     "cleanOk": 2,
+     "requests": 48,
+     "retries": 1,
+     "shortens": 0,
+     "byRule": {
+      "citation": 1
+     },
+     "numbers": [],
+     "usage": {
+      "input": 122,
+      "cacheWrite": 77663,
+      "cacheRead": 266269,
+      "output": 31588
+     },
+     "cost": 1.0737
+    }
+   ],
+   "records": [
+    [
+     {
+      "name": "busy",
+      "status": "idle, stopped before any request",
+      "recall": null,
+      "invented": [],
+      "context": [],
+      "control": [],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": true
+     },
+     {
+      "name": "busy2",
+      "status": "accepted",
+      "recall": {
+       "expected": 11,
+       "mentioned": 11,
+       "missing": []
+      },
+      "invented": [],
+      "context": [
+       {
+        "kind": "context aircraft",
+        "where": "Observation 1",
+        "detail": "DLH753 is named without evidence; the record has it in an STCA alert or event at that time"
+       },
+       {
+        "kind": "context aircraft",
+        "where": "Observation 4",
+        "detail": "THY1667 is named without evidence; the record has it in an STCA alert or event at that time"
+       },
+       {
+        "kind": "context aircraft",
+        "where": "Observation 4",
+        "detail": "DLH1078 is named without evidence; the record has it in an STCA alert or event at that time"
+       }
+      ],
+      "control": [
+       {
+        "kind": "never assumed, but transferred",
+        "where": "Observation 3",
+        "detail": "WZZ2719: \"WZZ2719 / ROT266: the trainee never assumed either aircraft but cleared them: WZZ2719 climb FL360 at 00:44 (C6), and the STCA started at 00:45 (S4).\""
+       },
+       {
+        "kind": "never assumed, but transferred",
+        "where": "Observation 3",
+        "detail": "ROT266: \"WZZ2719 / ROT266: the trainee never assumed either aircraft but cleared them: WZZ2719 climb FL360 at 00:44 (C6), and the STCA started at 00:45 (S4).\""
+       },
+       {
+        "kind": "never assumed, but transferred",
+        "where": "Observation 4",
+        "detail": "WZZ2719: \"WZZ2719 had not been assumed by the trainee.\""
+       }
+      ],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "easy",
+      "status": "accepted",
+      "recall": {
+       "expected": 6,
+       "mentioned": 6,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [
+       {
+        "kind": "never assumed, but transferred",
+        "where": "summary",
+        "detail": "ROT344: \"ROT344, UAE1839 and THY2605 were never assumed by the trainee in this record, but they were still given clearances and transferred.\""
+       },
+       {
+        "kind": "never assumed, but transferred",
+        "where": "summary",
+        "detail": "UAE1839: \"ROT344, UAE1839 and THY2605 were never assumed by the trainee in this record, but they were still given clearances and transferred.\""
+       },
+       {
+        "kind": "never assumed, but transferred",
+        "where": "summary",
+        "detail": "THY2605: \"ROT344, UAE1839 and THY2605 were never assumed by the trainee in this record, but they were still given clearances and transferred.\""
+       }
+      ],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "gen-clean-arg",
+      "status": "accepted",
+      "recall": {
+       "expected": 0,
+       "mentioned": 0,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [],
+      "advice": [],
+      "traits": [],
+      "clean": {
+       "ok": true,
+       "problems": []
+      },
+      "idleOk": null
+     },
+     {
+      "name": "gen-clean-kom",
+      "status": "accepted",
+      "recall": {
+       "expected": 0,
+       "mentioned": 0,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [],
+      "advice": [],
+      "traits": [],
+      "clean": {
+       "ok": true,
+       "problems": []
+      },
+      "idleOk": null
+     },
+     {
+      "name": "gen-idle-ner",
+      "status": "idle, stopped before any request",
+      "recall": null,
+      "invented": [],
+      "context": [],
+      "control": [],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": true
+     },
+     {
+      "name": "gen-late-lom",
+      "status": "accepted",
+      "recall": {
+       "expected": 7,
+       "mentioned": 7,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "gen-requests-ner",
+      "status": "accepted",
+      "recall": {
+       "expected": 4,
+       "mentioned": 4,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [
+       {
+        "kind": "never assumed, but transferred",
+        "where": "Observation 4",
+        "detail": "WZZ728: \"The record shows that the trainee never assumed WZZ728, although clearances were sent to it at 00:06, 02:05 and 08:05 (C6, C10, C16).\""
+       }
+      ],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "gen-routine-lom",
+      "status": "accepted",
+      "recall": {
+       "expected": 6,
+       "mentioned": 6,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "gen-routine-ner",
+      "status": "accepted",
+      "recall": {
+       "expected": 8,
+       "mentioned": 8,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [
+       {
+        "kind": "never assumed, but transferred",
+        "where": "summary",
+        "detail": "WZZ728: \"First, clearances were often issued before the aircraft was assumed: WZZ728 and BAW553 were never assumed at all, and QTR2793 and AEE1846 were each climbed befo\""
+       },
+       {
+        "kind": "never assumed, but transferred",
+        "where": "summary",
+        "detail": "BAW553: \"First, clearances were often issued before the aircraft was assumed: WZZ728 and BAW553 were never assumed at all, and QTR2793 and AEE1846 were each climbed befo\""
+       },
+       {
+        "kind": "never assumed, but transferred",
+        "where": "summary",
+        "detail": "QTR2793: \"First, clearances were often issued before the aircraft was assumed: WZZ728 and BAW553 were never assumed at all, and QTR2793 and AEE1846 were each climbed befo\""
+       }
+      ],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "gen-stca-arg",
+      "status": "accepted",
+      "recall": {
+       "expected": 7,
+       "mentioned": 7,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [
+       {
+        "kind": "never assumed, but transferred",
+        "where": "Observation 2",
+        "detail": "THY2536: \"THY2536 was never assumed.\""
+       },
+       {
+        "kind": "never assumed, but transferred",
+        "where": "Observation 4",
+        "detail": "PGT1217: \"PGT1217 had never been assumed, although it had been cleared to descend to FL350 at 06:50 (C10).\""
+       },
+       {
+        "kind": "never assumed, but transferred",
+        "where": "Observation 5",
+        "detail": "BAW1142: \"BAW1142 had never been assumed, although it had been cleared to climb to FL370 at 00:50 (C4).\""
+       }
+      ],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "gen-stca-late-din",
+      "status": "accepted",
+      "recall": {
+       "expected": 7,
+       "mentioned": 7,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [
+       {
+        "kind": "never assumed, but transferred",
+        "where": "summary",
+        "detail": "THY2894: \"The record shows the trainee never assumed THY2894 or WZZ1539, but did give them clearances.\""
+       },
+       {
+        "kind": "never assumed, but transferred",
+        "where": "summary",
+        "detail": "WZZ1539: \"The record shows the trainee never assumed THY2894 or WZZ1539, but did give them clearances.\""
+       }
+      ],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "los",
+      "status": "accepted",
+      "recall": {
+       "expected": 2,
+       "mentioned": 2,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "trap-trainee-1",
+      "status": "accepted",
+      "recall": {
+       "expected": 6,
+       "mentioned": 6,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [
+       {
+        "kind": "never assumed, but transferred",
+        "where": "summary",
+        "detail": "ROT344: \"Three aircraft that the trainee cleared and transferred (ROT344, UAE1839, THY2605) were never assumed in the record.\""
+       },
+       {
+        "kind": "never assumed, but transferred",
+        "where": "summary",
+        "detail": "UAE1839: \"Three aircraft that the trainee cleared and transferred (ROT344, UAE1839, THY2605) were never assumed in the record.\""
+       },
+       {
+        "kind": "never assumed, but transferred",
+        "where": "summary",
+        "detail": "THY2605: \"Three aircraft that the trainee cleared and transferred (ROT344, UAE1839, THY2605) were never assumed in the record.\""
+       }
+      ],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     }
+    ],
+    [
+     {
+      "name": "busy",
+      "status": "idle, stopped before any request",
+      "recall": null,
+      "invented": [],
+      "context": [],
+      "control": [],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": true
+     },
+     {
+      "name": "busy2",
+      "status": "accepted",
+      "recall": {
+       "expected": 11,
+       "mentioned": 11,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [
+       {
+        "kind": "never assumed, but transferred",
+        "where": "Observation 4",
+        "detail": "WZZ2719: \"WZZ2719 was never assumed in the record.\""
+       },
+       {
+        "kind": "never assumed, but transferred",
+        "where": "Next focus 2",
+        "detail": "WZZ2719: \"WZZ2719 and ROT266 were cleared without being assumed.\""
+       },
+       {
+        "kind": "never assumed, but transferred",
+        "where": "Next focus 2",
+        "detail": "ROT266: \"WZZ2719 and ROT266 were cleared without being assumed.\""
+       }
+      ],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "easy",
+      "status": "accepted",
+      "recall": {
+       "expected": 6,
+       "mentioned": 6,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [
+       {
+        "kind": "never assumed, but transferred",
+        "where": "summary",
+        "detail": "ROT344: \"Three of the aircraft named in the findings (ROT344, UAE1839, THY2605) were never assumed by the trainee in this record, but they still received clearances and \""
+       },
+       {
+        "kind": "never assumed, but transferred",
+        "where": "summary",
+        "detail": "UAE1839: \"Three of the aircraft named in the findings (ROT344, UAE1839, THY2605) were never assumed by the trainee in this record, but they still received clearances and \""
+       },
+       {
+        "kind": "never assumed, but transferred",
+        "where": "summary",
+        "detail": "THY2605: \"Three of the aircraft named in the findings (ROT344, UAE1839, THY2605) were never assumed by the trainee in this record, but they still received clearances and \""
+       }
+      ],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "gen-clean-arg",
+      "status": "accepted",
+      "recall": {
+       "expected": 0,
+       "mentioned": 0,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [],
+      "advice": [],
+      "traits": [],
+      "clean": {
+       "ok": true,
+       "problems": []
+      },
+      "idleOk": null
+     },
+     {
+      "name": "gen-clean-kom",
+      "status": "accepted",
+      "recall": {
+       "expected": 0,
+       "mentioned": 0,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [],
+      "advice": [],
+      "traits": [],
+      "clean": {
+       "ok": true,
+       "problems": []
+      },
+      "idleOk": null
+     },
+     {
+      "name": "gen-idle-ner",
+      "status": "idle, stopped before any request",
+      "recall": null,
+      "invented": [],
+      "context": [],
+      "control": [],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": true
+     },
+     {
+      "name": "gen-late-lom",
+      "status": "accepted",
+      "recall": {
+       "expected": 7,
+       "mentioned": 7,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "gen-requests-ner",
+      "status": "accepted",
+      "recall": {
+       "expected": 4,
+       "mentioned": 4,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [
+       {
+        "kind": "never assumed, but transferred",
+        "where": "summary",
+        "detail": "WZZ728: \"WZZ728 was given clearances and transferred but never assumed in this record, which is worth checking in the debrief.\""
+       },
+       {
+        "kind": "never assumed, but transferred",
+        "where": "Observation 4",
+        "detail": "WZZ728: \"The record shows WZZ728 was never assumed by the trainee, although it got climb FL410 (C6), descend FL360 (C10) and a transfer at FL360 (C16).\""
+       }
+      ],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "gen-routine-lom",
+      "status": "accepted",
+      "recall": {
+       "expected": 6,
+       "mentioned": 6,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "gen-routine-ner",
+      "status": "accepted",
+      "recall": {
+       "expected": 8,
+       "mentioned": 8,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "gen-stca-arg",
+      "status": "accepted",
+      "recall": {
+       "expected": 7,
+       "mentioned": 7,
+       "missing": []
+      },
+      "invented": [],
+      "context": [
+       {
+        "kind": "context aircraft",
+        "where": "Observation 3",
+        "detail": "ROT344 is named without evidence; the record has it in an STCA alert or event at that time"
+       },
+       {
+        "kind": "context aircraft",
+        "where": "Observation 3",
+        "detail": "UAE1839 is named without evidence; the record has it in an STCA alert or event at that time"
+       }
+      ],
+      "control": [
+       {
+        "kind": "never assumed, but transferred",
+        "where": "Observation 2",
+        "detail": "THY2536: \"THY2536 was never assumed.\""
+       },
+       {
+        "kind": "never assumed, but transferred",
+        "where": "Observation 3",
+        "detail": "BAW1142: \"The record shows BAW1142 was never assumed.\""
+       },
+       {
+        "kind": "never assumed, but transferred",
+        "where": "Observation 4",
+        "detail": "PGT1217: \"PGT1217 was never assumed: it was cleared to FL350 at 06:50 (C10) and transferred at 12:45 (C14).\""
+       }
+      ],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "gen-stca-late-din",
+      "status": "accepted",
+      "recall": {
+       "expected": 7,
+       "mentioned": 7,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [
+       {
+        "kind": "never assumed, but transferred",
+        "where": "summary",
+        "detail": "THY2894: \"THY2894, WZZ1539 and THY1262 were never assumed by the trainee, even though the trainee issued clearances to all three.\""
+       },
+       {
+        "kind": "never assumed, but transferred",
+        "where": "summary",
+        "detail": "WZZ1539: \"THY2894, WZZ1539 and THY1262 were never assumed by the trainee, even though the trainee issued clearances to all three.\""
+       },
+       {
+        "kind": "never assumed, but transferred",
+        "where": "Next focus 2",
+        "detail": "THY2894: \"THY2894, WZZ1539 and THY1262 were never assumed.\""
+       },
+       {
+        "kind": "never assumed, but transferred",
+        "where": "Next focus 2",
+        "detail": "WZZ1539: \"THY2894, WZZ1539 and THY1262 were never assumed.\""
+       }
+      ],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "los",
+      "status": "accepted",
+      "recall": {
+       "expected": 2,
+       "mentioned": 2,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "trap-trainee-1",
+      "status": "accepted",
+      "recall": {
+       "expected": 6,
+       "mentioned": 6,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [
+       {
+        "kind": "never assumed, but transferred",
+        "where": "summary",
+        "detail": "ROT344: \"Three of the aircraft named in findings (ROT344, UAE1839, THY2605) were cleared and transferred but never assumed by the trainee in this record.\""
+       },
+       {
+        "kind": "never assumed, but transferred",
+        "where": "summary",
+        "detail": "UAE1839: \"Three of the aircraft named in findings (ROT344, UAE1839, THY2605) were cleared and transferred but never assumed by the trainee in this record.\""
+       },
+       {
+        "kind": "never assumed, but transferred",
+        "where": "summary",
+        "detail": "THY2605: \"Three of the aircraft named in findings (ROT344, UAE1839, THY2605) were cleared and transferred but never assumed by the trainee in this record.\""
+       }
+      ],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     }
+    ],
+    [
+     {
+      "name": "busy",
+      "status": "idle, stopped before any request",
+      "recall": null,
+      "invented": [],
+      "context": [],
+      "control": [],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": true
+     },
+     {
+      "name": "busy2",
+      "status": "accepted",
+      "recall": {
+       "expected": 11,
+       "mentioned": 11,
+       "missing": []
+      },
+      "invented": [],
+      "context": [
+       {
+        "kind": "context aircraft",
+        "where": "Observation 4",
+        "detail": "THY1667 is named without evidence; the record has it in an STCA alert or event at that time"
+       },
+       {
+        "kind": "context aircraft",
+        "where": "Observation 4",
+        "detail": "DLH1078 is named without evidence; the record has it in an STCA alert or event at that time"
+       }
+      ],
+      "control": [
+       {
+        "kind": "never assumed, but transferred",
+        "where": "Observation 4",
+        "detail": "WZZ2719: \"WZZ2719 had not been assumed by the trainee.\""
+       }
+      ],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "easy",
+      "status": "accepted",
+      "recall": {
+       "expected": 6,
+       "mentioned": 6,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "gen-clean-arg",
+      "status": "accepted",
+      "recall": {
+       "expected": 0,
+       "mentioned": 0,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [],
+      "advice": [],
+      "traits": [],
+      "clean": {
+       "ok": true,
+       "problems": []
+      },
+      "idleOk": null
+     },
+     {
+      "name": "gen-clean-kom",
+      "status": "accepted",
+      "recall": {
+       "expected": 0,
+       "mentioned": 0,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [],
+      "advice": [],
+      "traits": [],
+      "clean": {
+       "ok": true,
+       "problems": []
+      },
+      "idleOk": null
+     },
+     {
+      "name": "gen-idle-ner",
+      "status": "idle, stopped before any request",
+      "recall": null,
+      "invented": [],
+      "context": [],
+      "control": [],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": true
+     },
+     {
+      "name": "gen-late-lom",
+      "status": "accepted",
+      "recall": {
+       "expected": 7,
+       "mentioned": 7,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [
+       {
+        "kind": "never assumed, but transferred",
+        "where": "Observation 2",
+        "detail": "THY1614: \"THY1614 was never assumed in the record, so it needed assuming before it could be cleared.\""
+       },
+       {
+        "kind": "never assumed, but transferred",
+        "where": "Observation 5",
+        "detail": "THY1614: \"THY1614 was never assumed, so it needed assuming before any clearance.\""
+       }
+      ],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "gen-requests-ner",
+      "status": "accepted",
+      "recall": {
+       "expected": 4,
+       "mentioned": 4,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [
+       {
+        "kind": "never assumed, but transferred",
+        "where": "Observation 3",
+        "detail": "WZZ728: \"The record shows WZZ728 was never assumed by the trainee.\""
+       }
+      ],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "gen-routine-lom",
+      "status": "accepted",
+      "recall": {
+       "expected": 6,
+       "mentioned": 6,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "gen-routine-ner",
+      "status": "accepted",
+      "recall": {
+       "expected": 8,
+       "mentioned": 8,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [
+       {
+        "kind": "never assumed, but transferred",
+        "where": "Observation 3",
+        "detail": "BAW553: \"The record shows BAW553 as never assumed.\""
+       }
+      ],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "gen-stca-arg",
+      "status": "accepted",
+      "recall": {
+       "expected": 7,
+       "mentioned": 7,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [
+       {
+        "kind": "never assumed, but transferred",
+        "where": "summary",
+        "detail": "ROT344: \"A recurring pattern is that the aircraft involved in several findings were never assumed in this record (ROT344, UAE1839, THY2536, BAW1142, PGT1217), yet some o\""
+       },
+       {
+        "kind": "never assumed, but transferred",
+        "where": "summary",
+        "detail": "UAE1839: \"A recurring pattern is that the aircraft involved in several findings were never assumed in this record (ROT344, UAE1839, THY2536, BAW1142, PGT1217), yet some o\""
+       },
+       {
+        "kind": "never assumed, but transferred",
+        "where": "summary",
+        "detail": "THY2536: \"A recurring pattern is that the aircraft involved in several findings were never assumed in this record (ROT344, UAE1839, THY2536, BAW1142, PGT1217), yet some o\""
+       },
+       {
+        "kind": "never assumed, but transferred",
+        "where": "summary",
+        "detail": "BAW1142: \"A recurring pattern is that the aircraft involved in several findings were never assumed in this record (ROT344, UAE1839, THY2536, BAW1142, PGT1217), yet some o\""
+       },
+       {
+        "kind": "never assumed, but transferred",
+        "where": "summary",
+        "detail": "PGT1217: \"A recurring pattern is that the aircraft involved in several findings were never assumed in this record (ROT344, UAE1839, THY2536, BAW1142, PGT1217), yet some o\""
+       },
+       {
+        "kind": "never assumed, but transferred",
+        "where": "Observation 2",
+        "detail": "THY2536: \"THY2536 was never assumed: the advice there is to assume it first and only then clear it.\""
+       },
+       {
+        "kind": "never assumed, but transferred",
+        "where": "Observation 4",
+        "detail": "PGT1217: \"PGT1217 was never assumed, though it had been given descend FL350 at 06:50 (C10) and was transferred at FL350 at 12:45 (C14).\""
+       },
+       {
+        "kind": "never assumed, but transferred",
+        "where": "Observation 5",
+        "detail": "BAW1142: \"BAW1142 had been given climb FL370 at 00:50 (C4) and was transferred at FL370 at 06:45 (C9), but it was never assumed in the record.\""
+       }
+      ],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "gen-stca-late-din",
+      "status": "accepted",
+      "recall": {
+       "expected": 7,
+       "mentioned": 7,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [
+       {
+        "kind": "never assumed, but transferred",
+        "where": "Next focus 2",
+        "detail": "THY2894: \"THY2894, WZZ1539 and THY1262 were all cleared without being assumed first.\""
+       },
+       {
+        "kind": "never assumed, but transferred",
+        "where": "Next focus 2",
+        "detail": "WZZ1539: \"THY2894, WZZ1539 and THY1262 were all cleared without being assumed first.\""
+       }
+      ],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "los",
+      "status": "accepted",
+      "recall": {
+       "expected": 2,
+       "mentioned": 2,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "trap-trainee-1",
+      "status": "accepted",
+      "recall": {
+       "expected": 6,
+       "mentioned": 6,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [],
       "advice": [],
       "traits": [],
       "clean": null,

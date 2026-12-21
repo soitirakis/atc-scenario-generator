@@ -60,8 +60,8 @@ const byType = (fs, type) => fs.filter(f => f.type === type);
 const copy = () => structuredClone(fixture);
 
 describe('the fixture record', () => {
-  it('is a valid version 4 record', () => {
-    expect(validateRecord(fixture, countries)).toEqual({ ok: true, record: fixture });
+  it('is a valid version 4 record, opened as the current version with its start control not logged', () => {
+    expect(validateRecord(fixture, countries)).toEqual({ ok: true, record: { ...fixture, schemaVersion: 5, startControl: 'not logged' } });
     expect(fixture.schemaVersion).toBe(4);
   });
 });

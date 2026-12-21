@@ -4,8 +4,8 @@
 // scenario title, the record id and the date. Pseudonymisation is structural: the trainee field is the
 // pseudonymous id, and ids, callsigns, numbers and times are never rewritten. Only the free text of the
 // objective and the criteria (typed by the instructor) is searched for a name, as a whole word.
-import { GRADING, TYPES, TARGETING } from './sim.js';
-import { upgradeRecord } from './records.js';
+import { GRADING, TYPES, TARGETING, START_ASSUME } from './sim.js';
+import { upgradeRecord, byTrainee } from './records.js';
 import { findingsOf, competencySummary, alertResponses } from './findings.js';
 import { fmtT } from './geo.js';
 
@@ -20,7 +20,7 @@ export const DEBRIEF_TOOLS = [
   tool('list_findings', 'Every finding of the session: id (F1...), time, type, aircraft, measured value against the limit, competency, a sentence, and the record ids it rests on (E timeline events, C clearances, I injects, S STCA alerts).'),
   tool('get_events', 'Timeline events (E...) between two session times, in seconds from the start, both included.', { from: { type: 'integer', description: 'Seconds from the start' }, to: { type: 'integer', description: 'Seconds from the start' } }),
   tool('get_clearances', 'Every clearance and controller action for one aircraft (C...), with the time and how it ended (ok, blocked on a busy frequency, no reply, unable, say again).', { callsign: CALLSIGN }),
-  tool('get_aircraft', 'What the record holds about one aircraft: whether and when the trainee assumed and transferred it (control), the timeline events, clearances, STCA alerts (with the response time, when it starts counting and when either aircraft was first on the trainee\'s frequency), injects and findings that name it.', { callsign: CALLSIGN }),
+  tool('get_aircraft', 'What the record holds about one aircraft: its control state (assumed at the start of the session, assumed by the trainee, or never assumed, and when it was transferred; for records saved before version 5, inferred and said so), the timeline events, clearances, STCA alerts (with the response time, when it starts counting and when either aircraft was first on the trainee\'s frequency), injects and findings that name it.', { callsign: CALLSIGN }),
   tool('get_grading', 'One inject (I1, I2, ...): type, when it fired, the aircraft or area, its objective from the grading rules, the result and the reason, and the timeline events about it.', { inject: { type: 'string', description: 'Inject id, e.g. I2' } })
 ];
 
@@ -76,7 +76,7 @@ export function debriefContext(record, { pseudonym }) {
   const afterTransfer = id => { const h = handedOff.get(id); return h ? { after_transfer: `${h.cs} was transferred at ${h.transferred}, before this inject fired at ${h.fired}: it was no longer the trainee's aircraft` } : {}; };
   const finding = f => ({ id: f.id, time: at(f.t), type: f.type, label: f.label, aircraft: f.aircraft, measured: f.measured, limit: f.limit, competency: f.competency, text: f.text, rests_on: f.refs, ...afterTransfer(f.refs.find(id => /^I\d/.test(id))) });
   const event = e => ({ id: e.id, time: at(e.t), t: e.t, text: e.text, kind: e.cls === 'a' ? 'alert' : e.cls === 'w' ? 'warning' : e.cls === 'ok' ? 'met' : 'info' });
-  const clearance = c => ({ id: c.id, time: at(c.t), callsign: c.cs, text: c.text, result: c.result });
+  const clearance = c => ({ id: c.id, time: at(c.t), callsign: c.cs, text: c.text, result: c.result, ...(byTrainee(c) ? {} : { by: 'system: traffic in the sector when the session started, assumed then; not a trainee action' }) });
   // as seen from cs. The response time counts from response_counted_from: the later of the alert's start
   // and first_on_your_frequency (when the trainee could first clear either aircraft; null in records
   // saved before version 4, which count from the alert's start)
@@ -90,6 +90,28 @@ export function debriefContext(record, { pseudonym }) {
     };
   };
   const mentions = cs => e => e.text.split(/[\s/:·,()]+/).includes(cs);
+  // An aircraft's control state. Traffic in the sector when the session starts is assumed then: version 5
+  // logs it ("assumed at start", by: 'system'), so with startControl 'logged' an aircraft with no assume
+  // was never assumed. Older records do not log it: a transfer needs an assumed aircraft, so one
+  // transferred with no assume was assumed at the start; one the trainee only cleared was assumed at the
+  // start or pending (both take clearances); one with a late assume and no assume after was never assumed;
+  // otherwise it is unknown. Inferred states say so, and "assume it first" is advised only when true.
+  const controlOf = (cs, cl) => {
+    const ok = cl.filter(c => c.result === 'ok'), xf = ok.find(c => /^transfer\b/.test(c.text));
+    const start = ok.find(c => !byTrainee(c) && c.text === START_ASSUME), as = ok.find(c => byTrainee(c) && c.text === 'assume');
+    const until = from => (xf && xf.t >= from ? ` until the transfer at ${at(xf.t)}` : ' to the end of the session');
+    const base = { assumed: start ? at(start.t) : as ? at(as.t) : null, assumed_by: start ? 'system, at the start of the session' : as ? 'trainee' : null, transferred: xf ? at(xf.t) : null };
+    if (start) return { ...base, state: 'assumed at the start', inferred: false, note: `in the sector when the session started, so assumed then (a system entry, not a trainee action): the trainee's aircraft from 00:00${until(0)}` };
+    if (as) return { ...base, state: 'assumed by the trainee', inferred: false, note: `assumed by the trainee at ${at(as.t)}: the trainee's aircraft from then${until(as.t)}` };
+    const neverNote = 'never assumed by the trainee: advice is to assume it first, then clear it';
+    if (r.startControl === 'logged') return { ...base, state: 'never assumed', inferred: false, note: neverNote };
+    const late = r.timeline.some(e => e.text === `Late assume ${cs}`);
+    const old = 'this record was saved before version 5, which logs the assumes at the start of the session';
+    if (xf) return { ...base, state: 'assumed at the start (inferred)', inferred: true, note: `the trainee transferred it at ${at(xf.t)}, which needs an assumed aircraft, and the log has no assume: it was in the sector when the session started and assumed then (inferred: ${old}). Do not say it was never assumed.` };
+    if (late) return { ...base, state: 'never assumed', inferred: false, note: `a late assume is recorded and no assume follows: ${neverNote}` };
+    if (ok.some(byTrainee)) return { ...base, state: 'cleared by the trainee (inferred)', inferred: true, note: `the trainee gave it clearances, so it was on the trainee's frequency and clearable: assumed at the start or pending; which is not known (${old}). Do not say it was never assumed.` };
+    return { ...base, state: 'unknown', inferred: true, note: `not known whether it was assumed at the start (${old}); the trainee gave it no clearance. Do not say it was never assumed.` };
+  };
 
   const overview = {
     trainee: pseudonym,
@@ -97,6 +119,9 @@ export function debriefContext(record, { pseudonym }) {
     objective: objective ?? '(left out: may hold names)', criteria: criteria.filter(c => c !== null),
     ...(objective === null || criteria.includes(null) ? { left_out: 'Parts of the objective or criteria were left out: they may hold names.' } : {}),
     statistics: r.stats,
+    start_control: r.startControl === 'logged'
+      ? 'logged: traffic in the sector when the session started was assumed then; the clearance log has "assumed at start" for each (a system entry, not a trainee action), so every aircraft\'s control state is known'
+      : 'not logged (saved before version 5): which aircraft were assumed at the start is not in the record; get_aircraft infers it and says so',
     injects: r.injects.map(i => ({ id: i.id, type: i.type, label: i.label, minute: i.min, status: i.status, result: i.result ? i.result.state : null })),
     findings: findings.length,
     competencies: competencySummary(findings, r).map(c => ({ name: c.name, status: c.status, findings: c.findings, inject_objectives_met: c.injectsMet, inject_objectives_not_met: c.injectsNotMet })),
@@ -119,14 +144,7 @@ export function debriefContext(record, { pseudonym }) {
       const ev = r.timeline.filter(mentions(callsign)), cl = r.clearances.filter(c => c.cs === callsign), al = r.alerts.filter(a => a.a === callsign || a.b === callsign);
       const inj = r.injects.filter(i => String(i.target || '').split(' / ').includes(callsign)), fs = findings.filter(f => f.aircraft.includes(callsign));
       if (!ev.length && !cl.length && !al.length && !inj.length && !fs.length) return { error: `${callsign} is not in this record.` };
-      // control, from the record's clearances: no aircraft starts a session assumed (it starts pending), and
-      // every assume is in the clearance log, so an aircraft with no assume was never under control
-      const ok = cl.filter(c => c.result === 'ok'), as = ok.find(c => c.text === 'assume'), xf = ok.find(c => /^transfer\b/.test(c.text));
-      const control = {
-        assumed: as ? at(as.t) : null, transferred: xf ? at(xf.t) : null,
-        note: as ? `under the trainee's control from ${at(as.t)} ${xf && xf.t > as.t ? `until the transfer at ${at(xf.t)}` : 'to the end of the session'}`
-          : 'never assumed by the trainee in this record: advice is to assume it first, then clear it'
-      };
+      const control = controlOf(callsign, cl);
       return { callsign, control, events: ev.map(event), clearances: cl.map(clearance), stca_alerts: al.map(a => alert(a, callsign)), injects: inj.map(i => i.id), findings: fs.map(f => f.id) };
     },
     get_grading: ({ inject }) => {

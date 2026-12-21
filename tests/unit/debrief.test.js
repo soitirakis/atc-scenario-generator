@@ -349,9 +349,9 @@ describe('debrief tools', () => {
 });
 
 describe('version 4 records: the STCA first-clearable time reaches the model', () => {
-  it('the fixture is a version 4 record and opens as one', () => {
+  it('the fixture is a version 4 record and opens as the current one, its start control not logged', () => {
     expect(fixture.schemaVersion).toBe(4);
-    expect(validateRecord(fixture, countries)).toMatchObject({ ok: true, record: { schemaVersion: 4 } });
+    expect(validateRecord(fixture, countries)).toMatchObject({ ok: true, record: { schemaVersion: 5, startControl: 'not logged' } });
   });
   it('get_aircraft: when either aircraft was first on the frequency, and from when the response counts (S7: 19:10, 45 s)', () => {
     expect(JSON.parse(ctx.run('get_aircraft', { callsign: 'KLM88' }).content).stca_alerts).toEqual([{
@@ -363,12 +363,12 @@ describe('version 4 records: the STCA first-clearable time reaches the model', (
     d.summary = 'KLM88 was first on the frequency at 19:10; the clearance came 45 s after that.';
     expect(validateDebrief(d, ctx)).toEqual({ ok: true });
   });
-  it('a record saved by the simulator now (version 4) opens, and the overview says how the response counts', () => {
+  it('a record saved by the simulator now (version 5) opens, and the overview says how the response counts', () => {
     const sim = new Sim(C);
     sim.load(buildLocalScenario(C, { sector: 'ARG', difficulty: 'advanced', duration: 20, seed: 4127, objective: 'x' }));
     while (!sim.ended) sim.step();
     const rec = JSON.parse(JSON.stringify(buildRecord(sim, { country: 'RO', savedAt: '2026-12-19T09:00:00.000Z', trainee: 'Ana Pop' })));
-    expect(rec.schemaVersion).toBe(4);
+    expect(rec.schemaVersion).toBe(5);
     expect(validateRecord(rec, countries).ok).toBe(true);
     const c = debriefContext(rec, { pseudonym: 'T-x' });
     expect(c.overview.alert_log).toMatch(/^recorded; an STCA response time counts from when the trainee could first clear/);
@@ -405,16 +405,70 @@ describe('session times are checked whole (los.json: "26" and "35" were times, n
 });
 
 describe('advice only for aircraft under the trainee\'s control (busy.json: "assumed or not")', () => {
-  it('get_aircraft says whether and when the trainee assumed and transferred the aircraft', () => {
+  it('get_aircraft, a version 4 record (start control not logged): the control state, inferred and said so', () => {
     const ctl = cs => JSON.parse(ctx.run('get_aircraft', { callsign: cs }).content).control;
-    expect(ctl('THY2799')).toEqual({ assumed: '01:10', transferred: null, note: "under the trainee's control from 01:10 to the end of the session" });
-    // transferred without an assume: it started pending and was never under control
-    expect(ctl('THY1146')).toEqual({ assumed: null, transferred: '06:40', note: 'never assumed by the trainee in this record: advice is to assume it first, then clear it' });
-    expect(ctl('ROT344')).toMatchObject({ assumed: null, transferred: null });
+    expect(ctx.overview.start_control).toMatch(/^not logged \(saved before version 5\)/);
+    expect(ctl('THY2799')).toEqual({ state: 'assumed by the trainee', inferred: false, assumed: '01:10', assumed_by: 'trainee', transferred: null, note: "assumed by the trainee at 01:10: the trainee's aircraft from then to the end of the session" });
+    // transferred with no assume in the log: a transfer needs an assumed aircraft, so it was assumed at the
+    // start (traffic in the sector then is assumed without a log entry before version 5). It used to be
+    // called "never assumed": the eval found the debriefs repeating that (docs/DEBRIEF-EVAL.md, case 21)
+    expect(ctl('THY1146')).toMatchObject({ state: 'assumed at the start (inferred)', inferred: true, assumed: null, transferred: '06:40' });
+    expect(ctl('THY1146').note).toMatch(/^the trainee transferred it at 06:40, which needs an assumed aircraft.*Do not say it was never assumed\.$/);
+    // only actions, no assume and no transfer: on the frequency, assumed at the start or pending
+    expect(ctl('ROT344')).toMatchObject({ state: 'cleared by the trainee (inferred)', inferred: true, assumed: null, transferred: null });
+  });
+  it('get_aircraft, a version 5 record: assumed at the start (a system entry), assumed by the trainee, or never assumed', () => {
+    const sim = new Sim(C);
+    sim.load(buildLocalScenario(C, { sector: 'ARG', difficulty: 'intermediate', duration: 20, seed: 4127, objective: 'x' }));
+    const start = sim.clearances.map(c => c.cs);
+    expect(start.length).toBeGreaterThan(0);
+    expect(sim.clearances.every(c => c.t === 0 && c.text === 'assumed at start' && c.by === 'system')).toBe(true);
+    let pending = null;
+    while (!sim.ended) {
+      for (const a of sim.ac) if (a.ctl === 'pend' && !start.includes(a.cs)) { if (!pending) pending = a.cs; else if (a.cs !== pending && !sim.clearances.some(c => c.cs === a.cs)) sim.assume(a.id); }
+      sim.step();
+    }
+    const rec = JSON.parse(JSON.stringify(buildRecord(sim, { country: 'RO', savedAt: '2026-12-21T09:00:00.000Z', trainee: '' })));
+    const c = debriefContext(rec, { pseudonym: 'T-x' }), ctl = cs => JSON.parse(c.run('get_aircraft', { callsign: cs }).content).control;
+    expect(c.overview.start_control).toMatch(/^logged:/);
+    expect(ctl(start[0])).toMatchObject({ state: 'assumed at the start', inferred: false, assumed: '00:00', assumed_by: 'system, at the start of the session' });
+    expect(JSON.parse(c.run('get_clearances', { callsign: start[0] }).content)[0]).toMatchObject({ id: 'C1', time: '00:00', text: 'assumed at start', by: expect.stringMatching(/^system: .*not a trainee action$/) });
+    const assumed = rec.clearances.find(x => x.text === 'assume');
+    expect(ctl(assumed.cs)).toMatchObject({ state: 'assumed by the trainee', assumed_by: 'trainee' });
+    expect(ctl(pending)).toEqual({ state: 'never assumed', inferred: false, assumed: null, assumed_by: null, transferred: null, note: 'never assumed by the trainee: advice is to assume it first, then clear it' });
+    expect(idleReason(rec)).toBeNull(); // the trainee assumed flights
+  });
+  it('the eval records where the debriefs said "never assumed" (case 21): get_aircraft now gives the real state', () => {
+    const gold = n => JSON.parse(fs.readFileSync(new URL(`../eval/golden/${n}.json`, import.meta.url), 'utf8'));
+    const states = (n, list) => { const c = debriefContext(gold(n), { pseudonym: 'T-x' }); return list.map(cs => JSON.parse(c.run('get_aircraft', { callsign: cs }).content).control.state); };
+    // easy (version 1): "ROT344, UAE1839 and THY2605 were never assumed by the trainee in this record, but they were still given clearances and transferred"
+    expect(states('easy', ['ROT344', 'UAE1839', 'THY2605', 'THY2536'])).toEqual(['assumed at the start (inferred)', 'assumed at the start (inferred)', 'assumed at the start (inferred)', 'assumed by the trainee']);
+    // busy2 (version 3): "the trainee never assumed either aircraft but cleared them: WZZ2719 climb FL360 at 00:44 (C6)"
+    expect(states('busy2', ['WZZ2719', 'ROT266', 'DLH753'])).toEqual(['assumed at the start (inferred)', 'assumed at the start (inferred)', 'assumed by the trainee']);
+    // gen-routine-ner (version 5, logged): "The record shows WZZ728 and BAW553 were never assumed by the trainee."
+    expect(states('gen-routine-ner', ['WZZ728', 'BAW553'])).toEqual(['assumed at the start', 'assumed at the start']);
+    expect(gold('gen-routine-ner').clearances.filter(c => c.by === 'system').map(c => [c.id, c.cs, c.t])).toEqual(expect.arrayContaining([[expect.stringMatching(/^C\d$/), 'WZZ728', 0], [expect.stringMatching(/^C\d$/), 'BAW553', 0]]));
+    // and nowhere does a tool call an aircraft "never assumed" that the record shows assumed or transferred
+    for (const n of ['easy', 'busy2', 'los', 'gen-routine-ner', 'gen-stca-arg', 'gen-requests-ner']) {
+      const r = gold(n), c = debriefContext(r, { pseudonym: 'T-x' });
+      for (const cs of new Set(r.clearances.map(x => x.cs))) {
+        const k = JSON.parse(c.run('get_aircraft', { callsign: cs }).content).control;
+        if (r.clearances.some(x => x.cs === cs && x.result === 'ok' && (x.text === 'assume' || x.by === 'system' || /^transfer\b/.test(x.text)))) expect(k.state, `${n} ${cs}`).not.toBe('never assumed');
+      }
+    }
+  });
+  it('idle: the system entries are not controller input', () => {
+    const sim = new Sim(C);
+    sim.load(buildLocalScenario(C, { sector: 'ARG', difficulty: 'intermediate', duration: 20, seed: 4127, objective: 'x' }));
+    while (!sim.ended) sim.step();
+    const rec = JSON.parse(JSON.stringify(buildRecord(sim, { country: 'RO', trainee: '' })));
+    expect(rec.clearances.length).toBeGreaterThan(0);
+    expect(idleReason(rec)).toMatch(/^No controller input/);
   });
   it('the prompt says to advise clearances only under control, and to assume first', () => {
     expect(SYSTEM).toContain("Advise a clearance only for an aircraft under the trainee's control at that time");
     expect(SYSTEM).toContain('For an aircraft the trainee never assumed, the advice is to assume it first; never advise acting on an aircraft "assumed or not".');
+    expect(SYSTEM).toContain('Say an aircraft was never assumed only when its control state is "never assumed"; when the state is inferred or unknown, do not say it was never assumed.');
   });
   it('fail: the busy.json observation 1 advice', () => {
     const d = good(); d.observations[0].text = 'Separation was lost at 03:01 (F1, S1, E4). Discussion point: give a level or heading as soon as two aircraft converge, assumed or not.';

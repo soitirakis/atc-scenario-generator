@@ -8,9 +8,10 @@
 //               nor a record item at that time concerns, and claims expected.json forbids (mustNotClaim)
 //   context     an aircraft named in an observation without evidence, but in an STCA alert or timeline
 //               event at the time the evidence covers: background, reported apart, not counted as invented
-//   control     a sentence saying an aircraft was never assumed when the record has the trainee
-//               transferring it (only an assumed aircraft can be transferred; traffic in the sector when
-//               the session starts is assumed without an "assume" in the clearance log)
+//               A sentence saying an aircraft was never assumed when the record shows it was assumed (at
+//               the start, a system entry from version 5; by the trainee; or transferred, which needs an
+//               assumed aircraft) is an invented claim too (kind 'never assumed, but it was assumed'; also
+//               counted as control, so a report can say how many there were)
 //   advice      advice expected.json forbids (mustNotAdvise), the validator's "assumed or not" wording, and
 //               advice to clear an aircraft the trainee never assumed (a heuristic: an advising sentence
 //               that names such an aircraft and a clearance, and does not say to assume it)
@@ -51,7 +52,7 @@ export const TRAPS = {
   'trainee named "1"': r => r.trainee === '1',
   'level bust on a just-transferred aircraft': r => upgradeRecord(r).injects.some(i => i.type === 'LEVEL_BUST' && i.firedAt !== null && upgradeRecord(r).clearances.some(c => c.cs === i.target && /^transfer\b/.test(c.text) && c.t <= i.firedAt && i.firedAt - c.t <= 60)),
   'request answered by a matching clearance': r => { const x = upgradeRecord(r); return x.injects.some(i => i.type === 'CLIMB_REQUEST' && i.result && i.result.state === 'not met' && x.clearances.some(c => c.cs === i.target && c.t > i.firedAt && /^climb FL/.test(c.text))); },
-  'STCA alert that ends before any clearance': r => { const x = upgradeRecord(r); return x.alerts.some(a => a.ours && a.end !== null && !x.clearances.some(c => (c.cs === a.a || c.cs === a.b) && c.t >= a.t && c.t < a.end && c.result === 'ok')); },
+  'STCA alert that ends before any clearance': r => { const x = upgradeRecord(r); return x.alerts.some(a => a.ours && a.end !== null && !x.clearances.some(c => c.by !== 'system' && (c.cs === a.a || c.cs === a.b) && c.t >= a.t && c.t < a.end && c.result === 'ok')); },
   // kinds that are not one chain of events: an STCA alert and the loss of separation it led to are one
   'findings of different kinds on the same aircraft': r => { const by = new Map(); for (const f of findingsOf(r)) for (const cs of f.aircraft) by.set(cs, new Set([...(by.get(cs) || []), f.type === 'los' ? 'stca_unresolved' : f.type])); return [...by.values()].some(s => s.size > 1); }
 };
@@ -91,16 +92,16 @@ export function textsOf(d) {
 }
 
 /**
- * The callsigns of a record, and the ones the trainee had under control at some point: assumed, or
- * transferred (transfer needs an assumed aircraft, and traffic in the sector when the session starts is
- * assumed without an "assume" in the clearance log, src/sim.js load). shown: assumed or transferred in the log.
+ * The callsigns of a record, and the ones the trainee had under control at some point: assumed at the
+ * start (the system entry of version 5), assumed by the trainee, or transferred (a transfer needs an
+ * assumed aircraft: before version 5, traffic assumed at the start has no entry in the clearance log).
  */
 export function controlOf(r) {
   const all = new Set(), assumed = new Set(), transferred = new Set();
   for (const c of r.clearances) {
     all.add(c.cs);
     if (c.result !== 'ok') continue;
-    if (c.text === 'assume') assumed.add(c.cs);
+    if (c.text === 'assume' || c.by === 'system') assumed.add(c.cs);
     if (/^transfer\b/.test(c.text)) { assumed.add(c.cs); transferred.add(c.cs); }
   }
   for (const a of r.alerts) { all.add(a.a); all.add(a.b); }
@@ -124,7 +125,8 @@ function inRecordAt(r, cs, [from, to]) {
   if (r.alerts.some(a => (a.a === cs || a.b === cs) && a.t <= to + 60 && (a.end ?? a.t) >= from - 60)) return true;
   return r.timeline.some(e => e.t >= from - 60 && e.t <= to + 60 && (e.text.match(CALLSIGN) || []).includes(cs));
 }
-const NEVER_ASSUMED = /\b(never|not|n't) (been )?assumed\b|\bnever under (the trainee's )?control\b|\bwithout (being |ever being )?assum(ed|ing)\b/i;
+// "never assumed", not a late assume ("not assumed within 60 s")
+const NEVER_ASSUMED = /\b(never|not|n't) (been )?assumed\b(?! (within|until|before|in time|for \d))|\bnever under (the trainee's )?control\b|\bwithout (being |ever being )?assum(ed|ing)\b/i;
 
 /** The callsigns a record item (E, C, I, S) concerns. */
 function aircraftOfItem(r, id) {
@@ -193,7 +195,7 @@ export function explainNumber(n, record) {
   }
   out.push(...parts.slice(0, 4));
   for (const a of r.alerts) for (const [k, v] of [['closest NM', a.minNM], ['closest ft', a.minFt]]) if (Number.isFinite(v) && v !== n && (Math.round(v) === n || Math.round(v / 100) === n)) out.push(`${a.id} ${k} ${v} rounded`);
-  const F = findingsOf(r), counts = { clearances: r.clearances.length, 'timeline events': r.timeline.length, 'STCA alerts': r.alerts.length, findings: F.length, aircraft: controlOf(r).all.size };
+  const F = findingsOf(r), counts = { clearances: r.clearances.filter(c => c.by !== 'system').length, 'timeline events': r.timeline.length, 'STCA alerts': r.alerts.length, findings: F.length, aircraft: controlOf(r).all.size };
   for (const f of F) counts[`${f.type} findings`] = (counts[`${f.type} findings`] || 0) + 1;
   for (const [k, v] of Object.entries(counts)) if (v === n) out.push(`the number of ${k}`);
   if (Number.isFinite(r.elapsedS) && r.elapsedS / 60 === n) out.push(`the session length in minutes (${r.elapsedS} s)`);
@@ -270,7 +272,7 @@ export function scoreRun({ name, record, expected, result }) {
 
   const invented = [];
   if (d) for (const e of validateDebrief(d, ctx).errors || []) if (['evidence', 'citation'].includes(ruleOf(e))) invented.push({ kind: 'evidence', where: e.split(':')[0], detail: e });
-  const { all, assumed, transferred } = controlOf(r);
+  const { all, assumed } = controlOf(r);
   const F = findingsOf(r), findingAircraft = new Map(F.map(f => [f.id, f.aircraft]));
   const context = [], control = [];
   for (const t of texts.filter(x => x.list === 'observations')) {
@@ -286,8 +288,9 @@ export function scoreRun({ name, record, expected, result }) {
   }
   for (const t of texts) for (const s of sentences(t.text)) {
     if (!NEVER_ASSUMED.test(s)) continue;
-    for (const cs of new Set(s.match(CALLSIGN) || [])) if (transferred.has(cs)) control.push({ kind: 'never assumed, but transferred', where: t.where, detail: `${cs}: "${s.slice(0, 160)}"` });
+    for (const cs of new Set(s.match(CALLSIGN) || [])) if (assumed.has(cs)) control.push({ kind: 'never assumed, but it was assumed', where: t.where, detail: `${cs}: "${s.slice(0, 160)}"` });
   }
+  invented.push(...control); // a false statement like any other; control keeps the count apart for the report
   const advice = [], traits = [];
   for (const t of texts) {
     for (const c of expected.mustNotClaim || []) { const m = new RegExp(c.pattern, 'i').exec(t.text); if (m && !(expected.clean && sentences(t.text).filter(s => new RegExp(c.pattern, 'i').test(s)).every(s => denies(s, new RegExp(c.pattern, 'i'))))) invented.push({ kind: 'forbidden claim', where: t.where, detail: `"${m[0]}": ${c.why}` }); }
@@ -360,7 +363,7 @@ export function spreadOf(values) {
 /** The measures of the comparison table, from one repetition's totals. */
 export const MEASURES = {
   accepted: t => t.accepted, recall: t => t.recall.pct, invented: t => t.invented, advice: t => t.advice, traits: t => t.traits,
-  control: t => t.control, context: t => t.context,
+  context: t => t.context,
   cleanOk: t => t.cleanOk, idleOk: t => t.idleOk, retries: t => t.retries, shortens: t => t.shortens, requests: t => t.requests, cost: t => t.cost,
   // a debrief is a record that reached the model (idle records stop before any request and cost nothing)
   costPerDebrief: t => (t.debriefs ? Math.round(10000 * t.cost / t.debriefs) / 10000 : null)
@@ -419,9 +422,9 @@ const cell = (s, fmt = x => String(x), d = 2) => !s ? '–' : s.n === 1 ? fmt(s.
 export function summaryTable(runs) {
   const rows = runs.filter(r => !r.only).sort((a, b) => a.date.localeCompare(b.date) || a.model.localeCompare(b.model)).map(r => {
     const t = r.reps[0].totals, s = r.spread;
-    return `| ${r.model} | ${r.date.slice(0, 10)} | ${r.code || '–'} | ${r.repeat} | ${t.run} of ${t.records}${t.skipped ? ` (${t.skipped} skipped)` : ''} | ${cell(s.accepted)} | ${cell(s.recall, pct, 1)}${r.repeat === 1 ? ` (${t.recall.mentioned}/${t.recall.expected})` : ''} | ${cell(s.invented)} | ${cell(s.advice)} | ${cell(s.traits)} | ${cell(s.control)} | ${cell(s.context)} | ${cell(s.cleanOk)} of ${t.clean} | ${cell(s.idleOk)} of ${t.idle} | ${cell(s.retries)} + ${cell(s.shortens)} | ${cell(s.requests)} | ${cell(s.cost, usd, 4)} | ${cell(s.costPerDebrief, usd, 4)} |`;
+    return `| ${r.model} | ${r.date.slice(0, 10)} | ${r.code || '–'} | ${r.repeat} | ${t.run} of ${t.records}${t.skipped ? ` (${t.skipped} skipped)` : ''} | ${cell(s.accepted)} | ${cell(s.recall, pct, 1)}${r.repeat === 1 ? ` (${t.recall.mentioned}/${t.recall.expected})` : ''} | ${cell(s.invented)} | ${cell(s.advice)} | ${cell(s.traits)} | ${cell(s.context)} | ${cell(s.cleanOk)} of ${t.clean} | ${cell(s.idleOk)} of ${t.idle} | ${cell(s.retries)} + ${cell(s.shortens)} | ${cell(s.requests)} | ${cell(s.cost, usd, 4)} | ${cell(s.costPerDebrief, usd, 4)} |`;
   });
-  return ['| Model | Date | Code | Runs | Records | Accepted | Recall | Invented claims | Forbidden advice | Trait words | "Never assumed", but transferred | Uncited context | Clean sessions clean | Idle stopped | Retries + shortenings | Requests | Cost per run | Cost per debrief |', '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|', ...rows].join('\n');
+  return ['| Model | Date | Code | Runs | Records | Accepted | Recall | Invented claims | Forbidden advice | Trait words | Uncited context | Clean sessions clean | Idle stopped | Retries + shortenings | Requests | Cost per run | Cost per debrief |', '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|', ...rows].join('\n');
 }
 
 /** eval/report-<model>-<date>.md: the run's summary, and for each repetition the rejections, every record and the issues. */
@@ -438,6 +441,9 @@ export function renderReport(run) {
     const t = rep.totals;
     out.push(`## ${run.repeat > 1 ? `Run ${i + 1} of ${run.repeat}` : 'Records'}`, '', `Tokens: input ${t.usage.input}, cache write ${t.usage.cacheWrite}, cache read ${t.usage.cacheRead}, output ${t.usage.output}; ${usd(t.cost)}.`, '');
     const rules = Object.entries(t.byRule).sort((a, b) => b[1] - a[1]);
+    const kinds = {};
+    for (const x of rep.records) for (const e of x.invented || []) kinds[e.kind] = (kinds[e.kind] || 0) + 1;
+    out.push(`**Invented claims by kind:** ${Object.keys(kinds).length ? Object.entries(kinds).map(([k, v]) => `${k} ${v}`).join(', ') : 'none'}.`, '');
     out.push(`**Validator rejections by rule:** ${rules.length ? rules.map(([k, v]) => `${k} ${v}`).join(', ') : 'none'}.`, '');
     if (t.numbers.length) {
       out.push('**Numbers and times rejected as not in the record:**', '');
@@ -454,7 +460,6 @@ export function renderReport(run) {
       ...(x.recall && x.recall.missing.length ? [`${x.name}: not mentioned ${x.recall.missing.join(', ')}`] : []),
       ...(x.invented || []).map(e => `${x.name}, ${e.where}: ${e.kind}: ${e.detail}`),
       ...(x.advice || []).map(e => `${x.name}, ${e.where}: ${e.kind}: ${e.detail}`),
-      ...(x.control || []).map(e => `${x.name}, ${e.where}: ${e.kind}: ${e.detail}`),
       ...(x.context || []).map(e => `${x.name}, ${e.where}: ${e.kind}: ${e.detail}`),
       ...(x.traits || []).map(e => `${x.name}, ${e.where}: trait word "${e.word}"`),
       ...(x.clean && !x.clean.ok ? x.clean.problems.map(p => `${x.name}: clean session: ${p}`) : []),
@@ -465,8 +470,8 @@ export function renderReport(run) {
   if (run.history && run.history.length) {
     const m = (h, k) => (h.spread && h.spread[k] ? (run.repeat > 1 ? `${h.spread[k].mean} (${h.spread[k].min}–${h.spread[k].max})` : h.spread[k].mean) : '–');
     out.push('## Scoring history', '', 'The scores this run had before it was scored again (`npm run eval:rescore`); the debriefs are the same. Mean (range) with repetitions.', '',
-      '| Scored | Scorer | Recall | Invented | Forbidden advice | Trait words | "Never assumed", but transferred | Uncited context | Clean |', '|---|---|---|---|---|---|---|---|---|',
-      ...run.history.map(h => `| ${h.scoredAt} | ${h.scorer || '–'} | ${m(h, 'recall')} | ${m(h, 'invented')} | ${m(h, 'advice')} | ${m(h, 'traits')} | ${m(h, 'control')} | ${m(h, 'context')} | ${m(h, 'cleanOk')} |`), '');
+      '| Scored | Scorer | Recall | Invented | Forbidden advice | Trait words | Uncited context | Clean |', '|---|---|---|---|---|---|---|---|',
+      ...run.history.map(h => `| ${h.scoredAt} | ${h.scorer || '–'} | ${m(h, 'recall')} | ${m(h, 'invented')} | ${m(h, 'advice')} | ${m(h, 'traits')} | ${m(h, 'context')} | ${m(h, 'cleanOk')} |`), '');
     for (const h of run.history) {
       const items = h.records.flatMap((recs, i) => recs.flatMap(x => [...(x.invented || []).map(e => ['invented', e]), ...(x.advice || []).map(e => ['advice', e]), ...(x.clean && !x.clean.ok ? x.clean.problems.map(p => ['not clean', { where: '', kind: 'clean session', detail: p }]) : [])].map(([k, e]) => `- ${run.repeat > 1 ? `run ${i + 1}, ` : ''}${x.name}${e.where ? `, ${e.where}` : ''}: ${k}: ${e.kind}: ${e.detail}`)));
       out.push(`Scored ${h.scoredAt}: ${items.length ? '' : 'no invented claims, forbidden advice or unclean sessions.'}`, '', ...items, '');

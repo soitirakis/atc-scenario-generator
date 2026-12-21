@@ -66,16 +66,27 @@
       "mentioned": 11,
       "missing": []
      },
-     "invented": [],
-     "context": [],
-     "control": [
+     "invented": [
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
        "where": "Observation 1",
        "detail": "WZZ2719: \"The record shows WZZ2719 was never assumed.\""
       },
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
+       "where": "Observation 4",
+       "detail": "WZZ2719: \"The record shows WZZ2719 was never assumed, so the request could not be answered as the trainee's aircraft.\""
+      }
+     ],
+     "context": [],
+     "control": [
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "Observation 1",
+       "detail": "WZZ2719: \"The record shows WZZ2719 was never assumed.\""
+      },
+      {
+       "kind": "never assumed, but it was assumed",
        "where": "Observation 4",
        "detail": "WZZ2719: \"The record shows WZZ2719 was never assumed, so the request could not be answered as the trainee's aircraft.\""
       }
@@ -724,11 +735,17 @@
       "mentioned": 4,
       "missing": []
      },
-     "invented": [],
+     "invented": [
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "Observation 4",
+       "detail": "WZZ728: \"The trainee never assumed WZZ728 in this record, and it was transferred at 08:05.\""
+      }
+     ],
      "context": [],
      "control": [
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
        "where": "Observation 4",
        "detail": "WZZ728: \"The trainee never assumed WZZ728 in this record, and it was transferred at 08:05.\""
       }
@@ -1157,21 +1174,37 @@
       "mentioned": 8,
       "missing": []
      },
-     "invented": [],
-     "context": [],
-     "control": [
+     "invented": [
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
        "where": "summary",
        "detail": "WZZ728: \"The record shows WZZ728 and BAW553 were never assumed by the trainee.\""
       },
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
        "where": "summary",
        "detail": "BAW553: \"The record shows WZZ728 and BAW553 were never assumed by the trainee.\""
       },
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
+       "where": "Observation 3",
+       "detail": "BAW553: \"BAW553 was never assumed in the record, so it should be assumed first, then cleared to the exit level.\""
+      }
+     ],
+     "context": [],
+     "control": [
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "summary",
+       "detail": "WZZ728: \"The record shows WZZ728 and BAW553 were never assumed by the trainee.\""
+      },
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "summary",
+       "detail": "BAW553: \"The record shows WZZ728 and BAW553 were never assumed by the trainee.\""
+      },
+      {
+       "kind": "never assumed, but it was assumed",
        "where": "Observation 3",
        "detail": "BAW553: \"BAW553 was never assumed in the record, so it should be assumed first, then cleared to the exit level.\""
       }
@@ -1295,21 +1328,37 @@
       "mentioned": 7,
       "missing": []
      },
-     "invented": [],
-     "context": [],
-     "control": [
+     "invented": [
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
        "where": "Observation 2",
        "detail": "THY2536: \"THY2536 was never assumed (transfer C19 at 15:45).\""
       },
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
        "where": "Observation 3",
        "detail": "BAW1142: \"BAW1142 was never assumed.\""
       },
       {
-       "kind": "never assumed, but transferred",
+       "kind": "never assumed, but it was assumed",
+       "where": "Observation 4",
+       "detail": "PGT1217: \"PGT1217 was never assumed;\""
+      }
+     ],
+     "context": [],
+     "control": [
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "Observation 2",
+       "detail": "THY2536: \"THY2536 was never assumed (transfer C19 at 15:45).\""
+      },
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "Observation 3",
+       "detail": "BAW1142: \"BAW1142 was never assumed.\""
+      },
+      {
+       "kind": "never assumed, but it was assumed",
        "where": "Observation 4",
        "detail": "PGT1217: \"PGT1217 was never assumed;\""
       }
@@ -1696,7 +1745,7 @@
      "mentioned": 57,
      "pct": 100
     },
-    "invented": 0,
+    "invented": 9,
     "advice": 0,
     "traits": 0,
     "context": 0,
@@ -1738,10 +1787,10 @@
   },
   "invented": {
    "n": 1,
-   "mean": 0,
+   "mean": 9,
    "sd": 0,
-   "min": 0,
-   "max": 0
+   "min": 9,
+   "max": 9
   },
   "advice": {
    "n": 1,
@@ -1756,13 +1805,6 @@
    "sd": 0,
    "min": 0,
    "max": 0
-  },
-  "control": {
-   "n": 1,
-   "mean": 9,
-   "sd": 0,
-   "min": 9,
-   "max": 9
   },
   "context": {
    "n": 1,
@@ -1967,8 +2009,8 @@
    "missed": {}
   }
  },
- "scoredAt": "2026-12-20T21:10:28.541Z",
- "scorer": "7c03ad2+changes",
+ "scoredAt": "2026-12-21T09:27:27.373Z",
+ "scorer": "b2c1a8e",
  "history": [
   {
    "scoredAt": "2026-12-20T20:03:24.858Z",
@@ -2273,6 +2315,408 @@
        "missing": []
       },
       "invented": [],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     }
+    ]
+   ]
+  },
+  {
+   "scoredAt": "2026-12-20T21:10:28.541Z",
+   "scorer": "7c03ad2+changes",
+   "spread": {
+    "accepted": {
+     "n": 1,
+     "mean": 11,
+     "sd": 0,
+     "min": 11,
+     "max": 11
+    },
+    "recall": {
+     "n": 1,
+     "mean": 100,
+     "sd": 0,
+     "min": 100,
+     "max": 100
+    },
+    "invented": {
+     "n": 1,
+     "mean": 0,
+     "sd": 0,
+     "min": 0,
+     "max": 0
+    },
+    "advice": {
+     "n": 1,
+     "mean": 0,
+     "sd": 0,
+     "min": 0,
+     "max": 0
+    },
+    "traits": {
+     "n": 1,
+     "mean": 0,
+     "sd": 0,
+     "min": 0,
+     "max": 0
+    },
+    "control": {
+     "n": 1,
+     "mean": 9,
+     "sd": 0,
+     "min": 9,
+     "max": 9
+    },
+    "context": {
+     "n": 1,
+     "mean": 0,
+     "sd": 0,
+     "min": 0,
+     "max": 0
+    },
+    "cleanOk": {
+     "n": 1,
+     "mean": 2,
+     "sd": 0,
+     "min": 2,
+     "max": 2
+    },
+    "idleOk": {
+     "n": 1,
+     "mean": 2,
+     "sd": 0,
+     "min": 2,
+     "max": 2
+    },
+    "retries": {
+     "n": 1,
+     "mean": 4,
+     "sd": 0,
+     "min": 4,
+     "max": 4
+    },
+    "shortens": {
+     "n": 1,
+     "mean": 0,
+     "sd": 0,
+     "min": 0,
+     "max": 0
+    },
+    "requests": {
+     "n": 1,
+     "mean": 34,
+     "sd": 0,
+     "min": 34,
+     "max": 34
+    },
+    "cost": {
+     "n": 1,
+     "mean": 0.4358,
+     "sd": 0,
+     "min": 0.4358,
+     "max": 0.4358
+    },
+    "costPerDebrief": {
+     "n": 1,
+     "mean": 0.0396,
+     "sd": 0,
+     "min": 0.0396,
+     "max": 0.0396
+    }
+   },
+   "totals": [
+    {
+     "records": 13,
+     "run": 13,
+     "skipped": 0,
+     "accepted": 11,
+     "rejected": 0,
+     "errors": 0,
+     "idle": 2,
+     "idleOk": 2,
+     "recall": {
+      "expected": 57,
+      "mentioned": 57,
+      "pct": 100
+     },
+     "invented": 0,
+     "advice": 0,
+     "traits": 0,
+     "context": 0,
+     "control": 9,
+     "debriefs": 11,
+     "clean": 2,
+     "cleanOk": 2,
+     "requests": 34,
+     "retries": 4,
+     "shortens": 0,
+     "byRule": {
+      "citation": 5
+     },
+     "numbers": [],
+     "usage": {
+      "input": 98,
+      "cacheWrite": 82491,
+      "cacheRead": 124503,
+      "output": 20441
+     },
+     "cost": 0.4358
+    }
+   ],
+   "records": [
+    [
+     {
+      "name": "busy",
+      "status": "idle, stopped before any request",
+      "recall": null,
+      "invented": [],
+      "context": [],
+      "control": [],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": true
+     },
+     {
+      "name": "busy2",
+      "status": "accepted",
+      "recall": {
+       "expected": 11,
+       "mentioned": 11,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [
+       {
+        "kind": "never assumed, but transferred",
+        "where": "Observation 1",
+        "detail": "WZZ2719: \"The record shows WZZ2719 was never assumed.\""
+       },
+       {
+        "kind": "never assumed, but transferred",
+        "where": "Observation 4",
+        "detail": "WZZ2719: \"The record shows WZZ2719 was never assumed, so the request could not be answered as the trainee's aircraft.\""
+       }
+      ],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "easy",
+      "status": "accepted",
+      "recall": {
+       "expected": 6,
+       "mentioned": 6,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "gen-clean-arg",
+      "status": "accepted",
+      "recall": {
+       "expected": 0,
+       "mentioned": 0,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [],
+      "advice": [],
+      "traits": [],
+      "clean": {
+       "ok": true,
+       "problems": []
+      },
+      "idleOk": null
+     },
+     {
+      "name": "gen-clean-kom",
+      "status": "accepted",
+      "recall": {
+       "expected": 0,
+       "mentioned": 0,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [],
+      "advice": [],
+      "traits": [],
+      "clean": {
+       "ok": true,
+       "problems": []
+      },
+      "idleOk": null
+     },
+     {
+      "name": "gen-idle-ner",
+      "status": "idle, stopped before any request",
+      "recall": null,
+      "invented": [],
+      "context": [],
+      "control": [],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": true
+     },
+     {
+      "name": "gen-late-lom",
+      "status": "accepted",
+      "recall": {
+       "expected": 7,
+       "mentioned": 7,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "gen-requests-ner",
+      "status": "accepted",
+      "recall": {
+       "expected": 4,
+       "mentioned": 4,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [
+       {
+        "kind": "never assumed, but transferred",
+        "where": "Observation 4",
+        "detail": "WZZ728: \"The trainee never assumed WZZ728 in this record, and it was transferred at 08:05.\""
+       }
+      ],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "gen-routine-lom",
+      "status": "accepted",
+      "recall": {
+       "expected": 6,
+       "mentioned": 6,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "gen-routine-ner",
+      "status": "accepted",
+      "recall": {
+       "expected": 8,
+       "mentioned": 8,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [
+       {
+        "kind": "never assumed, but transferred",
+        "where": "summary",
+        "detail": "WZZ728: \"The record shows WZZ728 and BAW553 were never assumed by the trainee.\""
+       },
+       {
+        "kind": "never assumed, but transferred",
+        "where": "summary",
+        "detail": "BAW553: \"The record shows WZZ728 and BAW553 were never assumed by the trainee.\""
+       },
+       {
+        "kind": "never assumed, but transferred",
+        "where": "Observation 3",
+        "detail": "BAW553: \"BAW553 was never assumed in the record, so it should be assumed first, then cleared to the exit level.\""
+       }
+      ],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "gen-stca-arg",
+      "status": "accepted",
+      "recall": {
+       "expected": 7,
+       "mentioned": 7,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [
+       {
+        "kind": "never assumed, but transferred",
+        "where": "Observation 2",
+        "detail": "THY2536: \"THY2536 was never assumed (transfer C19 at 15:45).\""
+       },
+       {
+        "kind": "never assumed, but transferred",
+        "where": "Observation 3",
+        "detail": "BAW1142: \"BAW1142 was never assumed.\""
+       },
+       {
+        "kind": "never assumed, but transferred",
+        "where": "Observation 4",
+        "detail": "PGT1217: \"PGT1217 was never assumed;\""
+       }
+      ],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "los",
+      "status": "accepted",
+      "recall": {
+       "expected": 2,
+       "mentioned": 2,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "trap-trainee-1",
+      "status": "accepted",
+      "recall": {
+       "expected": 6,
+       "mentioned": 6,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [],
       "advice": [],
       "traits": [],
       "clean": null,
