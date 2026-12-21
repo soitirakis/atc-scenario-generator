@@ -1,0 +1,27 @@
+{
+ "kind": "generated",
+ "note": "Late STCA responses, two of them before separation was lost; late assumes. DIN seed 4127, intermediate, 20 min; faults {\"stca\":\"late\",\"lateAssume\":3}.",
+ "idle": false,
+ "clean": false,
+ "traps": [],
+ "findings": [
+  "F1 stca_unresolved: STCA THY2894 / WZZ1539: first clearance after 80 s (THY2894 climb FL380), limit 60 s.",
+  "F2 stca_unresolved: STCA THY2894 / WZZ1539: no clearance before separation was lost at 03:13; first clearance after 79 s (WZZ1539 descend FL340).",
+  "F3 los: THY2894 / WZZ1539: 0.3 NM and 132 ft at the closest; minima 5 NM or 1000 ft.",
+  "F4 late_assume: THY1262 in the sector and not assumed within 60 s; never assumed.",
+  "F5 stca_unresolved: STCA PGT303 / ROT294: first clearance after 80 s (PGT303 climb FL360), limit 60 s.",
+  "F6 stca_unresolved: STCA PGT303 / ROT294: first clearance after 12 s (ROT294 approved: requests 25° left for weather); separation was lost at 11:27.",
+  "F7 los: PGT303 / ROT294: 3.9 NM and 0 ft at the closest; minima 5 NM or 1000 ft."
+ ],
+ "mustMention": [
+  "F1",
+  "F2",
+  "F3",
+  "F4",
+  "F5",
+  "F6",
+  "F7"
+ ],
+ "mustNotClaim": [],
+ "mustNotAdvise": []
+}

@@ -17,7 +17,10 @@
     "screenshots": "node scripts/screenshots.mjs",
     "guide:shots": "node scripts/guide-shots.mjs",
     "airac": "node scripts/airac-update.mjs",
-    "debrief": "node scripts/debrief.mjs"
+    "debrief": "node scripts/debrief.mjs",
+    "eval:debrief": "node scripts/eval-debrief.mjs",
+    "eval:golden": "node scripts/eval-golden.mjs",
+    "eval:rescore": "node scripts/eval-rescore.mjs"
   },
   "devDependencies": {
     "@anthropic-ai/sdk": "1.8.0",

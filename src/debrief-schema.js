@@ -38,6 +38,15 @@ export const CHARACTERISATION = /\b(lose|loses|lost|losing) (the|his|her|their) 
  */
 export const UNCONTROLLED_ADVICE = /\bassumed or not\b|\bwhether (or not )?(it|they|the \w+) (was|were|is|are|had been|have been) assumed\b|\b(even|also) (if|when|though) (it|they|the \w+) (was|were|is|are|had|has|have)( not|n't)( yet)?( been)? assumed\b|\bregardless of (whether|control|its control|their control)\b|\bwithout assuming (it|them)( first)?\b/i;
 
+/**
+ * Advice to act on traffic already handed on (easy.json: "Keep listening for and acting on level busts
+ * and requests, including those from recently transferred traffic").
+ */
+export const TRANSFERRED_TRAFFIC_ADVICE = /\b(act(ing)? on|answer(ing)?|respond(ing)? to|re-?clear(ing)?|listen(ing)? for)\b[^.]{0,80}\b(recently |just[- ])?transferred (traffic|aircraft|flights?)\b/i;
+/** A sentence that advises (next time, should...), and one that acts on an aircraft: together, advice to act on it. */
+export const ADVISING = /\b(next time|should|could|consider|make sure|keep|aim to|try to|watch|remember)\b/i;
+const ACTING = /\b(re-?clear\w*|answer\w*|respond\w*|correct\w*|act(ing)? on|climb|descend|turn)\b/i;
+
 const cited = { type: 'array', items: { type: 'string' } };
 /** The answer's shape, sent as output_config.format; validateDebrief checks it again, with the ids. */
 export const DEBRIEF_SCHEMA = {
@@ -109,6 +118,8 @@ export function validateDebrief(d, ctx) {
 
   const texts = [['summary', d.summary]];
   const known = id => ctx.findingIds.has(id) || ctx.ids.has(id);
+  // the summary names the findings the observations had no room for: every id it names must exist
+  for (const id of new Set(d.summary.match(MENTIONED_ID) || [])) if (!known(id)) errors.push(`summary: "${id}" is not a finding or an event in this record.`);
   const text = (where, x) => {
     if (!isStr(x.text) || !x.text.trim()) { errors.push(`${where}: text must be text.`); return; }
     if (x.text.length > L.textChars) errors.push(`${where}: text is ${x.text.length} characters, ${x.text.length - L.textChars} over the ${L.textChars} limit.`);
@@ -142,6 +153,14 @@ export function validateDebrief(d, ctx) {
     if (!OBSERVED_COMPETENCIES.includes(o.competency)) errors.push(`${where}: competency must be one of: ${OBSERVED_COMPETENCIES.join(', ')}.`);
     else if (fs.length && !fs.some(id => ctx.findingCompetency.get(id) === o.competency)) errors.push(`${where}: competency "${o.competency}" is not the competency of any finding it cites (${[...new Set(fs.map(id => ctx.findingCompetency.get(id)))].join(', ')}).`);
     const info = fs.map(id => [id, ctx.findingInfo && ctx.findingInfo.get(id)]).filter(([, x]) => x);
+    // an inject that fired after its aircraft was transferred was not the trainee's to act on: the
+    // observation may describe it, never advise acting on it (easy.json: "Next time: ... re-clear any
+    // deviation from the cleared level within 60 s", for a level bust 14 s after the transfer)
+    if (typeof o.text === 'string') for (const [id, x] of info) {
+      if (!x.afterTransfer) continue;
+      const s = o.text.split(/(?<=[.;!?])\s+/).find(y => ADVISING.test(y) && ACTING.test(y));
+      if (s) errors.push(`${where}: ${id}'s inject fired after ${x.afterTransfer.cs} was transferred (${x.afterTransfer.transferred}, inject at ${x.afterTransfer.fired}): it was no longer the trainee's aircraft. Say so, and give no advice to act on it ("${s.slice(0, 80)}").`);
+    }
     // findings of different kinds go together only as one chain of events: they share an aircraft
     for (let x = 0; x < info.length; x++) for (let y = x + 1; y < info.length; y++) {
       const [ia, a] = info[x], [ib, b] = info[y];
@@ -170,6 +189,7 @@ export function validateDebrief(d, ctx) {
   for (const [where, t] of texts) {
     if (CHARACTERISATION.test(t)) errors.push(`${where}: "${t.match(CHARACTERISATION)[0]}" characterises the trainee; describe what happened and leave judgements to the instructor.`);
     if (UNCONTROLLED_ADVICE.test(t)) errors.push(`${where}: "${t.match(UNCONTROLLED_ADVICE)[0]}": advise clearances only for aircraft under the trainee's control; for one it never assumed, the advice is to assume it first.`);
+    if (TRANSFERRED_TRAFFIC_ADVICE.test(t)) errors.push(`${where}: "${t.match(TRANSFERRED_TRAFFIC_ADVICE)[0]}": traffic already transferred is no longer the trainee's; give no advice to act on it.`);
     if (SCORE.test(t)) errors.push(`${where}: no scores, ratings or percentages; explain the findings instead ("${t.match(SCORE)[0]}").`);
     errors.push(...numberErrors(where, t, ctx));
     // a name as a whole word, never inside an id, a callsign or a number; the pseudonym is not a name.
