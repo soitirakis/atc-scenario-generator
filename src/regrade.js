@@ -16,10 +16,10 @@ import { fmtT } from './geo.js';
 
 const ONE_AIRCRAFT = Object.keys(TARGETING.minStayS).filter(t => t !== 'WEATHER_CELL');
 export const ENGINE_CHANGES = [
-  { pr: 53, upTo: 3, types: ONE_AIRCRAFT, text: 'an inject the trainee must answer on one aircraft is not graded when that aircraft was not on the frequency or left before it could be answered' },
-  { pr: 54, upTo: 4, types: ['CLIMB_REQUEST', 'COORD_REQUEST', 'WEATHER_CELL'], text: 'a request is answered by a reply or by a clearance on its subject, timed to that transmission; a deviation less than 30 s after its request does not count against the trainee' },
-  { pr: 57, upTo: 4, types: Object.keys(TYPES), text: 'an objective still open when the session ends is not graded' },
-  { pr: 58, upTo: 4, types: ['WEATHER_CELL'], text: 'requests from any of the trainee\'s aircraft near the cell count, not only the flight the inject names' }
+  { pr: 53, upTo: 3, types: ONE_AIRCRAFT, text: 'an inject the trainee must answer on one aircraft is not graded when that aircraft was not on the frequency or left before it could be answered', plain: 'an inject on one aircraft is no longer graded when that aircraft was not on the trainee\'s frequency or left before it could be answered' },
+  { pr: 54, upTo: 4, types: ['CLIMB_REQUEST', 'COORD_REQUEST', 'WEATHER_CELL'], text: 'a request is answered by a reply or by a clearance on its subject, timed to that transmission; a deviation less than 30 s after its request does not count against the trainee', plain: 'a request now counts as answered by a reply or by a clearance on what was asked (any level clearance for a level request), timed to that transmission; a deviation less than 30 s after its request no longer counts against the trainee' },
+  { pr: 57, upTo: 4, types: Object.keys(TYPES), text: 'an objective still open when the session ends is not graded', plain: 'an objective still open when the session ends is no longer graded' },
+  { pr: 58, upTo: 4, types: ['WEATHER_CELL'], text: 'requests from any of the trainee\'s aircraft near the cell count, not only the flight the inject names', plain: 'for a CB cell, deviation requests from any of the trainee\'s aircraft near the cell now count, not only the flight the inject names' }
 ];
 
 // a reply to a pilot request (Sim.answer): approved, refused (unable) or acknowledged
@@ -86,4 +86,19 @@ export function gradingNote(g, version = g.version) {
     regraded: g.regraded.map(x => `${x.id} ${TYPES[x.type]}${x.target ? ` · ${x.target}` : ''}: stored ${word(x.stored)}; with the current rules ${x.current ? word(x.current) : `not graded (${x.reason})`} (#${x.pr}: ${change(x.pr).text})`),
     older_engine: g.olderEngine.map(x => `${x.id} ${TYPES[x.type]}${x.target ? ` · ${x.target}` : ''}: graded by the engine that saved this record (version ${version}); it could not be checked against ${x.prs.map(p => `#${p} (${change(p).text})`).join('; ')}`)
   };
+}
+
+/**
+ * The same for the instructor, in plain words and with no change numbers: per result, what it was, what
+ * it is with the current rules and which rule changed; for one that could not be re-graded, what changed
+ * since and that the instructor should check it.
+ */
+export function instructorNotes(g) {
+  const word = x => (x ? `${x.state}${x.reason ? ` (${x.reason})` : ''}` : 'not graded');
+  const plain = pr => ENGINE_CHANGES.find(c => c.pr === pr).plain;
+  const name = x => `${TYPES[x.type]}${x.target ? ` · ${x.target}` : ''}`;
+  return [
+    ...g.regraded.map(x => `${name(x)}: was ${word(x.stored)}; with the current rules ${x.current ? word(x.current) : `not graded, because ${x.reason}`}. The rules changed: ${plain(x.pr)}.`),
+    ...g.olderEngine.map(x => `${name(x)}: graded by an older version of the rules, and the record does not hold what is needed to grade it again. Since then: ${x.prs.map(plain).join('; ')}. Check this inject yourself.`)
+  ];
 }

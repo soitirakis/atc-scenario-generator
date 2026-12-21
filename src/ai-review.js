@@ -5,9 +5,10 @@
 // marked as edited. What is stored is the draft, each decision, the model, the date, the cost and the
 // validator's result; never the API key (validateAiDebrief allows only these fields).
 import { findingsOf } from './findings.js';
-import { EDIT_MAX } from './ai-review-schema.js';
+import { instructorNotes } from './regrade.js';
+import { EDIT_MAX, upgradeReview } from './ai-review-schema.js';
 
-export { ITEM_KINDS, ITEM_STATUS, EDIT_MAX, validateAiDebrief } from './ai-review-schema.js';
+export { ITEM_KINDS, ITEM_STATUS, EDIT_MAX, validateAiDebrief, upgradeReview, validatePreviousDrafts } from './ai-review-schema.js';
 const LABEL = { summary: 'Summary', observation: 'Observation', strength: 'Strength', next_focus: 'Next focus' };
 const ID = /\b[FECIS]\d+\b/g;
 
@@ -24,7 +25,7 @@ export function reviewFromRun(r, { model, date, errors = null }) {
   if (r.ok) {
     const d = r.debrief, add = (kind, k, x) => items.push({
       id: kind === 'summary' ? 'summary' : `${kind}-${k + 1}`, kind, text: x.text, original: x.text,
-      ...(x.competency ? { competency: x.competency } : {}), evidence: x.evidence ? [...x.evidence] : [...new Set(x.text.match(ID) || [])], status: 'pending'
+      ...(x.competency ? { competency: x.competency } : {}), evidence: x.evidence ? [...x.evidence] : [...new Set(x.text.match(ID) || [])], status: 'pending', history: []
     });
     add('summary', 0, { text: d.summary });
     d.observations.forEach((x, k) => add('observation', k, x));
@@ -81,15 +82,17 @@ export const editsOf = item => (item.history || []).filter(h => h.action === 'ed
  * finished (nothing pending). acceptedAsWritten: accepted with the AI's text.
  */
 export function reviewStats(review) {
-  const c = reviewCounts(review), items = (review && review.items) || [];
+  const r = upgradeReview(review), c = reviewCounts(r), items = (r && r.items) || [];
   const edits = items.reduce((s, x) => s + editsOf(x), 0), editedItems = items.filter(x => editsOf(x) > 0).length;
-  return { items: items.length, ...c, acceptedAsWritten: c.accepted, edits, editedItems, finished: items.length > 0 && c.pending === 0 };
+  // a draft made before the edit history: each edited item counts its one known edit
+  return { items: items.length, ...c, acceptedAsWritten: c.accepted, edits, editedItems, finished: items.length > 0 && c.pending === 0, historyRecorded: !r || r.historyRecorded !== false };
 }
 
 /** The counter at the top of the review: "8 items: 5 accepted, 2 edited, 1 deleted, 0 pending · 3 edits on 2 items". */
 export function reviewLine(review) {
   const s = reviewStats(review), n = (k, w) => `${k} ${w}${k === 1 ? '' : 's'}`;
-  return `${n(s.items, 'item')}: ${s.accepted} accepted, ${s.edited} edited, ${s.deleted} deleted, ${s.pending} pending · ${n(s.edits, 'edit')} on ${n(s.editedItems, 'item')}`;
+  const edits = s.historyRecorded ? `${n(s.edits, 'edit')} on ${n(s.editedItems, 'item')}` : `edit history not recorded for this draft (${n(s.edits, 'edit')} counted, one per edited item)`;
+  return `${n(s.items, 'item')}: ${s.accepted} accepted, ${s.edited} edited, ${s.deleted} deleted, ${s.pending} pending · ${edits}`;
 }
 
 /**
@@ -117,9 +120,9 @@ export function wordDiff(a, b) {
  * The system's note above a draft of a record graded by an older engine (gradingNote, src/regrade.js):
  * shown once by the app, never in the AI's items. null for a record graded by the current engine.
  */
-export function regradeBanner(note) {
-  if (!note || (!note.regraded.length && !note.older_engine.length)) return null;
-  return { title: 'Saved by an older version: findings re-graded with current rules.', lines: [...note.regraded, ...note.older_engine] };
+export function regradeBanner(g) {
+  if (!g || (!g.regraded.length && !g.olderEngine.length)) return null;
+  return { title: 'Saved by an older version: findings re-graded with current rules.', lines: instructorNotes(g) };
 }
 
 /** The record ids in a text (F, E, C, I, S and a number), in order, each once. */

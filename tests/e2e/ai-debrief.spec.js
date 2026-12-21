@@ -8,7 +8,7 @@ import fs from 'node:fs';
 const KEY = 'e2e-test-key-7f3a9c21-not-a-real-key';
 const API = 'https://api.anthropic.com/v1/messages';
 
-/** Route the API. mode 'good' drafts a valid debrief, 'bad' one citing a finding that does not exist (rejected twice). */
+/** Route the API. mode 'good' drafts a valid debrief, 'bad' one citing a finding that does not exist (rejected twice); a function gives the mode per request. */
 async function mockApi(page, mode = 'good') {
   const calls = [];
   await page.route('https://api.anthropic.com/**', async route => {
@@ -20,7 +20,7 @@ async function mockApi(page, mode = 'good') {
     if (!results.length) out = msg([{ type: 'tool_use', id: 'tu1', name: 'list_findings', input: {} }], 'tool_use');
     else {
       const f = JSON.parse(results[0].content), first = f[0];
-      const debrief = mode === 'bad'
+      const debrief = (typeof mode === 'function' ? mode() : mode) === 'bad'
         ? { summary: 'A session with findings.', observations: [{ text: 'This rests on F99.', competency: 'Situational Awareness', evidence: ['F99'] }], strengths: [], next_focus: [] }
         : {
           summary: first ? `The record holds findings for the instructor to review, led by ${first.label.toLowerCase()}.` : 'The record holds no findings.',
@@ -242,9 +242,74 @@ test('a record saved by an older version: the re-grading banner once, above the 
   await expect(page.locator('#aiBanner')).toContainText('Saved by an older version: findings re-graded with current rules.');
   await expect(page.locator('#aiBanner')).toHaveCount(1);
   await page.locator('#aiBanner summary').click();
-  await expect(page.locator('#aiBanner li')).toContainText(['I1 CB cell and deviations · AFR1628: graded by the engine that saved this record (version 4)']);
+  await expect(page.locator('#aiBanner li')).toHaveText(['CB cell and deviations · AFR1628: graded by an older version of the rules, and the record does not hold what is needed to grade it again. Since then: a request now counts as answered by a reply or by a clearance on what was asked (any level clearance for a level request), timed to that transmission; a deviation less than 30 s after its request no longer counts against the trainee; for a CB cell, deviation requests from any of the trainee\'s aircraft near the cell now count, not only the flight the inject names. Check this inject yourself.']);
+  await expect(page.locator('#aiBanner')).not.toContainText('#');
   await expect(page.locator('#debAi .ai-item')).not.toContainText(['older']);
   expect(calls[0].body.system).toContain('do not mention re-grading, older engines or record versions in the summary, observations, strengths or focus items');
+});
+
+test('a draft made before the edit history: its edit counted, and "edit history not recorded" instead of 0', async ({ page }, info) => {
+  await mockApi(page);
+  // los.json as the app stored it after a draft reviewed before the edit history existed
+  const los = JSON.parse(fs.readFileSync(new URL('../eval/golden/los.json', import.meta.url), 'utf8'));
+  const item = (id, kind, text, status, more = {}) => ({ id, kind, text, original: text, evidence: [], status, ...more });
+  const rec = { ...los, schemaVersion: 6, savedVersion: 4, startControl: 'not logged', aiDebrief: {
+    model: 'claude-opus-5-5', date: '2026-12-21T18:27:00.000Z', ok: true, requests: 3, answers: 1, retry: false, usage: { input: 1, cacheWrite: 0, cacheRead: 0, output: 1 }, cost: 0.09, validator: { ok: true, errors: [] }, reviewedAt: '2026-12-21T18:30:00.000Z',
+    items: [item('summary', 'summary', 'Separation was lost once.', 'accepted'),
+      { ...item('observation-1', 'observation', 'The first clearance came after the alert ended (F1, S1).', 'edited', { competency: 'Separation & Conflict Resolution', evidence: ['F1', 'S1'] }), text: 'My own words (F1).', editedAt: '2026-12-21T18:29:00.000Z' },
+      item('next_focus-1', 'next_focus', 'Act on the first alert.', 'deleted', { competency: 'Separation & Conflict Resolution' })] } };
+  const file = info.outputPath('los-old-draft.json'); fs.writeFileSync(file, JSON.stringify(rec));
+  await open(page, '/');
+  await page.locator('#tab-history').click();
+  await page.locator('#histFile').setInputFiles(file);
+  await page.locator('#histList .hist-row').first().locator('[data-h="open"]').click();
+  await expect(page.locator('#aiCounts')).toContainText('3 items: 1 accepted, 1 edited, 1 deleted, 0 pending · edit history not recorded for this draft (1 edit counted, one per edited item)');
+  const obs = page.locator('#debAi .ai-item[data-item="observation-1"]');
+  await expect(obs.locator('[data-edits]')).toHaveText('edited 1×');
+  await obs.locator('[data-act="history"]').click();
+  await expect(obs.locator('.ai-hist')).toContainText('Edit history not recorded for this draft');
+  await expect(obs.locator('.ai-steps li')).toHaveCount(1);
+});
+
+test('Draft again: asked first; the old draft and its decisions kept under Earlier drafts; a failed new draft leaves the current one', async ({ page }) => {
+  let mode = 'good';
+  const calls = await mockApi(page, () => mode);
+  await open(page, '/');
+  await endSession(page);
+  await addKey(page);
+  await page.locator('#debAi [data-act="draft"]').click();
+  await page.locator('#debAi .ai-item[data-item="summary"] [data-act="accept"]').click();
+  await page.locator('#debAi .ai-item[data-item="next_focus-1"] [data-act="delete"]').click();
+  await page.locator('#debAi [data-act="redraft"]').click();
+  await expect(page.locator('#aiConfirm')).toContainText('This draft and every decision on it stay in the record, under Earlier drafts; nothing is deleted.');
+  await page.locator('#aiConfirm [data-act="noredraft"]').click();
+  await expect(page.locator('#aiConfirm')).toHaveCount(0);
+  expect(calls).toHaveLength(2);
+  await page.locator('#debAi [data-act="redraft"]').click();
+  await page.locator('#aiConfirm [data-act="draft"]').click();
+  await expect(page.locator('#aiCounts')).toContainText('3 items: 0 accepted, 0 edited, 0 deleted, 3 pending');
+  await page.locator('#aiPrev summary').click();
+  await expect(page.locator('#aiPrev summary')).toHaveText('Earlier drafts of this session (1), kept with their decisions');
+  await expect(page.locator('#aiPrev')).toContainText('3 items: 1 accepted, 0 edited, 1 deleted, 1 pending');
+  // a new attempt that fails: this draft stays, the attempt is kept with its reasons
+  await page.locator('#debAi .ai-item[data-item="summary"] [data-act="accept"]').click();
+  mode = 'bad';
+  await page.locator('#debAi [data-act="redraft"]').click();
+  await page.locator('#aiConfirm [data-act="draft"]').click();
+  await expect(page.locator('#aiNotice2')).toContainText('The new draft did not pass the checks; this draft is unchanged.');
+  await expect(page.locator('#aiNotice2 .ai-why')).toContainText('"F99" is not a finding or an event in this record.');
+  await expect(page.locator('#aiCounts')).toContainText('3 items: 1 accepted, 0 edited, 0 deleted, 2 pending');
+  await page.locator('#aiPrev summary').click();
+  await expect(page.locator('#aiPrev summary')).toHaveText('Earlier drafts of this session (2), kept with their decisions');
+  // kept in the record: reopened from History
+  await page.locator('#debClose').click();
+  await page.locator('#tab-history').click();
+  await page.locator('#histList .hist-row').first().locator('[data-h="open"]').click();
+  await expect(page.locator('#aiCounts')).toContainText('3 items: 1 accepted, 0 edited, 0 deleted, 2 pending');
+  await expect(page.locator('#aiPrev summary')).toHaveText('Earlier drafts of this session (2), kept with their decisions');
+  await page.locator('#aiPrev summary').click();
+  await expect(page.locator('#aiPrev')).toContainText('no draft: ');
+  expect(await noOverflow(page)).toBe(true);
 });
 
 test('a draft that fails validation: no draft, only the reasons', async ({ page }) => {

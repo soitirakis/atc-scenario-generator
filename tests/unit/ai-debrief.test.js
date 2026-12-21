@@ -14,7 +14,7 @@ import * as lib from '../../scripts/debrief-lib.mjs';
 import { PRICES } from '../../scripts/eval-lib.mjs';
 import { keyStore, keyHint, KEY_ITEM } from '../../src/ai-key.js';
 import { browserClient, apiErrorText, API, ApiError } from '../../src/ai-transport.js';
-import { reviewFromRun, decide, reviewCounts, reviewStats, reviewLine, editsOf, wordDiff, idsIn, regradeBanner, itemLabel, evidenceTarget, evidenceTime, nearestSnapshot, validateAiDebrief } from '../../src/ai-review.js';
+import { reviewFromRun, decide, reviewCounts, reviewStats, reviewLine, editsOf, wordDiff, idsIn, regradeBanner, upgradeReview, validatePreviousDrafts, itemLabel, evidenceTarget, evidenceTime, nearestSnapshot, validateAiDebrief } from '../../src/ai-review.js';
 import { regradeRecord, gradingNote } from '../../src/regrade.js';
 
 // The AI debrief in the app (PR A): the shared core, the key, the browser transport, the review and its
@@ -211,13 +211,36 @@ describe('the review (src/ai-review.js)', () => {
       { at: '2026-12-21T12:03:00.000Z', action: 'undo' }, { at: '2026-12-21T12:04:00.000Z', action: 'edit', text: 'Third version.' }]);
     expect([editsOf(r.items[1]), editsOf(r.items[2]), editsOf(r.items[0])]).toEqual([3, 1, 0]);
     r = decide(decide(decide(r, 'summary', 'accept'), 'strength-1', 'delete'), 'next_focus-1', 'accept');
-    expect(reviewStats(r)).toEqual({ items: 5, pending: 0, accepted: 2, edited: 2, deleted: 1, acceptedAsWritten: 2, edits: 4, editedItems: 2, finished: true });
+    expect(reviewStats(r)).toEqual({ items: 5, pending: 0, accepted: 2, edited: 2, deleted: 1, acceptedAsWritten: 2, edits: 4, editedItems: 2, finished: true, historyRecorded: true });
     expect(reviewLine(r)).toBe('5 items: 2 accepted, 2 edited, 1 deleted, 0 pending · 4 edits on 2 items');
     expect(reviewLine(review())).toBe('5 items: 0 accepted, 0 edited, 0 deleted, 5 pending · 0 edits on 0 items');
     expect(validateAiDebrief(r)).toEqual([]);
     // an edit back to the AI's text after other edits: accepted, and the edit is kept
     const back = decide(r, 'observation-2', 'edit', { text: r.items[2].original, at: 't' });
     expect([back.items[2].status, editsOf(back.items[2])]).toEqual(['accepted', 2]);
+  });
+  it('a draft made before the edit history (editedAt, no history): its edit counted, and the counter says the history was not recorded', () => {
+    const r = review(), legacy = { ...r, reviewedAt: 't9', items: r.items.map(({ history, ...it }, k) => (k === 1 ? { ...it, text: 'My words.', status: 'edited', editedAt: '2026-12-21T18:27:00.000Z' } : { ...it, status: k === 3 ? 'deleted' : 'accepted' })) };
+    expect(validateAiDebrief(legacy)[0]).toMatch(/unknown field editedAt/); // as stored then
+    const up = upgradeReview(legacy);
+    expect(up.historyRecorded).toBe(false);
+    expect(up.items[1].history).toEqual([{ at: '2026-12-21T18:27:00.000Z', action: 'edit', text: 'My words.' }]);
+    expect(up.items[0].history).toEqual([]);
+    expect(validateAiDebrief(up)).toEqual([]);
+    expect(upgradeReview(up)).toBe(up); // once
+    expect(upgradeReview(review())).toEqual(review()); // a draft made now is not touched
+    expect(reviewLine(legacy)).toBe('5 items: 3 accepted, 1 edited, 1 deleted, 0 pending · edit history not recorded for this draft (1 edit counted, one per edited item)');
+    // decisions after that are recorded as usual; the note stays, the history is still incomplete
+    const more = decide(up, 'observation-1', 'edit', { text: 'My words, again.', at: 't10' });
+    expect([editsOf(more.items[1]), reviewStats(more).historyRecorded]).toEqual([2, false]);
+    expect(validateAiDebrief({ ...review(), historyRecorded: true })).toEqual(['aiDebrief.historyRecorded is only there, false, for a draft made before the edit history.']);
+  });
+  it('earlier drafts (Draft again): each one kept whole, checked like the current one', () => {
+    expect(validatePreviousDrafts(undefined)).toEqual([]);
+    expect(validatePreviousDrafts([review(), reviewFromRun({ ok: false, errors: ['x'], usage: {} }, { model: 'm', date: 'd' })])).toEqual([]);
+    expect(validatePreviousDrafts([{ ...review(), apiKey: KEY }])).toEqual(['aiDebriefPrevious 1: aiDebrief: unknown field apiKey.']);
+    expect(validatePreviousDrafts([null])).toEqual(['aiDebriefPrevious 1: a draft, not null.']);
+    expect(validatePreviousDrafts('x')).toEqual(['aiDebriefPrevious must be a list of earlier drafts.']);
   });
   it('the changes between the AI\'s text and the final one, word by word', () => {
     expect(wordDiff('Separation was lost at 03:01 after a late clearance.', 'Separation was lost at 03:01 after a clearance that came late.')).toEqual([
@@ -228,10 +251,17 @@ describe('the review (src/ai-review.js)', () => {
   });
   it('the re-grading banner: once, from the system, for a record graded by an older engine; none for one graded now', () => {
     const old = JSON.parse(read('tests/eval/golden/los.json'));
-    const b = regradeBanner(gradingNote(regradeRecord(old)));
+    const b = regradeBanner(regradeRecord(old));
     expect(b.title).toBe('Saved by an older version: findings re-graded with current rules.');
-    expect(b.lines).toEqual([expect.stringMatching(/^I1 CB cell and deviations · AFR1628: graded by the engine that saved this record \(version 4\)/)]);
-    expect(regradeBanner(gradingNote(regradeRecord(JSON.parse(read('tests/eval/golden/gen-routine-ner.json')))))).toBeNull();
+    // for the instructor: what changed in the rules, no change numbers, and check it yourself
+    expect(b.lines).toEqual(['CB cell and deviations · AFR1628: graded by an older version of the rules, and the record does not hold what is needed to grade it again. Since then: a request now counts as answered by a reply or by a clearance on what was asked (any level clearance for a level request), timed to that transmission; a deviation less than 30 s after its request no longer counts against the trainee; for a CB cell, deviation requests from any of the trainee\'s aircraft near the cell now count, not only the flight the inject names. Check this inject yourself.']);
+    const busy2 = regradeBanner(regradeRecord(JSON.parse(read('tests/eval/golden/busy2.json'))));
+    expect(busy2.lines.slice(0, 2)).toEqual([
+      'Level bust · THY1667: was not met (not re-cleared within 60 s); with the current rules not graded, because THY1667 was not on your frequency (transferred at 09:53, before the inject fired at 10:00). The rules changed: an inject on one aircraft is no longer graded when that aircraft was not on the trainee\'s frequency or left before it could be answered.',
+      'Level request · DLH753: was not met (not answered within 60 s); with the current rules met (answered after 14 s (climb FL380)). The rules changed: a request now counts as answered by a reply or by a clearance on what was asked (any level clearance for a level request), timed to that transmission; a deviation less than 30 s after its request no longer counts against the trainee.']);
+    expect(busy2.lines[2]).toMatch(/^CB cell and deviations · RYR413: .* Check this inject yourself\.$/);
+    for (const l of [...b.lines, ...busy2.lines]) expect(l).not.toMatch(/#\d|version \d/);
+    expect(regradeBanner(regradeRecord(JSON.parse(read('tests/eval/golden/gen-routine-ner.json'))))).toBeNull();
     expect(core.SYSTEM).toContain('do not mention re-grading, older engines or record versions in the summary, observations, strengths or focus items');
   });
   it('a run with no draft keeps only why: the validator\'s reasons, or the API error in plain words', () => {
@@ -296,6 +326,13 @@ describe('storage in the session record (version 6), and where the key never goe
     expect(back.records[0].aiDebrief.items.map(x => x.status)).toEqual(['accepted', 'edited', 'pending', 'pending', 'pending']);
     expect(back.records[0].aiDebrief.items[1].history.map(h => [h.action, h.text])).toEqual([['edit', 'Edited once.'], ['edit', 'Edited by me.']]);
     expect(back.records[0].aiDebrief.items[2].history.map(h => h.action)).toEqual(['undo']);
+  });
+  it('a record holding a draft made before the edit history, and earlier drafts, imports; the draft is converted', () => {
+    const r = withReview(), legacy = { ...r.aiDebrief, items: r.aiDebrief.items.map(({ history, ...it }) => (it.status === 'edited' ? { ...it, editedAt: '2026-12-21T18:27:00.000Z' } : it)) };
+    const back = readImport(JSON.parse(JSON.stringify(bundle([{ ...r, aiDebrief: legacy, aiDebriefPrevious: [r.aiDebrief] }]))), countries);
+    expect(back.errors).toEqual([]);
+    expect(back.records[0].aiDebrief).toMatchObject({ historyRecorded: false, items: expect.arrayContaining([expect.objectContaining({ status: 'edited', history: [{ at: '2026-12-21T18:27:00.000Z', action: 'edit', text: 'Edited by me.' }] })]) });
+    expect(back.records[0].aiDebriefPrevious).toEqual([r.aiDebrief]);
   });
   it('an imported record carrying a key in its review is refused', () => {
     const bad = withReview(); bad.aiDebrief = { ...bad.aiDebrief, apiKey: KEY };

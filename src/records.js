@@ -4,7 +4,7 @@ import { exportScenario, validateScenarioFile } from './scenario.js';
 import { TYPES, START_ASSUME } from './sim.js';
 import { bandText } from './country.js';
 import { fmtT } from './geo.js';
-import { validateAiDebrief } from './ai-review-schema.js';
+import { validateAiDebrief, validatePreviousDrafts, upgradeReview } from './ai-review-schema.js';
 
 // Version 2 adds sectorBand, snapshots and remarks. Version 3 adds an id to every timeline event
 // (E1, E2, ...), clearance (C1, ...) and inject (I1, ...), and the STCA alert log (alerts, S1, ...),
@@ -18,7 +18,8 @@ import { validateAiDebrief } from './ai-review-schema.js';
 // only inferred (debrief-tools.js, controlOf).
 // Version 6 adds aiDebrief: the AI debrief drafted in the app and the instructor's review of it
 // (src/ai-review.js; null until one is drafted). Never the API key: only the fields validateAiDebrief
-// knows are allowed. Older records get aiDebrief null.
+// knows are allowed. Older records get aiDebrief null. aiDebriefPrevious, when there, keeps the earlier
+// drafts and failed attempts when the instructor drafts again: nothing is overwritten.
 export const SCHEMA_VERSION = 6;
 /** Whether a clearance entry is a controller action, not a system entry (START_ASSUME). */
 export const byTrainee = c => c.by !== 'system';
@@ -91,6 +92,9 @@ export function upgradeRecord(j) {
   if (j.schemaVersion === 3) j = { ...j, schemaVersion: 4, alerts: Array.isArray(j.alerts) ? j.alerts.map(a => ({ ...a, clearableAt: null })) : j.alerts };
   if (j.schemaVersion === 4) j = { ...j, schemaVersion: 5, startControl: 'not logged' };
   if (j.schemaVersion === 5) j = { ...j, schemaVersion: 6, aiDebrief: null };
+  // a draft made before the edit history (upgradeReview)
+  if (j.aiDebrief) { const a = upgradeReview(j.aiDebrief); if (a !== j.aiDebrief) j = { ...j, aiDebrief: a }; }
+  if (Array.isArray(j.aiDebriefPrevious) && j.aiDebriefPrevious.some(x => upgradeReview(x) !== x)) j = { ...j, aiDebriefPrevious: j.aiDebriefPrevious.map(upgradeReview) };
   return j;
 }
 
@@ -179,6 +183,7 @@ export function validateRecord(j, countries) {
   if (!['logged', 'not logged'].includes(j.startControl)) errors.push("startControl must be 'logged' or 'not logged'.");
   if (j.aiDebrief === undefined) errors.push('aiDebrief must be null or the AI debrief review.');
   else errors.push(...validateAiDebrief(j.aiDebrief));
+  errors.push(...validatePreviousDrafts(j.aiDebriefPrevious));
   if (j.savedVersion !== undefined && !(Number.isInteger(j.savedVersion) && j.savedVersion >= 1 && j.savedVersion < SCHEMA_VERSION)) errors.push(`savedVersion, when there, must be the version the record was saved as, 1 to ${SCHEMA_VERSION - 1}.`);
   const num = v => v === null || isNum(v);
   if (!Array.isArray(j.alerts) || j.alerts.some(a => !a || !isStr(a.a) || !isStr(a.b) || !isNum(a.t) || ![a.predAt, a.losAt, a.end, a.minNM, a.minFt, a.clearableAt].every(num) || !isNum(a.vminFt) || typeof a.ours !== 'boolean')) errors.push('alerts must be a list of { id, a, b, t, predAt, losAt, end, minNM, minFt, vminFt, ours, clearableAt }.');

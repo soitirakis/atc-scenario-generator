@@ -23,7 +23,7 @@ import { findingsOf, competencySummary, quantity, summaryWords } from './finding
 import { progressOf, trainees, traineeKey, PROGRESS } from './progress.js';
 import { barsSvg, closestSvg, squaresSvg, profileSvg } from './charts.js';
 import { openRecords } from './store.js';
-import { regradeRecord, gradingNote } from './regrade.js';
+import { regradeRecord, instructorNotes } from './regrade.js';
 import { DEBRIEF, MODELS, runDebrief, idleReason, pseudonymOf } from './debrief-core.js';
 import { keyStore } from './ai-key.js';
 import { browserClient, apiErrorText } from './ai-transport.js';
@@ -796,8 +796,8 @@ function debriefInjects(d) {
  */
 function debriefFindings(rec) {
   if (!rec) return '';
-  const g = regradeRecord(rec), fs = findingsOf(g.record), sum = competencySummary(fs, g.record), note = gradingNote(g);
-  const regraded = note.regraded.length ? `<p class="note">Re-graded with the current rules (the record was saved as version ${note.record_version}): ${note.regraded.map(esc).join(' ')}</p>` : '';
+  const g = regradeRecord(rec), fs = findingsOf(g.record), sum = competencySummary(fs, g.record), notes = instructorNotes({ ...g, olderEngine: [] });
+  const regraded = notes.length ? `<p class="note">Saved by an older version: findings re-graded with current rules. ${notes.map(esc).join(' ')}</p>` : '';
   const items = fs.map(f => `<div class="find-item" data-ref="${esc(f.id)}"><div class="find-h"><span class="eid">${esc(f.id)}</span><b>${fmtT(f.t)}</b> ${esc(f.label)} <span class="find-c">${esc(f.competency)}</span></div>`
     + `<div>${esc(f.text)}</div><div class="find-m">measured ${esc(quantity(f.measured))} · limit ${esc(quantity(f.limit))} · evidence <span class="refs">${esc(f.refs.join(' '))}</span></div></div>`).join('');
   const comp = sum.map(c => {
@@ -842,7 +842,7 @@ function showDebrief(rec = null) {
   $('debReplay').hidden = !rec;
   $('debExport').hidden = $('debPdf').hidden = $('debPdfProgressBox').hidden = $('debRemarksBox').hidden = !rec && !ui.lastRecord;
   $('debRemarks').value = (rec || ui.lastRecord || { remarks: '' }).remarks;
-  ai.editing = null; ai.history.clear();
+  ai.editing = null; ai.history.clear(); ai.confirmRedraft = false; ai.notice = null;
   renderAi();
   $('debrief').hidden = false;
 }
@@ -852,7 +852,7 @@ function showDebrief(rec = null) {
 // aiKeys (src/ai-key.js): memory for this tab, or this device when remembered; nothing else holds it.
 // the trainee window gets no storage either: a key remembered on this device is never read there
 const aiKeys = keyStore(ROLE === 'trainee' ? null : (() => { try { return globalThis.localStorage; } catch { return null; } })());
-const ai = { running: null, editing: null, history: new Set(), model: DEBRIEF.model };
+const ai = { running: null, editing: null, history: new Set(), confirmRedraft: false, notice: null, model: DEBRIEF.model };
 const aiRecord = () => ui.viewRecord || ui.lastRecord;
 const modelLabel = m => (MODELS[m] ? MODELS[m].label : m);
 const usd = x => `US$${Number(x).toFixed(4)}`;
@@ -863,11 +863,15 @@ function renderAi() {
   const box = $('debAi'), rec = aiRecord(), card = $('debCard');
   if (ROLE === 'trainee' || !rec) { box.hidden = true; card.classList.remove('wide'); return; }
   box.hidden = false;
+  // a draft made before the edit history is read as it is stored now (upgradeReview); saved with the next decision
+  const up = upgradeRecord(rec);
+  if (up.aiDebrief !== rec.aiDebrief) rec.aiDebrief = up.aiDebrief;
+  if (up.aiDebriefPrevious !== rec.aiDebriefPrevious) rec.aiDebriefPrevious = up.aiDebriefPrevious;
   const review = rec.aiDebrief, key = aiKeys.get();
   card.classList.toggle('wide', Boolean(review && review.ok));
   const settings = `<button class="btn" data-act="key">${key ? 'AI settings' : 'Add API key'}</button>`;
   if (ai.running && ai.running.rec === rec) { box.innerHTML = `<h4>AI debrief draft</h4><p class="ai-line" aria-live="polite">Drafting with ${esc(modelLabel(ai.running.model))}: request ${ai.running.turn}…</p>`; return; }
-  if (review && review.ok) { box.innerHTML = aiReviewHtml(rec, review); return; }
+  if (review && review.ok) { box.innerHTML = aiReviewHtml(rec, review, key) + aiPreviousHtml(rec); return; }
   const failed = review && !review.ok ? `<p class="ai-line"><b>No draft</b>: it did not pass the checks, so nothing is shown. ${esc(aiRunLine(review))}</p><ul class="ai-why">${review.validator.errors.map(e => `<li>${esc(e)}</li>`).join('')}</ul>` : '';
   if (!key) {
     box.innerHTML = `<h4>AI debrief draft</h4>${failed}<p class="ai-line">Claude can draft a debrief of these findings for you to review. Add your Anthropic API key to draft one: it stays in this tab unless you choose to remember it.</p><div class="ai-row">${settings}</div>`;
@@ -875,10 +879,27 @@ function renderAi() {
   }
   const idle = idleReason(upgradeRecord(rec));
   if (idle) { box.innerHTML = `<h4>AI debrief draft</h4>${failed}<p class="ai-line" id="aiIdle">${esc(idle)}</p><div class="ai-row">${settings}</div>`; return; }
-  const opts = Object.entries(MODELS).map(([m, x]) => `<option value="${esc(m)}"${m === ai.model ? ' selected' : ''}>${esc(x.label)}${m === DEBRIEF.model ? ' (default)' : ''}</option>`).join('');
+  const opts = modelOptions();
   box.innerHTML = `<h4>AI debrief draft</h4>${failed}`
     + `<p class="ai-line" id="aiNotice">Sends the findings, events, clearances and a pseudonymous trainee ID to Anthropic (${esc(modelLabel(ai.model))}). No names, remarks or snapshots.</p>`
-    + `<div class="ai-row"><label class="check" for="aiModel">Model</label><select id="aiModel">${opts}</select><button class="btn primary" data-act="draft">${failed ? 'Draft again' : 'Draft AI debrief'}</button>${settings}</div>`;
+    + `<div class="ai-row"><label class="check" for="aiModel">Model</label><select id="aiModel">${opts}</select><button class="btn primary" data-act="draft">${failed ? 'Draft again' : 'Draft AI debrief'}</button>${settings}</div>` + aiPreviousHtml(rec);
+}
+const modelOptions = () => Object.entries(MODELS).map(([m, x]) => `<option value="${esc(m)}"${m === ai.model ? ' selected' : ''}>${esc(x.label)}${m === DEBRIEF.model ? ' (default)' : ''}</option>`).join('');
+/** Draft again on a record that has a draft: asked first; the current draft and its decisions are kept under Earlier drafts. */
+function aiRedraftHtml(key) {
+  if (!key) return '';
+  if (!ai.confirmRedraft) return `<div class="ai-row"><button class="btn" data-act="redraft">Draft again…</button><button class="btn" data-act="key">AI settings</button></div>`;
+  return `<div class="ai-confirm" id="aiConfirm" role="group" aria-label="Draft again"><p class="ai-line"><b>Draft again?</b> A new draft replaces this one on screen. This draft and every decision on it stay in the record, under Earlier drafts; nothing is deleted. If the new draft fails, this one stays.</p>`
+    + `<p class="ai-line">Sends the findings, events, clearances and a pseudonymous trainee ID to Anthropic (${esc(modelLabel(ai.model))}). No names, remarks or snapshots.</p>`
+    + `<div class="ai-row"><label class="check" for="aiModel">Model</label><select id="aiModel">${modelOptions()}</select><button class="btn primary" data-act="draft">Draft again</button><button class="btn" data-act="noredraft">Cancel</button></div></div>`;
+}
+/** The record's earlier drafts and failed attempts (aiDebriefPrevious), newest first, read-only. */
+function aiPreviousHtml(rec) {
+  const list = rec.aiDebriefPrevious || [];
+  if (!list.length) return '';
+  const one = x => `<li><b>${esc(fmtDate(x.date))}</b> · ${esc(aiRunLine(x))}<br>${x.ok ? esc(reviewLine(x)) : `no draft: ${esc(x.validator.errors.join(' '))}`}`
+    + (x.ok ? `<ul>${x.items.map(it => `<li><span class="ai-chip ${it.status}">${it.status}</span> <b>${esc(itemLabel(it))}</b>: ${esc(it.text)}</li>`).join('')}</ul>` : '') + '</li>';
+  return `<details class="ai-prev" id="aiPrev"><summary>Earlier drafts of this session (${list.length}), kept with their decisions</summary><ol reversed>${[...list].reverse().map(one).join('')}</ol></details>`;
 }
 const aiRunLine = r => `${modelLabel(r.model)} · ${r.requests} request${r.requests === 1 ? '' : 's'} · retry: ${r.retry ? 'yes' : 'no'} · ${usd(r.cost)} estimated`;
 
@@ -890,13 +911,15 @@ const AI_DONE = { accept: 'accepted', edit: 'edited', delete: 'deleted', undo: '
 /** An item's history: the AI's original and the final text with the changes marked, then every decision with its time. */
 function aiHistoryHtml(rec, it) {
   const diff = wordDiff(it.original, it.text).map(p => (p.op === 'same' ? esc(p.text) : `<${p.op}>${esc(p.text)}</${p.op}>`)).join('');
+  const legacy = review => review && review.historyRecorded === false;
   const steps = (it.history || []).map(h => `<li><b>${esc(fmtDate(h.at))}</b> ${esc(AI_DONE[h.action])}${h.action === 'edit' ? `: <span class="ai-v">${esc(h.text)}</span>` : ''}</li>`).join('');
   return `<div class="ai-hist"><div><span class="ai-k">AI original</span><div class="ai-text">${aiText(rec, it.original)}</div></div>`
     + `<div><span class="ai-k">Final${it.status === 'deleted' ? ' (deleted)' : ''}, changes marked</span><div class="ai-text ai-diff">${diff}</div></div>`
-    + `<ol class="ai-steps">${steps || '<li>No decision yet.</li>'}</ol></div>`;
+    + `<ol class="ai-steps">${steps || '<li>No decision yet.</li>'}</ol>`
+    + (legacy(aiRecord() && aiRecord().aiDebrief) ? '<p class="ai-line">Edit history not recorded for this draft: it was drafted before the app kept one, so only the last saved text and its time are known.</p>' : '') + '</div>';
 }
-function aiReviewHtml(rec, review) {
-  const st = reviewStats(review), banner = regradeBanner(gradingNote(regradeRecord(rec)));
+function aiReviewHtml(rec, review, key) {
+  const st = reviewStats(review), banner = regradeBanner(regradeRecord(rec));
   const items = review.items.map(it => {
     const editing = ai.editing === it.id, open = ai.history.has(it.id), n = editsOf(it);
     const chip = `<span class="ai-chip ${it.status}">${it.status === 'edited' ? 'edited by instructor' : it.status}</span>${n ? `<span class="ai-chip" data-edits="${n}">edited ${n}×</span>` : ''}`;
@@ -912,6 +935,8 @@ function aiReviewHtml(rec, review) {
     + (banner ? `<div class="ai-banner" id="aiBanner" role="note"><b>${esc(banner.title)}</b><details><summary>Which results</summary><ul>${banner.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul></details></div>` : '')
     + `<p class="ai-count" id="aiCounts" data-finished="${st.finished}"><b>${esc(reviewLine(review))}</b><br>${st.finished ? 'Review finished: every item has a decision.' : `Review not finished: ${st.pending} item${st.pending === 1 ? '' : 's'} still need${st.pending === 1 ? 's' : ''} a decision.`}</p>`
     + `<p class="ai-line">${esc(aiRunLine(review))} · ${esc(fmtDate(review.date))}. The findings decide; accept, edit or delete each item. Only accepted and edited items are used.</p>`
+    + (ai.notice ? `<div class="ai-banner" id="aiNotice2" role="status"><b>The new draft did not pass the checks; this draft is unchanged.</b> The attempt is kept under Earlier drafts.<ul class="ai-why">${ai.notice.reasons.map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>` : '')
+    + aiRedraftHtml(key)
     + `<figure class="ai-snap" id="aiSnap" hidden></figure>${items}`;
 }
 
@@ -931,10 +956,20 @@ async function aiDraft() {
   } catch (e) {
     r = { ok: false, errors: [e.message], turns: 0, attempts: 0, usage: {}, cost: 0 };
   }
-  ai.running = null;
+  ai.running = null; ai.confirmRedraft = false;
   if (r.idle) { toast(r.errors[0]); renderAi(); return; }
-  rec.aiDebrief = reviewFromRun(r, { model, date: new Date().toISOString(), errors });
-  toast(r.ok ? `AI draft ready: ${rec.aiDebrief.items.length} items to review.` : 'No AI draft: see the reasons in the debrief.');
+  const run = reviewFromRun(r, { model, date: new Date().toISOString(), errors }), before = rec.aiDebrief;
+  ai.notice = null;
+  if (before && before.ok && !run.ok) {
+    // the new attempt failed: the draft under review stays; the attempt is kept with its reasons
+    rec.aiDebriefPrevious = [...(rec.aiDebriefPrevious || []), run];
+    ai.notice = { reasons: run.validator.errors };
+    toast('The new draft did not pass the checks: the current draft is unchanged.');
+  } else {
+    if (before) rec.aiDebriefPrevious = [...(rec.aiDebriefPrevious || []), before];
+    rec.aiDebrief = run;
+    toast(r.ok ? `AI draft ready: ${run.items.length} items to review.` : 'No AI draft: see the reasons in the debrief.');
+  }
   await aiSave(rec);
   if (aiRecord() === rec) renderAi();
 }
@@ -968,6 +1003,8 @@ function aiClick(e) {
   else if (act === 'edit') { ai.editing = id; renderAi(); const ta = $('debAi').querySelector('textarea'); if (ta) ta.focus(); }
   else if (act === 'cancel') { ai.editing = null; renderAi(); }
   else if (act === 'history') { if (!ai.history.delete(id)) ai.history.add(id); renderAi(); }
+  else if (act === 'redraft') { ai.confirmRedraft = true; renderAi(); }
+  else if (act === 'noredraft') { ai.confirmRedraft = false; renderAi(); }
   else if (act === 'save') aiDecide(id, 'edit', $('debAi').querySelector(`textarea[data-edit="${id}"]`).value);
   else aiDecide(id, act);
 }
