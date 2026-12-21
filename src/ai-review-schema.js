@@ -8,7 +8,8 @@ export const EDIT_MAX = 4000;
 
 const isStr = v => typeof v === 'string', isNum = v => typeof v === 'number' && Number.isFinite(v);
 const KEYS = ['model', 'date', 'ok', 'requests', 'answers', 'retry', 'usage', 'cost', 'validator', 'items', 'reviewedAt'];
-const ITEM_KEYS = ['id', 'kind', 'text', 'original', 'competency', 'evidence', 'status', 'editedAt'];
+const ITEM_KEYS = ['id', 'kind', 'text', 'original', 'competency', 'evidence', 'status', 'history'];
+const ACTIONS = ['accept', 'edit', 'delete', 'undo'];
 
 /** Errors in a stored review (record.aiDebrief), [] if it is valid. Only the known fields are allowed. */
 export function validateAiDebrief(x) {
@@ -27,7 +28,8 @@ export function validateAiDebrief(x) {
     if (!isStr(it.id) || !ITEM_KINDS.includes(it.kind) || !ITEM_STATUS.includes(it.status)) errors.push(`${n}: id, kind (${ITEM_KINDS.join(', ')}) and status (${ITEM_STATUS.join(', ')}) are needed.`);
     if (!isStr(it.text) || !isStr(it.original) || it.text.length > EDIT_MAX || it.original.length > EDIT_MAX) errors.push(`${n}: text and original must be text (at most ${EDIT_MAX} characters edited).`);
     if (!Array.isArray(it.evidence) || !it.evidence.every(e => isStr(e) && /^[FECIS]\d+$/.test(e))) errors.push(`${n}: evidence must be a list of record ids.`);
-    if (it.status === 'edited' ? !isStr(it.editedAt) : it.editedAt !== undefined) errors.push(`${n}: editedAt goes with an edited item, and only with one.`);
+    if (it.history !== undefined && (!Array.isArray(it.history) || !it.history.every(h => h && typeof h === 'object' && isStr(h.at) && ACTIONS.includes(h.action) && (h.action === 'edit' ? isStr(h.text) && h.text.length <= EDIT_MAX && Object.keys(h).length === 3 : Object.keys(h).length === 2)))) errors.push(`${n}: history must be a list of { at, action (${ACTIONS.join(', ')}), text for an edit }.`);
+    if (it.status === 'edited' && !(it.history || []).some(h => h.action === 'edit')) errors.push(`${n}: an edited item needs its edit in the history.`);
   });
   return errors;
 }

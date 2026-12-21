@@ -104,6 +104,9 @@ test('a draft appears; accept, edit and delete; evidence jumps to its line; reop
   await expect(page.locator('#debAi')).toContainText('Claude Opus 5.5 · 2 requests · retry: no · US$');
   const items = page.locator('#debAi .ai-item');
   const n = await items.count();
+  await expect(page.locator('#aiCounts')).toContainText(`${n} items: 0 accepted, 0 edited, 0 deleted, ${n} pending · 0 edits on 0 items`);
+  await expect(page.locator('#aiCounts')).toContainText(`Review not finished: ${n} items still need a decision.`);
+  await expect(page.locator('#aiBanner')).toHaveCount(0); // a record saved now: graded by the current engine
   expect(n).toBeGreaterThanOrEqual(2);
   for (let k = 0; k < n; k++) await expect(items.nth(k)).toHaveAttribute('data-status', 'pending');
   // what went to the API: the key in its header, to api.anthropic.com only; no names
@@ -169,6 +172,79 @@ test('a draft appears; accept, edit and delete; evidence jumps to its line; reop
   expect(calls.length).toBe(2); // no new request
   expect(await stored(page)).not.toContain(KEY);
   expect(errors).toEqual([]);
+});
+
+test('the counter, edit history over several edits and an undo, kept after reopening from History; ids in the text jump', async ({ page }) => {
+  await mockApi(page);
+  await open(page, '/');
+  await endSession(page);
+  await addKey(page);
+  await page.locator('#debAi [data-act="draft"]').click();
+  const obs = page.locator('#debAi .ai-item[data-item="observation-1"]');
+  await expect(obs).toBeVisible();
+  await expect(page.locator('#aiCounts')).toContainText('3 items: 0 accepted, 0 edited, 0 deleted, 3 pending · 0 edits on 0 items');
+  // the ids written in the text are buttons, and jump like the evidence buttons
+  const inText = obs.locator('.ai-text .ai-id');
+  const ids = await inText.allTextContents();
+  expect(ids.length).toBeGreaterThanOrEqual(2);
+  await inText.first().click();
+  await expect(page.locator(`#debFindings [data-ref="${ids[0]}"]`)).toHaveClass(/hl/);
+  const other = ids.find(id => /^[ECI]/.test(id));
+  await inText.filter({ hasText: new RegExp(`^${other}$`) }).click();
+  await expect(page.locator(`.deb-main [data-ref="${other}"]`)).toHaveClass(/hl/);
+  const original = await obs.locator('.ai-text').textContent();
+
+  const save = async text => { await obs.locator('[data-act="edit"]').click(); await obs.locator('textarea').fill(text); await obs.locator('[data-act="save"]').click(); };
+  await save('Version one.');
+  await expect(obs.locator('[data-edits]')).toHaveText('edited 1×');
+  await save('Version two.');
+  await expect(obs.locator('[data-edits]')).toHaveText('edited 2×');
+  await obs.locator('[data-act="undo"]').click();
+  await expect(obs).toHaveAttribute('data-status', 'pending');
+  await expect(obs.locator('.ai-text')).toHaveText(original);
+  await expect(obs.locator('[data-edits]')).toHaveText('edited 2×'); // the edits were made
+  await save('Version three, about the late assume.');
+  await expect(obs.locator('[data-edits]')).toHaveText('edited 3×');
+  await page.locator('#debAi .ai-item[data-item="summary"] [data-act="accept"]').click();
+  await expect(page.locator('#aiCounts')).toContainText('Review not finished: 1 item still needs a decision.');
+  await page.locator('#debAi .ai-item[data-item="next_focus-1"] [data-act="delete"]').click();
+  await expect(page.locator('#aiCounts')).toContainText('3 items: 1 accepted, 1 edited, 1 deleted, 0 pending · 3 edits on 1 item');
+  await expect(page.locator('#aiCounts')).toContainText('Review finished: every item has a decision.');
+
+  const history = async () => {
+    await obs.locator('[data-act="history"]').click();
+    await expect(obs.locator('[data-act="history"]')).toHaveAttribute('aria-expanded', 'true');
+    await expect(obs.locator('.ai-hist')).toContainText(original);
+    await expect(obs.locator('.ai-diff ins')).toContainText('Version three, about the late assume.');
+    expect((await obs.locator('.ai-steps li').allTextContents()).map(t => t.replace(/^\S+ \S+ /, ''))).toEqual([
+      'edited: Version one.', 'edited: Version two.', 'undone (back to the AI\'s text, pending)', 'edited: Version three, about the late assume.']);
+  };
+  await history();
+  // reopened from History: the decisions, the counter and the edit history as they were left
+  await page.locator('#debClose').click();
+  await page.locator('#tab-history').click();
+  await page.locator('#histList .hist-row').first().locator('[data-h="open"]').click();
+  await expect(page.locator('#aiCounts')).toContainText('3 items: 1 accepted, 1 edited, 1 deleted, 0 pending · 3 edits on 1 item');
+  await expect(obs.locator('[data-edits]')).toHaveText('edited 3×');
+  await history();
+  expect(await noOverflow(page)).toBe(true);
+});
+
+test('a record saved by an older version: the re-grading banner once, above the draft; the model is told not to repeat it', async ({ page }) => {
+  const calls = await mockApi(page);
+  await open(page, '/');
+  await page.locator('#tab-history').click();
+  await page.locator('#histFile').setInputFiles(new URL('../eval/golden/los.json', import.meta.url).pathname);
+  await page.locator('#histList .hist-row').first().locator('[data-h="open"]').click();
+  await expect(page.locator('#debrief')).toBeVisible();
+  await addKey(page);
+  await page.locator('#debAi [data-act="draft"]').click();
+  await expect(page.locator('#aiBanner')).toContainText('Saved by an older version: findings re-graded with current rules.');
+  await expect(page.locator('#aiBanner')).toHaveCount(1);
+  await page.locator('#aiBanner summary').click();
+  await expect(page.locator('#aiBanner li')).toContainText(['I1 CB cell and deviations · AFR1628: graded by the engine that saved this record (version 4)']);
+  await expect(page.locator('#debAi .ai-item')).not.toContainText(['older']);
+  expect(calls[0].body.system).toContain('do not mention re-grading, older engines or record versions in the summary, observations, strengths or focus items');
 });
 
 test('a draft that fails validation: no draft, only the reasons', async ({ page }) => {

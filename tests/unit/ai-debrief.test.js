@@ -14,7 +14,8 @@ import * as lib from '../../scripts/debrief-lib.mjs';
 import { PRICES } from '../../scripts/eval-lib.mjs';
 import { keyStore, keyHint, KEY_ITEM } from '../../src/ai-key.js';
 import { browserClient, apiErrorText, API, ApiError } from '../../src/ai-transport.js';
-import { reviewFromRun, decide, reviewCounts, itemLabel, evidenceTarget, evidenceTime, nearestSnapshot, validateAiDebrief } from '../../src/ai-review.js';
+import { reviewFromRun, decide, reviewCounts, reviewStats, reviewLine, editsOf, wordDiff, idsIn, regradeBanner, itemLabel, evidenceTarget, evidenceTime, nearestSnapshot, validateAiDebrief } from '../../src/ai-review.js';
+import { regradeRecord, gradingNote } from '../../src/regrade.js';
 
 // The AI debrief in the app (PR A): the shared core, the key, the browser transport, the review and its
 // storage. No network: fetch is a mock. The fixture is tests/fixtures/findings-record.json (version 4,
@@ -177,23 +178,61 @@ describe('the review (src/ai-review.js)', () => {
     expect(r.items[1]).toMatchObject({ evidence: ['F1', 'S1', 'C4', 'E4'], competency: 'Separation & Conflict Resolution' });
     expect(validateAiDebrief(r)).toEqual([]);
   });
-  it('accept, edit (marked, not validated again), delete, undo; reviewed when nothing is pending', () => {
+  it('accept, edit (marked, not validated again), delete, undo; finished only when nothing is pending', () => {
     let r = review();
     r = decide(r, 'summary', 'accept', { at: 't1' });
     r = decide(r, 'observation-1', 'edit', { text: 'My own words, with any number: 999.', at: 't2' });
-    r = decide(r, 'observation-2', 'edit', { text: r.items[2].original }); // unchanged: an accept
-    r = decide(r, 'strength-1', 'delete');
+    r = decide(r, 'observation-2', 'edit', { text: r.items[2].original, at: 't3' }); // the AI's text back while pending: an accept
+    r = decide(r, 'strength-1', 'delete', { at: 't4' });
     expect(r.items.map(x => x.status)).toEqual(['accepted', 'edited', 'accepted', 'deleted', 'pending']);
-    expect(r.items[1]).toMatchObject({ text: 'My own words, with any number: 999.', editedAt: 't2' });
+    expect(r.items[1]).toMatchObject({ text: 'My own words, with any number: 999.', history: [{ at: 't2', action: 'edit', text: 'My own words, with any number: 999.' }] });
+    expect(r.items[2].history).toEqual([{ at: 't3', action: 'accept' }]);
     expect(r.items[1].original).toBe(good().observations[0].text);
     expect([r.reviewedAt, reviewCounts(r)]).toEqual([null, { pending: 1, accepted: 2, edited: 1, deleted: 1 }]);
-    r = decide(r, 'next_focus-1', 'accept', { at: 't3' });
-    expect(r.reviewedAt).toBe('t3');
-    r = decide(r, 'observation-1', 'undo');
-    expect([r.items[1].status, r.items[1].text, r.items[1].editedAt, r.reviewedAt]).toEqual(['pending', good().observations[0].text, undefined, null]);
+    expect(reviewStats(r).finished).toBe(false);
+    r = decide(r, 'next_focus-1', 'accept', { at: 't5' });
+    expect([r.reviewedAt, reviewStats(r).finished]).toEqual(['t5', true]);
     expect(validateAiDebrief(r)).toEqual([]);
     expect(() => decide(r, 'summary', 'edit', { text: '  ' })).toThrow(/cannot be empty/);
     expect(() => decide(r, 'nope', 'accept')).toThrow('No item nope');
+    expect(() => decide(r, 'summary', 'approve')).toThrow('Unknown decision approve.');
+  });
+  it('edit history: every saved version and the undo, with their times; "edited 2×"; the counter and its totals', () => {
+    let r = review();
+    r = decide(r, 'observation-1', 'edit', { text: 'First version.', at: '2026-12-21T12:01:00.000Z' });
+    r = decide(r, 'observation-1', 'edit', { text: 'Second version.', at: '2026-12-21T12:02:00.000Z' });
+    expect(decide(r, 'observation-1', 'edit', { text: 'Second version.', at: 'later' })).toBe(r); // nothing changed: not recorded
+    r = decide(r, 'observation-1', 'undo', { at: '2026-12-21T12:03:00.000Z' });
+    expect(r.items[1]).toMatchObject({ status: 'pending', text: good().observations[0].text });
+    r = decide(r, 'observation-1', 'edit', { text: 'Third version.', at: '2026-12-21T12:04:00.000Z' });
+    r = decide(r, 'observation-2', 'edit', { text: 'Other words.', at: '2026-12-21T12:05:00.000Z' });
+    expect(r.items[1].history).toEqual([
+      { at: '2026-12-21T12:01:00.000Z', action: 'edit', text: 'First version.' }, { at: '2026-12-21T12:02:00.000Z', action: 'edit', text: 'Second version.' },
+      { at: '2026-12-21T12:03:00.000Z', action: 'undo' }, { at: '2026-12-21T12:04:00.000Z', action: 'edit', text: 'Third version.' }]);
+    expect([editsOf(r.items[1]), editsOf(r.items[2]), editsOf(r.items[0])]).toEqual([3, 1, 0]);
+    r = decide(decide(decide(r, 'summary', 'accept'), 'strength-1', 'delete'), 'next_focus-1', 'accept');
+    expect(reviewStats(r)).toEqual({ items: 5, pending: 0, accepted: 2, edited: 2, deleted: 1, acceptedAsWritten: 2, edits: 4, editedItems: 2, finished: true });
+    expect(reviewLine(r)).toBe('5 items: 2 accepted, 2 edited, 1 deleted, 0 pending · 4 edits on 2 items');
+    expect(reviewLine(review())).toBe('5 items: 0 accepted, 0 edited, 0 deleted, 5 pending · 0 edits on 0 items');
+    expect(validateAiDebrief(r)).toEqual([]);
+    // an edit back to the AI's text after other edits: accepted, and the edit is kept
+    const back = decide(r, 'observation-2', 'edit', { text: r.items[2].original, at: 't' });
+    expect([back.items[2].status, editsOf(back.items[2])]).toEqual(['accepted', 2]);
+  });
+  it('the changes between the AI\'s text and the final one, word by word', () => {
+    expect(wordDiff('Separation was lost at 03:01 after a late clearance.', 'Separation was lost at 03:01 after a clearance that came late.')).toEqual([
+      { op: 'same', text: 'Separation was lost at 03:01 after a ' }, { op: 'del', text: 'late clearance.' }, { op: 'ins', text: 'clearance that came late.' }]);
+    expect(wordDiff('same text', 'same text')).toEqual([{ op: 'same', text: 'same text' }]);
+    expect(wordDiff('', 'new')).toEqual([{ op: 'ins', text: 'new' }]);
+    expect(idsIn('The alert (S1) and F1, then C4 and F1 again; not FL350 or 03:01.')).toEqual(['S1', 'F1', 'C4']);
+  });
+  it('the re-grading banner: once, from the system, for a record graded by an older engine; none for one graded now', () => {
+    const old = JSON.parse(read('tests/eval/golden/los.json'));
+    const b = regradeBanner(gradingNote(regradeRecord(old)));
+    expect(b.title).toBe('Saved by an older version: findings re-graded with current rules.');
+    expect(b.lines).toEqual([expect.stringMatching(/^I1 CB cell and deviations · AFR1628: graded by the engine that saved this record \(version 4\)/)]);
+    expect(regradeBanner(gradingNote(regradeRecord(JSON.parse(read('tests/eval/golden/gen-routine-ner.json')))))).toBeNull();
+    expect(core.SYSTEM).toContain('do not mention re-grading, older engines or record versions in the summary, observations, strengths or focus items');
   });
   it('a run with no draft keeps only why: the validator\'s reasons, or the API error in plain words', () => {
     const failed = reviewFromRun({ ok: false, errors: ['Observation 1: "F99" is not a finding or an event in this record.'], turns: 4, attempts: 2, usage: {}, cost: 0.1 }, { model: 'm', date: 'd' });
@@ -220,7 +259,9 @@ describe('the review (src/ai-review.js)', () => {
     expect(validateAiDebrief({ ...review(), items: [{ ...review().items[0], key: KEY }] })).toEqual(['aiDebrief item 1: unknown field key.']);
     expect(validateAiDebrief({ ...review(), usage: { ...review().usage, key: KEY } })).toEqual(['aiDebrief.usage must be { input, cacheWrite, cacheRead, output }.']);
     expect(validateAiDebrief({ ...review(), items: [{ ...review().items[0], status: 'maybe' }] })[0]).toMatch(/^aiDebrief item 1: id, kind/);
-    expect(validateAiDebrief({ ...review(), items: [{ ...review().items[0], status: 'edited' }] })).toEqual(['aiDebrief item 1: editedAt goes with an edited item, and only with one.']);
+    expect(validateAiDebrief({ ...review(), items: [{ ...review().items[0], status: 'edited' }] })).toEqual(['aiDebrief item 1: an edited item needs its edit in the history.']);
+    expect(validateAiDebrief({ ...review(), items: [{ ...review().items[0], history: [{ at: 't', action: 'edit', text: 'x', key: KEY }] }] })[0]).toMatch(/^aiDebrief item 1: history must be a list of \{ at, action/);
+    expect(validateAiDebrief({ ...review(), items: [{ ...review().items[0], history: [{ at: 't', action: 'approve' }] }] })[0]).toMatch(/history must be/);
     expect(validateAiDebrief([])).toEqual(['aiDebrief must be null or an object.']);
     expect(validateAiDebrief({})).toEqual(['aiDebrief needs model, date, ok, requests, answers, retry and cost.', 'aiDebrief.usage must be { input, cacheWrite, cacheRead, output }.', 'aiDebrief.validator must be { ok, errors }.', 'aiDebrief.reviewedAt must be a date or null.', 'aiDebrief.items must be a list.']);
     expect(validateAiDebrief({ ...review(), items: [null, { ...review().items[0], text: 'x'.repeat(4001), evidence: ['F1', 'nope'] }] })).toEqual(['aiDebrief item 1: not an object.', 'aiDebrief item 2: text and original must be text (at most 4000 characters edited).', 'aiDebrief item 2: evidence must be a list of record ids.']);
@@ -237,7 +278,8 @@ describe('storage in the session record (version 6), and where the key never goe
   const sim = session(), rec = JSON.parse(JSON.stringify(buildRecord(sim, { country: 'RO', trainee: 'Ana Pop', instructor: 'I. Ionescu', savedAt: '2026-12-21T12:00:00.000Z' })));
   const withReview = () => {
     let r = reviewFromRun({ ok: true, debrief: good(), turns: 2, attempts: 1, usage: { input: 1, cacheWrite: 0, cacheRead: 0, output: 1 }, cost: 0.01 }, { model: 'claude-sonnet-5-5', date: '2026-12-21T12:05:00.000Z' });
-    r = decide(decide(r, 'summary', 'accept'), 'observation-1', 'edit', { text: 'Edited by me.' });
+    r = decide(decide(r, 'summary', 'accept'), 'observation-1', 'edit', { text: 'Edited once.' });
+    r = decide(decide(r, 'observation-1', 'edit', { text: 'Edited by me.' }), 'observation-2', 'undo');
     return { ...rec, aiDebrief: r };
   };
   it('a record saved now has aiDebrief null; older versions open with null', () => {
@@ -252,6 +294,8 @@ describe('storage in the session record (version 6), and where the key never goe
     expect(v.record.aiDebrief).toEqual(r.aiDebrief);
     const back = readImport(JSON.parse(JSON.stringify(bundle([r]))), countries);
     expect(back.records[0].aiDebrief.items.map(x => x.status)).toEqual(['accepted', 'edited', 'pending', 'pending', 'pending']);
+    expect(back.records[0].aiDebrief.items[1].history.map(h => [h.action, h.text])).toEqual([['edit', 'Edited once.'], ['edit', 'Edited by me.']]);
+    expect(back.records[0].aiDebrief.items[2].history.map(h => h.action)).toEqual(['undo']);
   });
   it('an imported record carrying a key in its review is refused', () => {
     const bad = withReview(); bad.aiDebrief = { ...bad.aiDebrief, apiKey: KEY };

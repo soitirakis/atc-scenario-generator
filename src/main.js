@@ -27,7 +27,7 @@ import { regradeRecord, gradingNote } from './regrade.js';
 import { DEBRIEF, MODELS, runDebrief, idleReason, pseudonymOf } from './debrief-core.js';
 import { keyStore } from './ai-key.js';
 import { browserClient, apiErrorText } from './ai-transport.js';
-import { reviewFromRun, decide, reviewCounts, itemLabel, evidenceTarget, nearestSnapshot } from './ai-review.js';
+import { reviewFromRun, decide, itemLabel, evidenceTarget, nearestSnapshot, reviewStats, reviewLine, editsOf, wordDiff, regradeBanner } from './ai-review.js';
 import PERF from '../data/performance.json';
 
 const $ = id => document.getElementById(id);
@@ -842,7 +842,7 @@ function showDebrief(rec = null) {
   $('debReplay').hidden = !rec;
   $('debExport').hidden = $('debPdf').hidden = $('debPdfProgressBox').hidden = $('debRemarksBox').hidden = !rec && !ui.lastRecord;
   $('debRemarks').value = (rec || ui.lastRecord || { remarks: '' }).remarks;
-  ai.editing = null;
+  ai.editing = null; ai.history.clear();
   renderAi();
   $('debrief').hidden = false;
 }
@@ -852,7 +852,7 @@ function showDebrief(rec = null) {
 // aiKeys (src/ai-key.js): memory for this tab, or this device when remembered; nothing else holds it.
 // the trainee window gets no storage either: a key remembered on this device is never read there
 const aiKeys = keyStore(ROLE === 'trainee' ? null : (() => { try { return globalThis.localStorage; } catch { return null; } })());
-const ai = { running: null, editing: null, model: DEBRIEF.model };
+const ai = { running: null, editing: null, history: new Set(), model: DEBRIEF.model };
 const aiRecord = () => ui.viewRecord || ui.lastRecord;
 const modelLabel = m => (MODELS[m] ? MODELS[m].label : m);
 const usd = x => `US$${Number(x).toFixed(4)}`;
@@ -882,22 +882,36 @@ function renderAi() {
 }
 const aiRunLine = r => `${modelLabel(r.model)} · ${r.requests} request${r.requests === 1 ? '' : 's'} · retry: ${r.retry ? 'yes' : 'no'} · ${usd(r.cost)} estimated`;
 
+/** A text with its record ids as buttons (the same as the evidence buttons); ids not in the record stay text. */
+function aiText(rec, text) {
+  return esc(text).replace(/\b[FECIS]\d+\b/g, id => (evidenceTarget(upgradeRecord(rec), id) ? `<button class="ai-id" data-ev="${id}" title="Show ${id}">${id}</button>` : id));
+}
+const AI_DONE = { accept: 'accepted', edit: 'edited', delete: 'deleted', undo: 'undone (back to the AI\'s text, pending)' };
+/** An item's history: the AI's original and the final text with the changes marked, then every decision with its time. */
+function aiHistoryHtml(rec, it) {
+  const diff = wordDiff(it.original, it.text).map(p => (p.op === 'same' ? esc(p.text) : `<${p.op}>${esc(p.text)}</${p.op}>`)).join('');
+  const steps = (it.history || []).map(h => `<li><b>${esc(fmtDate(h.at))}</b> ${esc(AI_DONE[h.action])}${h.action === 'edit' ? `: <span class="ai-v">${esc(h.text)}</span>` : ''}</li>`).join('');
+  return `<div class="ai-hist"><div><span class="ai-k">AI original</span><div class="ai-text">${aiText(rec, it.original)}</div></div>`
+    + `<div><span class="ai-k">Final${it.status === 'deleted' ? ' (deleted)' : ''}, changes marked</span><div class="ai-text ai-diff">${diff}</div></div>`
+    + `<ol class="ai-steps">${steps || '<li>No decision yet.</li>'}</ol></div>`;
+}
 function aiReviewHtml(rec, review) {
-  const c = reviewCounts(review);
-  const state = c.pending ? `${c.pending} pending` : 'review finished';
+  const st = reviewStats(review), banner = regradeBanner(gradingNote(regradeRecord(rec)));
   const items = review.items.map(it => {
-    const editing = ai.editing === it.id;
-    const chip = `<span class="ai-chip ${it.status}">${it.status === 'edited' ? 'edited by instructor' : it.status}</span>`;
+    const editing = ai.editing === it.id, open = ai.history.has(it.id), n = editsOf(it);
+    const chip = `<span class="ai-chip ${it.status}">${it.status === 'edited' ? 'edited by instructor' : it.status}</span>${n ? `<span class="ai-chip" data-edits="${n}">edited ${n}×</span>` : ''}`;
     const ev = it.evidence.length ? `<div class="ai-ev" aria-label="Evidence">${it.evidence.map(id => `<button data-ev="${esc(id)}" title="Show ${esc(id)}">${esc(id)}</button>`).join('')}</div>` : '';
-    const body = editing ? `<textarea data-edit="${esc(it.id)}" aria-label="Edit ${esc(itemLabel(it))}">${esc(it.text)}</textarea>` : `<div class="ai-text">${esc(it.text)}</div>`;
+    const body = editing ? `<textarea data-edit="${esc(it.id)}" aria-label="Edit ${esc(itemLabel(it))}">${esc(it.text)}</textarea>` : `<div class="ai-text">${aiText(rec, it.text)}</div>`;
+    const hist = (it.history || []).length ? `<button class="btn" data-act="history" data-item="${esc(it.id)}" aria-expanded="${open}">History</button>` : '';
     const acts = editing ? `<button class="btn primary" data-act="save" data-item="${esc(it.id)}">Save</button><button class="btn" data-act="cancel">Cancel</button>`
-      : it.status === 'pending' ? `<button class="btn primary" data-act="accept" data-item="${esc(it.id)}">Accept</button><button class="btn" data-act="edit" data-item="${esc(it.id)}">Edit</button><button class="btn" data-act="delete" data-item="${esc(it.id)}">Delete</button>`
-        : `<button class="btn" data-act="edit" data-item="${esc(it.id)}">Edit</button><button class="btn" data-act="undo" data-item="${esc(it.id)}">Undo</button>`;
-    return `<div class="ai-item" data-item="${esc(it.id)}" data-status="${it.status}"><div class="ai-h"><b>${esc(itemLabel(it))}</b>${it.competency ? `<span class="find-c">${esc(it.competency)}</span>` : ''}${chip}</div>${body}${ev}<div class="ai-acts">${acts}</div></div>`;
+      : (it.status === 'pending' ? `<button class="btn primary" data-act="accept" data-item="${esc(it.id)}">Accept</button><button class="btn" data-act="edit" data-item="${esc(it.id)}">Edit</button><button class="btn" data-act="delete" data-item="${esc(it.id)}">Delete</button>`
+        : `<button class="btn" data-act="edit" data-item="${esc(it.id)}">Edit</button><button class="btn" data-act="undo" data-item="${esc(it.id)}">Undo</button>`) + hist;
+    return `<div class="ai-item" data-item="${esc(it.id)}" data-status="${it.status}"><div class="ai-h"><b>${esc(itemLabel(it))}</b>${it.competency ? `<span class="find-c">${esc(it.competency)}</span>` : ''}${chip}</div>${body}${ev}<div class="ai-acts">${acts}</div>${open && !editing ? aiHistoryHtml(rec, it) : ''}</div>`;
   }).join('');
   return `<h4>AI-drafted debrief: for your review</h4>`
+    + (banner ? `<div class="ai-banner" id="aiBanner" role="note"><b>${esc(banner.title)}</b><details><summary>Which results</summary><ul>${banner.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul></details></div>` : '')
+    + `<p class="ai-count" id="aiCounts" data-finished="${st.finished}"><b>${esc(reviewLine(review))}</b><br>${st.finished ? 'Review finished: every item has a decision.' : `Review not finished: ${st.pending} item${st.pending === 1 ? '' : 's'} still need${st.pending === 1 ? 's' : ''} a decision.`}</p>`
     + `<p class="ai-line">${esc(aiRunLine(review))} · ${esc(fmtDate(review.date))}. The findings decide; accept, edit or delete each item. Only accepted and edited items are used.</p>`
-    + `<p class="ai-line" id="aiCounts"><b>${esc(state)}</b> · ${c.accepted} accepted · ${c.edited} edited · ${c.deleted} deleted</p>`
     + `<figure class="ai-snap" id="aiSnap" hidden></figure>${items}`;
 }
 
@@ -953,6 +967,7 @@ function aiClick(e) {
   else if (act === 'draft') aiDraft();
   else if (act === 'edit') { ai.editing = id; renderAi(); const ta = $('debAi').querySelector('textarea'); if (ta) ta.focus(); }
   else if (act === 'cancel') { ai.editing = null; renderAi(); }
+  else if (act === 'history') { if (!ai.history.delete(id)) ai.history.add(id); renderAi(); }
   else if (act === 'save') aiDecide(id, 'edit', $('debAi').querySelector(`textarea[data-edit="${id}"]`).value);
   else aiDecide(id, act);
 }

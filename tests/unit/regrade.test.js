@@ -66,11 +66,11 @@ describe('what the model and the instructor are told', () => {
     expect(stored.overview.grading).toBeUndefined();
   });
   it('the prompt says so, and the instructor gets the same lines on the command line and in the output', () => {
-    expect(SYSTEM).toContain('When a finding rests on a result from an older engine, say so in its observation; never present a stored result that was judged again as the current one.');
+    expect(SYSTEM).toContain('do not mention re-grading, older engines or record versions in the summary, observations, strengths or focus items, and never present a stored result that was judged again as the current one.');
     const lines = gradingLines(gradingNote(regradeRecord(rec)));
     expect(lines[0]).toBe('Saved as version 3: re-graded with the current rules, and the debrief uses these results:');
     expect(lines.filter(l => l.startsWith('  '))).toHaveLength(3);
-    expect(lines).toContain('Graded by an older engine (record version 3) and not checkable from the record; the debrief says so where a finding rests on one:');
+    expect(lines).toContain('Graded by an older engine (record version 3) and not checkable from the record (the draft does not repeat this):');
   });
 });
 

@@ -41,23 +41,27 @@ export function reviewFromRun(r, { model, date, errors = null }) {
 }
 
 /**
- * The review after one decision on an item: accept, delete, or edit (with the new text). An edit that
- * leaves the draft's text as it was is an accept. reviewedAt is set when no item is pending any more.
- * Returns a new review; the old one is not changed.
+ * The review after one decision on an item: accept, delete, edit (with the new text) or undo (back to
+ * the draft's text, pending). Every decision is kept in the item's history with its time, an edit with
+ * its text, so the AI's original, each saved version and each undo can be shown later. An edit that
+ * gives the draft's text back is an accept; one that changes nothing is not recorded. reviewedAt is set
+ * when no item is pending any more. Returns a new review; the old one is not changed.
  */
 export function decide(review, id, action, { text = null, at = new Date().toISOString() } = {}) {
   const item = review.items.find(x => x.id === id);
   if (!item) throw new Error(`No item ${id} in this draft.`);
+  const history = item.history || [];
   let next;
-  if (action === 'accept') next = { ...item, text: item.original, status: 'accepted' };
-  else if (action === 'delete') next = { ...item, status: 'deleted' };
+  if (action === 'accept') next = { ...item, text: item.original, status: 'accepted', history: [...history, { at, action }] };
+  else if (action === 'delete') next = { ...item, status: 'deleted', history: [...history, { at, action }] };
+  else if (action === 'undo') next = { ...item, text: item.original, status: 'pending', history: [...history, { at, action }] };
   else if (action === 'edit') {
     const t = String(text ?? '').trim().slice(0, EDIT_MAX);
     if (!t) throw new Error('An edited text cannot be empty: delete the item instead.');
-    next = t === item.original ? { ...item, text: t, status: 'accepted' } : { ...item, text: t, status: 'edited', editedAt: at };
-  } else if (action === 'undo') next = { ...item, text: item.original, status: 'pending' };
-  else throw new Error(`Unknown decision ${action}.`);
-  if (next.status !== 'edited') delete next.editedAt;
+    if (t === item.text && item.status !== 'pending') return review;
+    next = t === item.original && item.status === 'pending' ? { ...item, status: 'accepted', history: [...history, { at, action: 'accept' }] }
+      : { ...item, text: t, status: t === item.original ? 'accepted' : 'edited', history: [...history, { at, action, text: t }] };
+  } else throw new Error(`Unknown decision ${action}.`);
   const items = review.items.map(x => (x.id === id ? next : x));
   return { ...review, items, reviewedAt: items.some(x => x.status === 'pending') ? null : at };
 }
@@ -68,6 +72,58 @@ export function reviewCounts(review) {
   for (const x of (review && review.items) || []) c[x.status]++;
   return c;
 }
+
+/** How many times an item was edited and saved (undone edits count: they were made). */
+export const editsOf = item => (item.history || []).filter(h => h.action === 'edit').length;
+
+/**
+ * The review in numbers: items, each state, edits in all and the items edited, and whether it is
+ * finished (nothing pending). acceptedAsWritten: accepted with the AI's text.
+ */
+export function reviewStats(review) {
+  const c = reviewCounts(review), items = (review && review.items) || [];
+  const edits = items.reduce((s, x) => s + editsOf(x), 0), editedItems = items.filter(x => editsOf(x) > 0).length;
+  return { items: items.length, ...c, acceptedAsWritten: c.accepted, edits, editedItems, finished: items.length > 0 && c.pending === 0 };
+}
+
+/** The counter at the top of the review: "8 items: 5 accepted, 2 edited, 1 deleted, 0 pending · 3 edits on 2 items". */
+export function reviewLine(review) {
+  const s = reviewStats(review), n = (k, w) => `${k} ${w}${k === 1 ? '' : 's'}`;
+  return `${n(s.items, 'item')}: ${s.accepted} accepted, ${s.edited} edited, ${s.deleted} deleted, ${s.pending} pending · ${n(s.edits, 'edit')} on ${n(s.editedItems, 'item')}`;
+}
+
+/**
+ * The words that changed from a to b: [{ op: 'same' | 'del' | 'ins', text }], by the longest common
+ * sequence of words (spaces kept with the word before them), for the item's history view.
+ */
+export function wordDiff(a, b) {
+  const split = s => String(s).match(/\S+\s*|\s+/g) || [];
+  const x = split(a), y = split(b), key = w => w.trim();
+  const L = Array.from({ length: x.length + 1 }, () => new Uint16Array(y.length + 1));
+  for (let i = x.length - 1; i >= 0; i--) for (let j = y.length - 1; j >= 0; j--) L[i][j] = key(x[i]) === key(y[j]) ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const out = [], push = (op, text) => { const last = out[out.length - 1]; if (last && last.op === op) last.text += text; else out.push({ op, text }); };
+  let i = 0, j = 0;
+  while (i < x.length && j < y.length) {
+    if (key(x[i]) === key(y[j])) { push('same', y[j]); i++; j++; }
+    else if (L[i + 1][j] >= L[i][j + 1]) push('del', x[i++]);
+    else push('ins', y[j++]);
+  }
+  while (i < x.length) push('del', x[i++]);
+  while (j < y.length) push('ins', y[j++]);
+  return out;
+}
+
+/**
+ * The system's note above a draft of a record graded by an older engine (gradingNote, src/regrade.js):
+ * shown once by the app, never in the AI's items. null for a record graded by the current engine.
+ */
+export function regradeBanner(note) {
+  if (!note || (!note.regraded.length && !note.older_engine.length)) return null;
+  return { title: 'Saved by an older version: findings re-graded with current rules.', lines: [...note.regraded, ...note.older_engine] };
+}
+
+/** The record ids in a text (F, E, C, I, S and a number), in order, each once. */
+export const idsIn = text => [...new Set(String(text).match(/\b[FECIS]\d+\b/g) || [])];
 
 /** The label of an item: "Observation 2", "Next focus 1", "Summary". */
 export const itemLabel = item => (item.kind === 'summary' ? LABEL.summary : `${LABEL[item.kind]} ${item.id.split('-').pop()}`);
