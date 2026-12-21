@@ -27,7 +27,7 @@ import { regradeRecord, instructorNotes } from './regrade.js';
 import { DEBRIEF, MODELS, runDebrief, idleReason, pseudonymOf } from './debrief-core.js';
 import { keyStore } from './ai-key.js';
 import { browserClient, apiErrorText } from './ai-transport.js';
-import { reviewFromRun, decide, itemLabel, evidenceTarget, snapshotFor, reviewStats, reviewLine, editsOf, wordDiff, regradeBanner } from './ai-review.js';
+import { approvedForTrainee, approvedOf, reviewFromRun, decide, itemLabel, evidenceTarget, snapshotFor, reviewStats, reviewLine, editsOf, wordDiff, regradeBanner } from './ai-review.js';
 import PERF from '../data/performance.json';
 
 const $ = id => document.getElementById(id);
@@ -108,7 +108,7 @@ function result(r) {
 function publish() {
   if (ROLE !== 'instructor' || !sim.scenario) return;
   ui.lastPub = performance.now();
-  link.publish(makeSnapshot(sim, { session: ui.session, running: ui.running, speed: ui.speed }));
+  link.publish(makeSnapshot(sim, { session: ui.session, running: ui.running, speed: ui.speed, ai: approvedForTrainee(ui.lastRecord && ui.lastRecord.aiDebrief) }));
 }
 const roleUrl = role => `${location.pathname}?role=${role}`;
 function openTrainee() { window.open(roleUrl('trainee'), 'atc-trainee'); }
@@ -134,6 +134,9 @@ function initLink() {
         renderScenarioCard();
       }
       ui.running = snap.running;
+      // the instructor finished the review after the debrief opened: show the approved text now
+      const sig = JSON.stringify(snap.ai || null);
+      if (sig !== ui.aiSig) { ui.aiSig = sig; if (!$('debrief').hidden) renderAiApproved(); }
     };
     link.hello();
     setInterval(() => link.hello(), 2000);
@@ -861,6 +864,7 @@ function showDebrief(rec = null) {
   $('debRemarks').value = (rec || ui.lastRecord || { remarks: '' }).remarks;
   ai.editing = null; ai.history.clear(); ai.confirmRedraft = false; ai.notice = null;
   renderAi();
+  renderAiApproved();
   $('debrief').hidden = false;
 }
 
@@ -920,6 +924,14 @@ function aiPreviousHtml(rec) {
 }
 const aiRunLine = r => `${modelLabel(r.model)} · ${r.requests} request${r.requests === 1 ? '' : 's'} · retry: ${r.retry ? 'yes' : 'no'} · ${usd(r.cost)} estimated`;
 
+/** In the trainee window: the AI debrief text the instructor approved, once the review is finished, labelled as such. */
+function renderAiApproved() {
+  const box = $('debAiOk'), a = ROLE === 'trainee' && sim.aiApproved ? sim.aiApproved() : null;
+  box.hidden = !a;
+  if (!a) { box.innerHTML = ''; return; }
+  box.innerHTML = `<h4>${esc(a.heading)}</h4><p class="ai-line">${esc(modelLabel(a.model))}, drafted ${esc(fmtDate(a.date))}. Your instructor reviewed each item; edited ones are marked.</p>`
+    + a.items.map(x => `<div class="ai-item" data-status="${x.edited ? 'edited' : 'accepted'}"><div class="ai-h"><b>${esc(x.label)}</b>${x.edited ? '<span class="ai-chip edited">edited by instructor</span>' : ''}</div><div class="ai-text">${esc(x.text)}</div></div>`).join('');
+}
 /** A text with its record ids as buttons (the same as the evidence buttons); ids not in the record stay text. */
 function aiText(rec, text) {
   return esc(text).replace(/\b[FECIS]\d+\b/g, id => (evidenceTarget(upgradeRecord(rec), id) ? `<button class="ai-id" data-ev="${id}" title="Show ${id}">${id}</button>` : id));

@@ -39,8 +39,11 @@ async function serve() {
   throw new Error(`preview server did not start on ${URL}`);
 }
 
-/** Advance the paused session by `seconds`, working the traffic like a trainee would. */
-const work = (page, seconds) => page.evaluate(seconds => {
+/**
+ * Advance the paused session by `seconds`, working the traffic like a trainee would. capture: step as
+ * the run loop does, with its radar snapshots (window.__stepCapture), for the AI debrief's evidence.
+ */
+const work = (page, seconds, capture = false) => page.evaluate(([seconds, capture]) => {
   const s = window.__sim;
   for (let i = 0; i < seconds && !s.ended; i++) {
     for (const a of s.ac) {
@@ -50,9 +53,9 @@ const work = (page, seconds) => page.evaluate(seconds => {
       if (a.xfl !== null && Math.round(a.cfl) !== a.xfl && a.tExit <= 400 && !s.freqBusy()) s.clearLevel(a.id, a.xfl);
       if (a.tExit <= 45) s.transfer(a.id);
     }
-    s.step();
+    if (capture) window.__stepCapture(1); else s.step();
   }
-}, seconds);
+}, [seconds, capture]);
 
 const settle = page => page.waitForTimeout(1500); // the side panel refreshes twice a second; let it do so a few times
 
@@ -207,6 +210,81 @@ async function twoWindows(browser) {
   await context.close();
 }
 
+/**
+ * The Anthropic API, mocked: no request leaves the machine. Like the API it first asks for the findings
+ * (a tool call), then answers with a draft built from them (the first findings, in their own words), so
+ * it passes the same checks as a real one. The guide's pictures show the review, not Claude's wording.
+ */
+async function mockApi(context) {
+  await context.route('https://api.anthropic.com/**', async route => {
+    const body = JSON.parse(route.request().postData() || '{}');
+    const results = body.messages.flatMap(m => (Array.isArray(m.content) ? m.content : [])).filter(c => c.type === 'tool_result');
+    const msg = (content, stop) => ({ id: 'msg', type: 'message', role: 'assistant', model: body.model, content, stop_reason: stop, usage: { input_tokens: 21000, output_tokens: 1900, cache_read_input_tokens: 38000, cache_creation_input_tokens: 9000 } });
+    let out;
+    if (!results.length) out = msg([{ type: 'tool_use', id: 'tu1', name: 'list_findings', input: {} }], 'tool_use');
+    else {
+      // one finding of each of the first two kinds, by safety impact as the checks require: losses of separation, then STCA, then the rest
+      const rank = x => (x.type === 'los' ? 0 : x.type === 'stca_unresolved' ? 1 : 2), f = JSON.parse(results[0].content).sort((a, b) => rank(a) - rank(b));
+      const kinds = f.filter((x, k) => f.findIndex(y => y.type === x.type) === k).slice(0, 2);
+      out = msg([{ type: 'text', text: JSON.stringify({
+        summary: 'A busy advanced session in ARGES. The observations below explain the first findings in order of safety impact; the rest are in the findings list.',
+        observations: kinds.map(x => ({ text: `${x.text.replace(/\.$/, '')} (${[x.id, ...x.rests_on].join(', ')}).`, competency: x.competency, evidence: [x.id, ...x.rests_on] })),
+        strengths: [],
+        next_focus: [{ text: 'Act on an STCA alert within the first minute: give one of the pair a level that separates them at once.', competency: kinds[0].competency }, { text: 'Keep scanning the whole sector while working a conflict.', competency: 'Situational Awareness' }]
+      }) }], 'end_turn');
+    }
+    await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(out) });
+  });
+}
+
+/** The AI debrief in the instructor window, with the API mocked; then the approved text in the trainee window. */
+async function aiDebrief(browser) {
+  const context = await browser.newContext(CTX);
+  await mockApi(context);
+  const instr = await open(context, URL + '?role=instructor');
+  const trainee = await open(context, URL + '?role=trainee');
+  await seeded(instr);
+  await instr.locator('#traineeName').fill('Ana Pop');
+  await startFrozen(instr);
+  await work(instr, 3600, true);
+  await instr.locator('#debrief').waitFor();
+  await instr.locator('#debAi [data-act="key"]').click();
+  await instr.locator('#aiKeyInput').fill('demo-key-for-the-guide');
+  await instr.locator('#aiKeyRemember').check();
+  await shot(instr, 'ai-key');
+  await instr.locator('#aiKeyRemember').uncheck();
+  await instr.locator('#aiKeySave').click();
+  await instr.locator('#debAi').scrollIntoViewIfNeeded();
+  await shot(instr, 'ai-draft');
+  await instr.locator('#debAi [data-act="draft"]').click();
+  await instr.locator('#debAi .ai-item').first().waitFor();
+  const item = id => instr.locator(`#debAi .ai-item[data-item="${id}"]`);
+  await item('summary').locator('[data-act="accept"]').click();
+  await item('observation-1').locator('[data-act="edit"]').click();
+  const first = await item('observation-1').locator('textarea').inputValue();
+  await item('observation-1').locator('textarea').fill(`${first} Discuss giving one of the pair a level at once.`);
+  await item('observation-1').locator('[data-act="save"]').click();
+  await item('next_focus-2').locator('[data-act="delete"]').click();
+  await item('observation-1').locator('[data-act="history"]').click();
+  await instr.locator('#debAi h4').scrollIntoViewIfNeeded();
+  await shot(instr, 'ai-review');
+  await item('observation-1').locator('[data-act="history"]').click();
+  const sid = instr.locator('#debAi .ai-ev button', { hasText: /^S\d+$/ }).first();
+  await sid.click();
+  await instr.locator('#aiSnap').scrollIntoViewIfNeeded();
+  await shot(instr, 'ai-evidence');
+  if (await instr.locator('#aiSnap .snap-far').count()) await instr.locator('#aiSnap .snap-far summary').click();
+  await instr.locator('#aiSnap .snap-open').first().click();
+  await shot(instr, 'ai-snapshot');
+  await instr.locator('#snapClose').click();
+  // finish the review: the approved text reaches the trainee window
+  for (const id of ['observation-2', 'next_focus-1']) if (await item(id).count()) await item(id).locator('[data-act="accept"]').click();
+  await trainee.locator('#debAiOk').waitFor();
+  await trainee.locator('#debAiOk').scrollIntoViewIfNeeded();
+  await shot(trainee, 'ai-trainee');
+  await context.close();
+}
+
 fs.mkdirSync(out, { recursive: true });
 build();
 const srv = await serve();
@@ -216,6 +294,7 @@ try {
   await history(browser);
   await practiceMode(browser);
   await twoWindows(browser);
+  await aiDebrief(browser);
 } finally {
   await browser.close();
   srv.kill();

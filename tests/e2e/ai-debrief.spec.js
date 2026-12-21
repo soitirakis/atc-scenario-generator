@@ -448,6 +448,44 @@ test('instructor window: the draft and the key never go over the trainee link (B
   expect(sent).not.toContain(draft);
 });
 
+test('two windows: the trainee sees nothing of the draft until the review is finished, then the approved text only, labelled; never the key', async ({ page, context }) => {
+  await mockApi(page);
+  await open(page, '/?role=instructor');
+  const trainee = await context.newPage();
+  await open(trainee, '/?role=trainee');
+  await expect(trainee.locator('#roleTag')).toHaveText('TRAINEE · linked');
+  await page.locator('#traineeName').fill('Ana Pop');
+  await page.locator('#pausedStart').click();
+  await page.evaluate(() => { const s = window.__sim, a = s.ac.find(x => x.ctl === 'ass'); s.clearLevel(a.id, a.cfl - 20); while (!s.ended) s.step(); });
+  await expect(page.locator('#debrief')).toBeVisible();
+  await expect(trainee.locator('#debrief')).toBeVisible();
+  await addKey(page, { remember: true }); // even remembered on this computer: the trainee window never reads it
+  await page.locator('#debAi [data-act="draft"]').click();
+  await expect(page.locator('#debAi .ai-item').first()).toBeVisible();
+  const draft = await page.locator('#debAi .ai-item[data-item="summary"] .ai-text').textContent();
+  await page.locator('#debAi .ai-item[data-item="summary"] [data-act="accept"]').click();
+  const obs = page.locator('#debAi .ai-item[data-item="observation-1"]');
+  await obs.locator('[data-act="edit"]').click();
+  await obs.locator('textarea').fill('Approved in the instructor\'s words.');
+  await obs.locator('[data-act="save"]').click();
+  // one item still pending: nothing in the trainee window
+  await page.waitForTimeout(1500); // two publishes
+  await expect(trainee.locator('#debAiOk')).toBeHidden();
+  expect(await trainee.content()).not.toContain(draft);
+  await page.locator('#debAi .ai-item[data-item="next_focus-1"] [data-act="delete"]').click();
+  // finished: the approved text, labelled; the deleted item not
+  await expect(trainee.locator('#debAiOk')).toBeVisible({ timeout: 5000 });
+  await expect(trainee.locator('#debAiOk h4')).toHaveText('AI-drafted, approved by instructor');
+  await expect(trainee.locator('#debAiOk .ai-item')).toHaveCount(2);
+  await expect(trainee.locator('#debAiOk')).toContainText(draft);
+  await expect(trainee.locator('#debAiOk')).toContainText('Approved in the instructor\'s words.');
+  await expect(trainee.locator('#debAiOk .ai-item[data-status="edited"]')).toContainText('edited by instructor');
+  await expect(trainee.locator('#debAiOk')).not.toContainText('Keep the scan going');
+  await expect(trainee.locator('#debAi')).toBeHidden();
+  expect(await trainee.content()).not.toContain(KEY);
+  expect(await trainee.evaluate(() => [...document.querySelectorAll('input')].some(i => i.value.includes('e2e-test-key')))).toBe(false);
+});
+
 test('trainee window: no AI debrief', async ({ page }) => {
   await open(page, '/?role=trainee');
   await expect(page.locator('#debAi')).toBeHidden();

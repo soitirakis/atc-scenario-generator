@@ -128,6 +128,40 @@ export function regradeBanner(g) {
 /** The record ids in a text (F, E, C, I, S and a number), in order, each once. */
 export const idsIn = text => [...new Set(String(text).match(/\b[FECIS]\d+\b/g) || [])];
 
+/** The heading under which approved AI text appears, in the PDF and the trainee's debrief. */
+export const APPROVED_HEADING = 'AI-drafted, approved by instructor';
+
+/**
+ * The PDF's line on the review: "AI draft: 8 items, 5 accepted as written, 2 edited (3 edits), 1 deleted",
+ * with "; 1 pending, left out" while items are still pending. The edits are those on the items kept as
+ * edited; for a draft made before the edit history they are counted one per edited item, and it says so.
+ */
+export function approvalLine(review) {
+  const r = upgradeReview(review), s = reviewStats(r), edited = r.items.filter(x => x.status === 'edited'), z = edited.reduce((n, x) => n + editsOf(x), 0);
+  const ed = `${s.edited} edited (${z} edit${z === 1 ? '' : 's'}${s.historyRecorded ? '' : ' counted; edit history not recorded'})`;
+  return `AI draft: ${s.items} item${s.items === 1 ? '' : 's'}, ${s.accepted} accepted as written, ${ed}, ${s.deleted} deleted${s.pending ? `; ${s.pending} pending, left out` : ''}`;
+}
+
+/**
+ * What of a review may be used outside it: the accepted and edited items only (an edited one marked),
+ * with the model, the date and the approval line; never a pending or deleted item, an original text or
+ * the history. null when there is no draft. pending: how many items were left out as still pending.
+ */
+export function approvedOf(review) {
+  if (!review || !review.ok) return null;
+  const r = upgradeReview(review);
+  const items = r.items.filter(x => x.status === 'accepted' || x.status === 'edited').map(x => ({
+    label: itemLabel(x), kind: x.kind, text: x.text, edited: x.status === 'edited', ...(x.competency ? { competency: x.competency } : {})
+  }));
+  return { heading: APPROVED_HEADING, model: r.model, date: r.date, line: approvalLine(r), pending: reviewCounts(r).pending, items };
+}
+
+/** For the trainee window: the approved text only once the review is finished (nothing pending), else null. */
+export function approvedForTrainee(review) {
+  const a = approvedOf(review);
+  return a && a.pending === 0 && a.items.length ? { heading: a.heading, model: a.model, date: a.date, items: a.items.map(({ label, text, edited }) => ({ label, text, edited })) } : null;
+}
+
 /** The label of an item: "Observation 2", "Next focus 1", "Summary". */
 export const itemLabel = item => (item.kind === 'summary' ? LABEL.summary : `${LABEL[item.kind]} ${item.id.split('-').pop()}`);
 
