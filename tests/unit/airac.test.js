@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { classifyRole, parseEnr44, parseEnr41, parseLhEnr441, parseLhEnr41, lhRelevance, lhEditionOn, htmlText, diffPoints, diffNavaids, airacDates, pageAmdt, amdtLabel, closedGateCheck } from '../../scripts/airac-lib.mjs';
+import { classifyRole, parseEnr44, parseEnr41, parseLhEnr441, parseLhEnr41, lhRelevance, lhEditionOn, htmlText, diffPoints, diffNavaids, airacDates, pageAmdt, amdtLabel, closedGateCheck, airacIssues } from '../../scripts/airac-lib.mjs';
 import points from '../../data/RO/points.json';
 import navaids from '../../data/RO/navaids.json';
 
@@ -186,6 +186,48 @@ describe('closed gates against an edition', () => {
   it('the committed data: the Ukrainian gate is the one closed gate, with eight points', () => {
     const t = JSON.parse(fs.readFileSync(new URL('../../data/RO/traffic.json', import.meta.url), 'utf8'));
     expect(Object.entries(t.gates).filter(([, g]) => g.closed).map(([k, g]) => [k, g.label, g.pts.length])).toEqual([['N', 'Ukraine', 8]]);
+  });
+});
+
+describe('weekly AIRAC check: which issues to open', () => {
+  const diff = (n = 0) => ({ changed: Array(n).fill({ id: 'X' }), removed: [], added: [] });
+  const st = (o = {}) => ({ country: 'RO', published: true, dataEdition: '2026-11-26', changes: 0, points: diff(), navaids: diff(), areas: diff(), amendments: [], closedGates: [{ gate: 'N', label: 'Ukraine', ok: true, points: [] }], behind: false, ...o });
+  const rep = (edition, code = 0, status = st()) => ({ edition, code, status: code === 0 ? status : null, output: 'line 1\nline 2' });
+  const titles = r => airacIssues(r).map(i => i.title);
+
+  it('data current, next edition not published yet: nothing', () => {
+    expect(titles({ current: rep('2026-11-26'), next: rep('2026-12-24', 3) })).toEqual([]);
+  });
+  it('data behind the edition in force: an issue, with what differs', () => {
+    const [i] = airacIssues({ current: rep('2026-12-24', 0, st({ behind: true, points: diff(2), amendments: [{ doc: 'enr44', edition: 'AIRAC AMDT 13/26', data: 'AIRAC AMDT 12/26' }] })), next: rep('2027-01-21', 3) });
+    expect(i.title).toBe('AIRAC: data/RO is behind edition 2026-12-24');
+    expect(i.body).toContain('data/RO is on edition 2026-11-26.');
+    expect(i.body).toContain('Points: 2 changed, 0 removed, 0 new.');
+    expect(i.body).toContain('enr44: the edition is at AIRAC AMDT 13/26; data/RO says AIRAC AMDT 12/26.');
+    expect(i.body).toContain('npm run airac -- --edition 2026-12-24');
+  });
+  it('the next edition published and newer than the data: an issue to prepare it', () => {
+    expect(titles({ current: rep('2026-11-26'), next: rep('2026-12-24', 0, st({ behind: true })) })).toEqual(['AIRAC: RO edition 2026-12-24 is published']);
+    // already in data/RO (merged early): nothing
+    expect(titles({ current: rep('2026-11-26'), next: rep('2026-12-24', 0, st({ behind: false, dataEdition: '2026-12-24' })) })).toEqual([]);
+  });
+  it('a closed gate whose points changed is in the issue', () => {
+    const [i] = airacIssues({ current: rep('2026-11-26', 0, st({ behind: true, closedGates: [{ gate: 'N', label: 'Ukraine', ok: false, points: [{ id: 'BUKOV', status: 'missing' }, { id: 'ROMOL', status: 'same' }] }] })), next: rep('2026-12-24', 3) });
+    expect(i.body).toContain('Closed gate N (Ukraine): BUKOV missing. Check the closure in traffic.json still fits.');
+  });
+  it('a report that failed, or an edition in force that is not on the eAIP: an issue with the end of the output', () => {
+    expect(airacIssues({ current: rep('2026-11-26', 2), next: rep('2026-12-24', 1) }).map(i => [i.title, i.body.includes('line 2')])).toEqual([
+      ['AIRAC check failed for RO edition 2026-11-26', true], ['AIRAC check failed for RO edition 2026-12-24', true]
+    ]);
+    expect(titles({ current: rep('2026-11-26', 3), next: rep('2026-12-24', 3) })).toEqual(['AIRAC: RO edition 2026-11-26 is not on the eAIP']);
+  });
+  it('the workflow runs weekly, can be run by hand, and opens issues only outside pull requests', () => {
+    const wf = fs.readFileSync(new URL('../../.github/workflows/airac-check.yml', import.meta.url), 'utf8');
+    expect(wf).toMatch(/schedule:\n\s+- cron: '\d+ \d+ \* \* \d'/);
+    expect(wf).toContain('workflow_dispatch:');
+    expect(wf).toContain("issues: write");
+    expect(wf).toContain("node scripts/airac-check.mjs ${{ github.event_name != 'pull_request' && '--open-issues' || '' }}");
+    for (const line of wf.split('\n').filter(l => /^\s+run: /.test(l))) expect(line).not.toContain('--write'); // report only
   });
 });
 
