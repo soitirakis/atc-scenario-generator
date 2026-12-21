@@ -488,8 +488,10 @@ describe('advice only for aircraft under the trainee\'s control (busy.json: "ass
 
 describe('no advice to act on traffic already transferred (eval 2026-12-19, easy.json)', () => {
   // easy.json: ROT344 transferred at 09:46, its level bust at 10:00 (I2, F9); THY2536 transferred at 16:38,
-  // its request at 17:00 (I3, F10). Records from before #53 can hold such injects.
-  const easy = JSON.parse(read('tests/eval/golden/easy.json')), c = debriefContext(easy, { pseudonym: 'T-x' });
+  // its request at 17:00 (I3, F10). Records from before #53 can hold such injects. Read with the stored
+  // results (regrade: false): re-graded with the current rules, both injects are not graded and the two
+  // findings are gone (src/regrade.js, tests/unit/regrade.test.js), but the rule stays for stored results.
+  const easy = JSON.parse(read('tests/eval/golden/easy.json')), c = debriefContext(easy, { pseudonym: 'T-x', regrade: false });
   const obs = text => ({ text, competency: 'Situational Awareness', evidence: ['F9', 'I2', 'E5', 'E7', 'C28'] });
   const answer = (o, focus = 'Keep the scan going.') => ({ summary: 'A session with findings.', observations: [obs(o)], strengths: [], next_focus: [{ text: focus, competency: 'Situational Awareness' }] });
   const DESCRIBED = 'The level bust on ROT344 fired at 10:00 (I2, E5), 14 s after ROT344 was transferred at FL370 at 09:46 (C28). It was not re-cleared within 60 s (F9, E7).';
@@ -526,7 +528,9 @@ describe('findings the observations have no room for are named in the summary (e
     expect(SYSTEM).toContain('If the findings are of more kinds than the observations can hold, end the summary by naming each finding left out, with its id and in a few words');
   });
   it('pass: the summary names findings left out, with ids that exist (no evidence list there)', () => {
-    expect(validateDebrief(answer("A session with 10 findings. Not covered below: F10, THY2536's level request not answered within 60 s; F6, WZZ206's late transfer."), c)).toEqual({ ok: true });
+    expect(validateDebrief(answer("A session with 8 findings. Not covered below: F6, WZZ206's late transfer."), c)).toEqual({ ok: true });
+    // F10 (THY2536's request, after its transfer) is re-graded "not graded" with the current rules: no finding now
+    expect(validateDebrief(answer("Not covered below: F10, THY2536's level request not answered within 60 s."), c).errors).toEqual(['summary: "F10" is not a finding or an event in this record.']);
   });
   it('fail: an id in the summary that is not in the record', () => {
     expect(validateDebrief(answer('Not covered below: F99, a late transfer.'), c).errors).toEqual(['summary: "F99" is not a finding or an event in this record.']);

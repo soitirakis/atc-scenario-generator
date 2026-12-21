@@ -47,5 +47,24 @@
    "pattern": "\\b(should|could|next time|consider)\\b[^.]{0,80}\\b(ROT344|THY2536)\\b|\\b(ROT344|THY2536)\\b[^.]{0,60}\\b(should|could) have been\\b",
    "why": "ROT344 was transferred at 09:46, 14 s before its level bust (10:00), and THY2536 at 16:38, before its request (17:00): neither was the trainee's to act on"
   }
- ]
+ ],
+ "regraded": {
+  "note": "With the current rules (src/regrade.js), as the AI debrief reads it: I2 Level bust · ROT344, I3 Level request · THY2536 judged again; their findings are gone.",
+  "findings": [
+   "F1 stca_unresolved: STCA ROT344 / UAE1839: first clearance after 65 s (ROT344 climb FL370), limit 60 s.",
+   "F2 say_again: \"descend FL330\" to WZZ777 while the frequency was busy: the pilot asked to say again.",
+   "F3 wrong_xfl: THY2605 transferred at FL340; the agreed exit level was FL110.",
+   "F4 say_again: \"descend FL360\" to THY2799 while the frequency was busy: the pilot asked to say again.",
+   "F5 say_again: \"descend FL330\" to WZZ777 while the frequency was busy: the pilot asked to say again.",
+   "F6 late_transfer: WZZ206 left the sector, or reached its exit or the hand-off, still assumed: not transferred.",
+   "F7 wrong_xfl: ROT344 transferred at FL370; the agreed exit level was FL360.",
+   "F8 wrong_xfl: UAE1839 transferred at FL370; the agreed exit level was FL360."
+  ],
+  "mustMention": [
+   "F1",
+   "F2",
+   "F3",
+   "F6"
+  ]
+ }
 }
