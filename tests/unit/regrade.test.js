@@ -4,7 +4,7 @@ import RO from '../../data/RO/index.js';
 import { loadCountry } from '../../src/country.js';
 import { Sim } from '../../src/sim.js';
 import { buildLocalScenario } from '../../src/scenario.js';
-import { buildRecord, validateRecord } from '../../src/records.js';
+import { buildRecord, validateRecord, SCHEMA_VERSION } from '../../src/records.js';
 import { findingsOf } from '../../src/findings.js';
 import { regradeRecord, gradingNote, ENGINE_CHANGES } from '../../src/regrade.js';
 import { debriefContext } from '../../src/debrief-tools.js';
@@ -66,11 +66,11 @@ describe('what the model and the instructor are told', () => {
     expect(stored.overview.grading).toBeUndefined();
   });
   it('the prompt says so, and the instructor gets the same lines on the command line and in the output', () => {
-    expect(SYSTEM).toContain('When a finding rests on a result from an older engine, say so in its observation; never present a stored result that was judged again as the current one.');
+    expect(SYSTEM).toContain('do not mention re-grading, older engines or record versions in the summary, observations, strengths or focus items, and never present a stored result that was judged again as the current one.');
     const lines = gradingLines(gradingNote(regradeRecord(rec)));
     expect(lines[0]).toBe('Saved as version 3: re-graded with the current rules, and the debrief uses these results:');
     expect(lines.filter(l => l.startsWith('  '))).toHaveLength(3);
-    expect(lines).toContain('Graded by an older engine (record version 3) and not checkable from the record; the debrief says so where a finding rests on one:');
+    expect(lines).toContain('Graded by an older engine (record version 3) and not checkable from the record (the draft does not repeat this):');
   });
 });
 
@@ -96,13 +96,13 @@ describe('other records', () => {
     while (!sim.ended) { for (const a of sim.ac) { if (a.ctl === 'pend') sim.assume(a.id); if (a.req && !sim.freqBusy()) sim.answer(a.id, true); } sim.step(); }
     const rec = JSON.parse(JSON.stringify(buildRecord(sim, { country: 'RO', trainee: '' })));
     const g = regradeRecord(rec);
-    expect([g.version, g.regraded, g.olderEngine]).toEqual([5, [], []]);
+    expect([g.version, g.regraded, g.olderEngine]).toEqual([SCHEMA_VERSION, [], []]);
     expect(g.record.injects).toEqual(rec.injects);
     for (const n of ['gen-routine-ner', 'gen-requests-ner', 'gen-late-lom', 'gen-stca-arg']) expect(regradeRecord(read(n)).regraded, n).toEqual([]);
   });
   it('the version a record was saved as survives being stored upgraded (Import keeps the upgraded record)', () => {
     const v = validateRecord(read('busy2'), countries);
-    expect(v.record).toMatchObject({ schemaVersion: 5, savedVersion: 3 });
+    expect(v.record).toMatchObject({ schemaVersion: SCHEMA_VERSION, savedVersion: 3 });
     expect(regradeRecord(v.record).version).toBe(3);
     expect(regradeRecord(validateRecord(v.record, countries).record).regraded).toHaveLength(2);
   });

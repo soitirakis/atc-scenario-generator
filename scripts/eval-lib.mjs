@@ -26,17 +26,10 @@ import { regradeRecord } from '../src/regrade.js';
 import { debriefContext } from '../src/debrief-tools.js';
 import { validateDebrief, isLengthError, CHARACTERISATION, UNCONTROLLED_ADVICE } from '../src/debrief-schema.js';
 import { fmtT } from '../src/geo.js';
-import { idleReason } from './debrief-lib.mjs';
+import { idleReason, MODELS } from './debrief-lib.mjs';
 
-/**
- * US$ per million tokens: input, cache write (5 min), cache read, output (Anthropic API list prices:
- * Claude Opus 5.5 $4 / $20, cache reads $0.20; Claude Sonnet 5.5 $2 / $10, cache reads $0.20; cache
- * writes 1.25 times input). --model takes one of these.
- */
-export const PRICES = {
-  'claude-opus-5-5': { input: 4, cacheWrite: 5, cacheRead: 0.2, output: 20 },
-  'claude-sonnet-5-5': { input: 2, cacheWrite: 2.5, cacheRead: 0.2, output: 10 }
-};
+/** US$ per million tokens for each model --model takes: the shared table (MODELS, src/debrief-core.js). */
+export const PRICES = Object.fromEntries(Object.entries(MODELS).map(([m, x]) => [m, x.price]));
 /** Before the first record of a run, the cost assumed for one record (US$, at Opus 5.5 prices). */
 export const FIRST_RECORD_USD = 0.4;
 
@@ -163,7 +156,7 @@ export function ruleOf(e) {
     ['score', /reads as a score|no scores|no percentages/], ['citation', /but the evidence does not cite/],
     ['evidence', /is not a finding or an event|evidence must list|must cite at least one finding|is a finding; a strength/],
     ['grouping', /findings of different kinds/], ['order', /order the observations by safety impact/], ['competency', /competency/],
-    ['characterisation', /characterises the trainee/], ['uncontrolled advice', /advise clearances only for aircraft under/],
+    ['characterisation', /characterises the trainee/], ['wording', /never "altitude change"/], ['uncontrolled advice', /advise clearances only for aircraft under/],
     ['name', /names a person/], ['after transfer', /was no longer the trainee's aircraft|traffic already transferred/], ['no observation', /there must be at least one observation/], ['json', /not valid JSON|must be a JSON object/]
   ];
   if (isLengthError(e)) return 'length';
