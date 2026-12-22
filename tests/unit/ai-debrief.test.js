@@ -14,7 +14,8 @@ import * as lib from '../../scripts/debrief-lib.mjs';
 import { PRICES } from '../../scripts/eval-lib.mjs';
 import { keyStore, keyHint, KEY_ITEM } from '../../src/ai-key.js';
 import { browserClient, apiErrorText, API, ApiError } from '../../src/ai-transport.js';
-import { aircraftOf, snapshotFor, SNAPSHOT_SAME_MOMENT_S } from '../../src/ai-review.js';
+import { aircraftOf, snapshotFor, SNAPSHOT_SAME_MOMENT_S, approvalLine, approvedOf, approvedForTrainee, APPROVED_HEADING } from '../../src/ai-review.js';
+import { pdfText, TRAINING_MARK } from '../../src/pdf.js';
 import { validateDebrief } from '../../src/debrief-schema.js';
 import { debriefContext } from '../../src/debrief-tools.js';
 import { ruleOf } from '../../scripts/eval-lib.mjs';
@@ -394,5 +395,68 @@ describe('storage in the session record (version 6), and where the key never goe
     expect(files.filter(f => /localStorage|KEY_ITEM/.test(read(`src/${f}`)) && /KEY_ITEM|anthropicKey/.test(read(`src/${f}`)))).toEqual(['ai-key.js']);
     expect(files.filter(f => /x-api-key/.test(read(`src/${f}`)))).toEqual(['ai-transport.js']);
     expect(files.filter(f => /api\.anthropic\.com/.test(read(`src/${f}`)) && f !== 'ai-transport.js')).toEqual([]);
+  });
+});
+
+describe('PR B: the approved AI debrief in the PDF and the trainee window', () => {
+  const WINANSI = { '\x95': '•', '\x96': '–', '\x97': '—', '\x92': '’' };
+  const textOf = out => [...out.matchAll(/\(((?:\\.|[^\\)])*)\) Tj/g)].map(m => m[1].replace(/\\(.)/g, '$1').replace(/[\x80-\x9f]/g, c => WINANSI[c] || c)).join(' ');
+  const sim = new Sim(C);
+  sim.load(buildLocalScenario(C, { sector: 'ARG', difficulty: 'intermediate', duration: 20, seed: 4127, objective: 'x' }));
+  while (!sim.ended) sim.step();
+  const rec = JSON.parse(JSON.stringify(buildRecord(sim, { country: 'RO', trainee: 'Ana Pop', savedAt: '2026-12-21T12:00:00.000Z' })));
+  const draft = () => reviewFromRun({ ok: true, debrief: good(), turns: 3, attempts: 1, usage: { input: 1, cacheWrite: 0, cacheRead: 0, output: 1 }, cost: 0.05 }, { model: 'claude-opus-5-5', date: '2026-12-21T12:05:00.000Z' });
+  const reviewed = () => {
+    let r = draft();
+    r = decide(r, 'summary', 'accept');
+    r = decide(r, 'observation-1', 'edit', { text: 'First try.' });
+    r = decide(r, 'observation-1', 'edit', { text: 'The first clearance came after the alert; discuss acting on the first alert.' });
+    r = decide(r, 'observation-2', 'accept');
+    r = decide(r, 'strength-1', 'delete');
+    return r;
+  };
+  it('the line: "AI draft: N items, X accepted as written, Y edited (Z edits), W deleted"; pending left out, said so', () => {
+    expect(approvalLine(reviewed())).toBe('AI draft: 5 items, 2 accepted as written, 1 edited (2 edits), 1 deleted; 1 pending, left out');
+    expect(approvalLine(decide(reviewed(), 'next_focus-1', 'accept'))).toBe('AI draft: 5 items, 3 accepted as written, 1 edited (2 edits), 1 deleted');
+    const legacy = { ...draft(), items: draft().items.map(({ history, ...it }, k) => (k === 1 ? { ...it, text: 'x', status: 'edited', editedAt: 't' } : { ...it, status: 'accepted' })) };
+    expect(approvalLine(legacy)).toBe('AI draft: 5 items, 4 accepted as written, 1 edited (1 edit counted; edit history not recorded), 0 deleted');
+  });
+  it('only accepted and edited items get out: never a pending or deleted one, an original, the history or the evidence', () => {
+    const a = approvedOf(reviewed());
+    expect(a).toMatchObject({ heading: APPROVED_HEADING, model: 'claude-opus-5-5', date: '2026-12-21T12:05:00.000Z', pending: 1 });
+    expect(a.items.map(x => [x.label, x.edited])).toEqual([['Summary', false], ['Observation 1', true], ['Observation 2', false]]);
+    expect(JSON.stringify(a)).not.toMatch(/First try|original|history|evidence|Scan for STCA predictions|The level request was answered/);
+    expect(approvedOf(null)).toBeNull();
+    expect(approvedOf(reviewFromRun({ ok: false, errors: ['x'], usage: {} }, { model: 'm', date: 'd' }))).toBeNull();
+  });
+  it('the PDF: the heading, model and date, the line, the approved items (edited marked), the pending note; the training mark on every page', () => {
+    const r = { ...rec, aiDebrief: reviewed() }, doc = buildDebriefPdf(r, { compress: false, countryName: 'Romania' }), t = textOf(doc.output());
+    for (const s of [APPROVED_HEADING, 'Claude Opus 5.5, drafted 2026-12-21 12:05 UTC.', 'AI draft: 5 items, 2 accepted as written, 1 edited (2 edits), 1 deleted; 1 pending, left out.',
+      '1 item was still pending when this PDF was made, and is left out. Finish the review in the app to include it.', 'Observation 1 · Separation & Conflict Resolution · edited by instructor',
+      'The first clearance came after the alert; discuss acting on the first alert.', good().summary, good().observations[1].text]) expect(t, s).toContain(pdfText(s));
+    for (const s of ['First try.', good().observations[0].text, good().strengths[0].text, good().next_focus[0].text]) expect(t, s).not.toContain(pdfText(s));
+    const pages = doc.getNumberOfPages(), marks = t.split(TRAINING_MARK).length - 1;
+    expect(marks).toBeGreaterThanOrEqual(pages + 1); // every page's footer, and the header
+    expect(t.indexOf(pdfText(APPROVED_HEADING))).toBeLessThan(t.indexOf('Instructor remarks'));
+    const none = textOf(buildDebriefPdf(rec, { compress: false, countryName: 'Romania' }).output());
+    expect(none).not.toContain(pdfText(APPROVED_HEADING)); // no draft, no section
+    const allDeleted = { ...rec, aiDebrief: draft().items.reduce((x, it) => decide(x, it.id, 'delete'), draft()) };
+    expect(textOf(buildDebriefPdf(allDeleted, { compress: false }).output())).toContain('No item was approved.');
+  });
+  it('the trainee window: nothing until the review is finished; then the approved text only, labelled; never the key', () => {
+    expect(approvedForTrainee(reviewed())).toBeNull(); // one item still pending
+    const done = decide(reviewed(), 'next_focus-1', 'delete');
+    const a = approvedForTrainee(done);
+    expect(a).toEqual({ heading: APPROVED_HEADING, model: 'claude-opus-5-5', date: '2026-12-21T12:05:00.000Z', items: [
+      { label: 'Summary', text: good().summary, edited: false }, { label: 'Observation 1', text: 'The first clearance came after the alert; discuss acting on the first alert.', edited: true },
+      { label: 'Observation 2', text: good().observations[1].text, edited: false }] });
+    const k = keyStore(null); k.set(KEY);
+    const snap = makeSnapshot(sim, { ai: a });
+    expect(snap.ai).toEqual(a);
+    expect(JSON.stringify(snap)).not.toContain(KEY);
+    expect(JSON.stringify(snap)).not.toMatch(/First try|Scan for STCA predictions/);
+    expect(makeSnapshot(sim, { ai: null }).ai).toBeNull();
+    const live = new Sim(C); live.load(buildLocalScenario(C, { sector: 'ARG', difficulty: 'intermediate', duration: 20, seed: 4127, objective: 'x' }));
+    expect(makeSnapshot(live, { ai: a }).ai).toBeNull(); // only after the session has ended
   });
 });

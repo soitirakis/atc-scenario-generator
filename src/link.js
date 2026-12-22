@@ -92,7 +92,9 @@ const AC_FIELDS = ['id', 'cs', 'type', 'cat', 'entry', 'exit', 'x', 'y', 'px', '
  * @param sim   the instructor's Sim
  * @param info  { session, running, speed } from the instructor UI
  */
-export function makeSnapshot(sim, { session = 0, running = false, speed = 1 } = {}) {
+// ai: the AI debrief text the instructor approved, once the review is finished (approvedForTrainee,
+// src/ai-review.js): accepted and edited items only. Never the draft, a pending item or the key.
+export function makeSnapshot(sim, { session = 0, running = false, speed = 1, ai = null } = {}) {
   const scn = sim.scenario;
   const ac = sim.ac.map(a => {
     const o = {};
@@ -118,7 +120,8 @@ export function makeSnapshot(sim, { session = 0, running = false, speed = 1 } = 
     tsa: sim.tsa.map(z => ({ id: z.id, name: z.name, poly: z.poly.map(p => [p[0], p[1]]), lower: z.lower, upper: z.upper, at: z.at, active: z.active })),
     prio: sim.priorities().filter(p => !p.instr).map(p => ({ p: p.p, ac: p.ac ? p.ac.id : null, h: p.h, s: p.s, act: p.act || null })),
     logs: sim.logs.filter(l => l.who !== 'i').slice(0, 60).map(l => ({ t: l.t, text: l.text, cls: l.cls })),
-    debrief: sim.ended ? traineeDebrief(sim.debrief()) : null
+    debrief: sim.ended ? traineeDebrief(sim.debrief()) : null,
+    ai: sim.ended && ai ? { heading: ai.heading, model: ai.model, date: ai.date, items: ai.items.map(x => ({ label: x.label, text: x.text, edited: Boolean(x.edited) })) } : null
   };
 }
 
@@ -157,5 +160,7 @@ export class SimView {
   get(id) { return this.byId.get(id) || null; }
   priorities() { return this.prio; }
   debrief() { return this.snap && this.snap.debrief; }
+  /** The AI debrief text the instructor approved, or null (makeSnapshot). */
+  aiApproved() { return (this.snap && this.snap.ai) || null; }
   freqBusy() { return this.t < this.freq.busyUntil; }
 }
