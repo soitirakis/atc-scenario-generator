@@ -305,7 +305,7 @@ Click a picture to enlarge it; the aircraft of the item you clicked are ringed.
 
 **Saved with the session.** The draft, every decision and edit, the model, the date, the cost and the checks' result are kept in the session record, so History shows the review as you left it.
 
-**PDF.** **Download PDF** prints only the accepted and edited items, under *AI-drafted, approved by instructor*, with the model, the date and *AI draft: 5 items, 3 accepted as written, 1 edited (2 edits), 1 deleted*; edited items are marked. Pending and deleted items never appear; if any are still pending, the PDF says how many were left out.
+**PDF.** **Download PDF** prints only the accepted and edited items, under *AI-drafted, approved by instructor*, with the model, the date and *AI draft: 5 items, 3 accepted as written, 1 edited (2 edits), 1 deleted* (the edits are every edit you saved, undone ones included, as in the review's counter); edited items are marked. Pending and deleted items never appear; if any are still pending, the PDF says how many were left out.
 
 ![The trainee window: the approved text only, once every item has a decision](img/guide-ai-trainee.png)
 

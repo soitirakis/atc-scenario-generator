@@ -133,11 +133,12 @@ export const APPROVED_HEADING = 'AI-drafted, approved by instructor';
 
 /**
  * The PDF's line on the review: "AI draft: 8 items, 5 accepted as written, 2 edited (3 edits), 1 deleted",
- * with "; 1 pending, left out" while items are still pending. The edits are those on the items kept as
- * edited; for a draft made before the edit history they are counted one per edited item, and it says so.
+ * with "; 1 pending, left out" while items are still pending. The edits are every edit saved in the
+ * review, undone ones included: the same count as the app's counter (reviewStats). For a draft made
+ * before the edit history they are counted one per edited item, and it says so.
  */
 export function approvalLine(review) {
-  const r = upgradeReview(review), s = reviewStats(r), edited = r.items.filter(x => x.status === 'edited'), z = edited.reduce((n, x) => n + editsOf(x), 0);
+  const r = upgradeReview(review), s = reviewStats(r), z = s.edits;
   const ed = `${s.edited} edited (${z} edit${z === 1 ? '' : 's'}${s.historyRecorded ? '' : ' counted; edit history not recorded'})`;
   return `AI draft: ${s.items} item${s.items === 1 ? '' : 's'}, ${s.accepted} accepted as written, ${ed}, ${s.deleted} deleted${s.pending ? `; ${s.pending} pending, left out` : ''}`;
 }
