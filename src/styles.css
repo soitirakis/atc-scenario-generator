@@ -44,6 +44,18 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .brand .fir { font-family: var(--f-data); font-size: 12px; color: var(--accent); letter-spacing: 1px; white-space: nowrap; }
 .ctl { display: flex; flex-direction: column; gap: 2px; }
 .ctl label { font-size: 11px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--muted); }
+.ctl-row { display: flex; gap: 4px; align-items: stretch; }
+.help-btn { padding: 2px 9px; border-radius: 50%; font-weight: 700; }
+.modal-card.diff-card { width: min(980px, 100%); }
+.dh-levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+.dh-level { border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; }
+.dh-level.cur { border-color: var(--accent); }
+.dh-level h4 { margin: 0 0 6px; display: flex; gap: 8px; align-items: center; }
+.dh-level dl { margin: 0; display: grid; gap: 2px; }
+.dh-level dt { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin-top: 6px; }
+.dh-level dd { margin: 0; }
+.dh-level .muted { color: var(--muted); }
+.dh-harder { margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--line); }
 select, input[type=text], input[type=number], textarea {
   background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 5px 8px; min-width: 0;
 }

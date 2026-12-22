@@ -23,7 +23,8 @@ const KEYWORDS = [
   [/unplanned|pop.?up|unexpected|late/i, 'POPUP_TRAFFIC']
 ];
 
-const BASE = {
+/** The inject types each traffic level draws from, in the order the local builder picks them. */
+export const INJECT_POOL = {
   foundational: ['CLIMB_REQUEST', 'LEVEL_BUST', 'WEATHER_CELL'],
   intermediate: ['CLIMB_REQUEST', 'WEATHER_CELL', 'LEVEL_BUST', 'RADIO_FAILURE', 'POPUP_TRAFFIC', 'COORD_REQUEST', 'LATE_TRANSFER'],
   advanced: ['WEATHER_CELL', 'LEVEL_BUST', 'RADIO_FAILURE', 'MILITARY_TSA', 'EMERGENCY_DESCENT', 'POPUP_TRAFFIC', 'CLIMB_REQUEST', 'COORD_REQUEST', 'LATE_TRANSFER']
@@ -55,16 +56,25 @@ const FOCUS = {
   COMLOSS: 'COMLOSS and QRA', OAT_FORMATION: 'OAT crossing', TSA_EXTENSION: 'short-notice airspace'
 };
 
+/** How many injects the local builder picks for a traffic level and session length. */
+export const injectCount = (difficulty, duration, pool = INJECT_POOL[difficulty].length) =>
+  Math.min(pool, duration <= 20 ? 3 : duration <= 30 ? (difficulty === 'foundational' ? 3 : 5) : pool);
+/** An objective about conflicts adds one built-in conflict to the traffic level's. */
+export const CONFLICT_OBJECTIVE = /conflict|separat|stca/i;
+export const conflictsFor = (difficulty, objective = '') => DIFF[difficulty].conflicts + (CONFLICT_OBJECTIVE.test(objective) ? 1 : 0);
+/** The number of injects Claude is asked for, per traffic level: [fewest, most]. */
+export const CLAUDE_INJECTS = { foundational: [2, 3], intermediate: [3, 5], advanced: [5, 7] };
+
 export function buildLocalScenario(C, cfg) {
-  const types = BASE[cfg.difficulty].slice();
+  const types = INJECT_POOL[cfg.difficulty].slice();
   const hits = KEYWORDS.filter(k => k[0].test(cfg.objective)).map(k => k[1]);
   for (const h of hits.reverse()) { const i = types.indexOf(h); if (i >= 0) types.splice(i, 1); types.unshift(h); }
-  const n = Math.min(types.length, cfg.duration <= 20 ? 3 : cfg.duration <= 30 ? (cfg.difficulty === 'foundational' ? 3 : 5) : types.length);
+  const n = injectCount(cfg.difficulty, cfg.duration, types.length);
   const chosen = types.slice(0, n);
   const span = cfg.duration - 6;
   const injects = chosen.map((t, i) => ({ min: Math.round(3 + (i * span) / Math.max(1, n - 1)), type: t, text: INJECT_TEXT[t] }));
   const sec = C.sectors[cfg.sector];
-  const conflicts = DIFF[cfg.difficulty].conflicts + (/conflict|separat|stca/i.test(cfg.objective) ? 1 : 0);
+  const conflicts = conflictsFor(cfg.difficulty, cfg.objective);
   return {
     title: `${sec.name}: ${FOCUS[chosen[0]]} with ${DIFF[cfg.difficulty].label.toLowerCase()} traffic`,
     difficulty: cfg.difficulty, sector: cfg.sector, duration: cfg.duration, seed: cfg.seed, objective: cfg.objective, conflicts,
@@ -81,7 +91,7 @@ export function buildLocalScenario(C, cfg) {
 export function buildClaudePrompt(C, cfg) {
   const sec = C.sectors[cfg.sector];
   const near = C.pointList.filter(p => inSector(p.xy, sec)).slice(0, 40).map(p => p.id).join(', ');
-  const count = cfg.difficulty === 'foundational' ? '2-3' : cfg.difficulty === 'intermediate' ? '3-5' : '5-7';
+  const count = CLAUDE_INJECTS[cfg.difficulty].join('-');
   return `You design air traffic control simulator scenarios for en-route radar training in ${C.meta.firName} (${C.meta.fir}), ${C.meta.name}.
 Training sector: ${sec.name} (${sec.rad}). Significant points in it: ${near}.
 Traffic level: ${cfg.difficulty}. Session length: ${cfg.duration} minutes.

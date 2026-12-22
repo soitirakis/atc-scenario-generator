@@ -105,6 +105,16 @@ async function importFixture(page) {
   await page.locator('#histFile').setInputFiles({ name: 'records.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ schemaVersion: 2, kind: 'atc-session-records', records })) });
 }
 
+/** The ? beside Traffic: the traffic levels panel, every level counted. */
+async function trafficLevels(browser) {
+  const context = await browser.newContext(CTX);
+  const page = await open(context);
+  await page.locator('#diffHelp').click();
+  await page.waitForFunction(() => !document.getElementById('diffBody').textContent.includes('counting'));
+  await shot(page, 'levels');
+  await context.close();
+}
+
 async function solo(browser) {
   const context = await browser.newContext(CTX);
   const page = await open(context);
@@ -291,6 +301,7 @@ const srv = await serve();
 const browser = await chromium.launch();
 try {
   await solo(browser);
+  await trafficLevels(browser);
   await history(browser);
   await practiceMode(browser);
   await twoWindows(browser);
