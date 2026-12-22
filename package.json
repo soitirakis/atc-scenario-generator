@@ -20,7 +20,8 @@
     "debrief": "node scripts/debrief.mjs",
     "eval:debrief": "node scripts/eval-debrief.mjs",
     "eval:golden": "node scripts/eval-golden.mjs",
-    "eval:rescore": "node scripts/eval-rescore.mjs"
+    "eval:rescore": "node scripts/eval-rescore.mjs",
+    "eval:brief": "node scripts/eval-brief.mjs"
   },
   "devDependencies": {
     "@anthropic-ai/sdk": "1.22.0",

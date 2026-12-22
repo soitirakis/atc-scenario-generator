@@ -1,0 +1,24 @@
+{
+ "kind": "library",
+ "note": "The library scenario data/scenarios/ro-knl-night-shift.json.",
+ "injects": [
+  "I1 05:00 Military area activation · LRTRA104T",
+  "I2 12:00 Level request · ROT321",
+  "I3 18:00 Emergency descent (7700) · ROT321",
+  "I4 26:00 Unplanned traffic · WZZ2301",
+  "I5 34:00 Level bust · WZZ888"
+ ],
+ "conflicts": [
+  "K1 THY168 / THY278",
+  "K2 BAW614 / WZZ1368"
+ ],
+ "peak": "P1 35:00, 10 flights",
+ "mustMention": [
+  "I1",
+  "I2",
+  "I3",
+  "I4",
+  "I5",
+  "P1"
+ ]
+}

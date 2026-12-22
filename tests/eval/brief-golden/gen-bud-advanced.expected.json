@@ -1,0 +1,35 @@
+{
+ "kind": "generated",
+ "note": "A long, busy session in BUD: many injects, conflicts and a high peak. BUD seed 4127, advanced, 45 min.",
+ "injects": [
+  "I1 03:00 Level request · WZZ938",
+  "I2 08:00 CB cell and deviations · FDB1972",
+  "I3 13:00 Level bust · PGT2274",
+  "I4 18:00 Radio failure (7600) · THY935",
+  "I5 23:00 Military area activation · LRTRA37M",
+  "I6 27:00 Emergency descent (7700) · WZZ2639",
+  "I7 32:00 Unplanned traffic · ROT649",
+  "I8 37:00 Exit level coordination · ROT649",
+  "I9 42:00 Late transfer from previous sector · WZZ763"
+ ],
+ "conflicts": [
+  "K1 PGT2561 / WZZ2472",
+  "K2 PGT2274 / THY935",
+  "K3 AUA1051 / WZZ2639",
+  "K4 PGT2274 / PGT780",
+  "K5 BAW1046 / ROT153"
+ ],
+ "peak": "P1 03:00, 10 flights",
+ "mustMention": [
+  "I1",
+  "I2",
+  "I3",
+  "I4",
+  "I5",
+  "I6",
+  "I7",
+  "I8",
+  "I9",
+  "P1"
+ ]
+}

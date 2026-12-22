@@ -98,6 +98,14 @@ One row per full run, from `eval/report-*.json` (with `--repeat`, the mean and t
 
 Every run is scored with the current scorer (`npm run eval:rescore`, cases 19 to 21), against the golden records as they were at its commit; each report keeps its earlier scores in its history. Invented claims include every sentence saying an aircraft was never assumed when the record shows it was (Opus about 17 a run, Sonnet about 9): the debrief tools told both models so until version 5 records and the tools fix (case 21), so on runs before it they measure the tools more than the models. The next `--repeat 3` runs of both models show whether the fix removed them. The two single runs are on older code. Uncited context is an aircraft named in an observation as background (in an STCA alert or event at that time) without citing it: not an invention.
 
+## Exercise brief narrative
+
+`npm run eval:brief` (scripts/eval-brief.mjs, scoring in `scripts/eval-brief-lib.mjs`) runs the AI draft of the exercise brief's narrative on its own golden set, `tests/eval/brief-golden/`: the four library scenarios and two generated ones (BUD advanced 45 min, 9 injects; KOM2 foundational 20 min), each a scenario file with `<name>.expected.json` listing its injects, conflicts and peak. A narrative must mention every inject and the peak (recall), and must not invent an inject kind, an aircraft or an item (invented), or write "altitude" for a flight level. `npm run eval:brief -- --golden` writes the set (no API call); expectations are written once and edited by hand. Options as for `eval:debrief`: `--model`, `--repeat N`, `--only`, `--max-usd`. Reports: `eval/brief-report-<model>-<date>.json` and `.md`; a full run updates this table.
+
+<!-- eval:brief -->
+No run yet.
+<!-- /eval:brief -->
+
 ## Cases
 
 | # | Record | What happened | Fix | Caught by |

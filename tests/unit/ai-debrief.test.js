@@ -327,7 +327,7 @@ describe('the review (src/ai-review.js)', () => {
     expect(validateAiDebrief({ ...review(), items: [{ ...review().items[0], history: [{ at: 't', action: 'approve' }] }] })[0]).toMatch(/history must be/);
     expect(validateAiDebrief([])).toEqual(['aiDebrief must be null or an object.']);
     expect(validateAiDebrief({})).toEqual(['aiDebrief needs model, date, ok, requests, answers, retry and cost.', 'aiDebrief.usage must be { input, cacheWrite, cacheRead, output }.', 'aiDebrief.validator must be { ok, errors }.', 'aiDebrief.reviewedAt must be a date or null.', 'aiDebrief.items must be a list.']);
-    expect(validateAiDebrief({ ...review(), items: [null, { ...review().items[0], text: 'x'.repeat(4001), evidence: ['F1', 'nope'] }] })).toEqual(['aiDebrief item 1: not an object.', 'aiDebrief item 2: text and original must be text (at most 4000 characters edited).', 'aiDebrief item 2: evidence must be a list of record ids.']);
+    expect(validateAiDebrief({ ...review(), items: [null, { ...review().items[0], text: 'x'.repeat(4001), evidence: ['F1', 'nope'] }] })).toEqual(['aiDebrief item 1: not an object.', 'aiDebrief item 2: text and original must be text (at most 4000 characters edited).', 'aiDebrief item 2: evidence must be a list of record or brief ids.']);
   });
 });
 

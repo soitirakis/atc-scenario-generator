@@ -73,24 +73,25 @@ const NUMBER = /(?<![\w.])\d{1,3}(?:,\d{3})+(?:\.\d+)?(?![\w.])|(?<![\w.])\d+(?:
  * that time (ctx.times), checked whole; "N/M" and "N of M" only for a count the input has (ctx.pairs);
  * any other number only if the input has it (ctx.numbers). Returns error lines.
  */
-export function numberErrors(where, t, ctx) {
+// source: what the numbers must come from, in the errors ('record'; the brief's narrative says 'brief')
+export function numberErrors(where, t, ctx, { source = 'record', counts = 'a count in this session (requests answered, injects fired, objectives met or not met, findings of a type out of all findings)' } = {}) {
   const errors = [], spans = [];
   const inSpan = i => spans.some(([a, b]) => i >= a && i < b);
   for (const m of t.matchAll(/(?<![\w.])(\d+(?:\.\d+)?)\s*(%|percent\b)/gi)) { spans.push([m.index, m.index + m[0].length]); errors.push(`${where}: no percentages ("${m[0]}").`); }
   for (const m of t.matchAll(/(?<![\w.:])(\d{1,3}):(\d{2})(?![\w:]|\.\d)/g)) {
     spans.push([m.index, m.index + m[0].length]);
     const time = `${m[1].padStart(2, '0')}:${m[2]}`;
-    if (!ctx.times.has(time)) errors.push(`${where}: the time ${m[0]} is not in the record; use only the times you read.`);
+    if (!ctx.times.has(time)) errors.push(`${where}: the time ${m[0]} is not in the ${source}; use only the times you read.`);
   }
   for (const m of t.matchAll(/(?<![\w.])(\d+)\s*(\/|\bof\b)\s*(\d+)(?!\w|\.\d)/g)) { // a full stop may end the sentence
     if (inSpan(m.index)) continue;
     spans.push([m.index, m.index + m[0].length]);
     const n = normNumber(m[1]), d = normNumber(m[3]);
     if (m[2] === '/' && (d === '10' || d === '100')) errors.push(`${where}: "${m[0]}" reads as a score; no x/10 or x/100.`);
-    else if (!ctx.pairs.has(`${n}/${d}`)) errors.push(`${where}: "${m[0]}" is not a count in this session (requests answered, injects fired, objectives met or not met, findings of a type out of all findings).`);
+    else if (!ctx.pairs.has(`${n}/${d}`)) errors.push(`${where}: "${m[0]}" is not ${counts}.`);
   }
   for (const m of t.matchAll(NUMBER)) {
-    if (!inSpan(m.index) && !ctx.numbers.has(normNumber(m[0]))) errors.push(`${where}: the number ${m[0]} is not in the record; use only the numbers you read.`);
+    if (!inSpan(m.index) && !ctx.numbers.has(normNumber(m[0]))) errors.push(`${where}: the number ${m[0]} is not in the ${source}; use only the numbers you read.`);
   }
   return errors;
 }
