@@ -194,7 +194,7 @@ In the instructor window, **Instructor → Exercise brief → Check exercise** d
 
 Every session that runs to its end is saved as a **session record** in the solo or instructor window. The trainee window keeps none, because it has no simulator. Trainee and instructor names are optional and are asked on the start overlay.
 
-A record (`schemaVersion: 5`, defined and checked in `src/records.js`; versions 1 to 4 still import) holds:
+A record (`schemaVersion: 7`, defined and checked in `src/records.js`; versions 1 to 6 still import) holds:
 - the scenario file, which includes the seed, country and sector, plus the band of a sector layer;
 - the trainee and instructor names;
 - the per-inject grading results;
@@ -204,7 +204,11 @@ A record (`schemaVersion: 5`, defined and checked in `src/records.js`; versions 
 - the **STCA alert log** (version 3): each alert from its first prediction to its end, with the time separation was lost, the closest distance while it was lost, and whether either aircraft was on our frequency. The Sim only records it (`Sim.logAlerts`); nothing in the simulation reads it; From version 4 each alert also has `clearableAt`: the first moment the trainee could clear either aircraft (an older record has none, and its response times count from the alert's start).
 - an **id** on every timeline event (`E1`, `E2`, ...), clearance (`C1`, ...), inject (`I1`, ...) and STCA alert (`S1`, ...), so findings can point at them (version 3; older records get ids by position and no alert log);
 - **radar snapshots** taken during the session at each inject, each loss of separation and (version 6) each STCA alert on your traffic as it starts: the radar as drawn at that moment, at most 800 px wide as JPEG, up to 24 per session, at most 8 of them STCA; from version 6 each keeps where the aircraft were in it, so one can be ringed when the picture is enlarged;
-- **instructor remarks**, typed in the debrief and saved as you type.
+- **instructor remarks**, typed in the debrief and saved as you type;
+- **what an exact replay needs** (version 7, `replay`): the injects and wind as the session loaded them, and every controller and instructor action with its simulated second: clearances, assumes and transfers, answers, injects fired, held, moved or edited by hand, pseudo-pilot actions and wind changes (`sim.actions`, the methods in `REPLAY_OPS` in `src/sim.js`);
+- **the trainee's view** (version 7, `views`): the part of the airspace on the trainee's radar (centre and size in NM) whenever it changed, at most once per simulated second. UI data, not Sim state: the solo window logs its own radar, the trainee window sends its view to the instructor window.
+
+**Session replay.** The debrief of a version 7 record plays the session again on a Sim of its own (`src/replay.js`), never the live one. It is offered only after the whole session has been played again and matched the record exactly (timeline, clearances, injects, STCA alerts, statistics); a record saved before version 7, or one that the current simulator or airspace data no longer reproduces (after an AIRAC update, for example), says why and offers no replay. The replay radar is read-only (zoom and pan only), with play and pause, 1× to 16×, a time slider with markers for injects, STCA alerts, losses of separation and findings, and the log as it happened. The trainee's view is drawn as a rectangle, with an option to follow it; the dwell summary gives the time per view width and per part of the sector. Beside each STCA finding, the debrief says how long each aircraft of the pair had been outside the trainee's view before the alert and before separation was lost: information, not a finding. Findings and AI draft evidence have "Replay from 30 s before".
 
 Records stay in the browser's IndexedDB (`src/store.js`): no login, no server, nothing leaves the computer unless you export it. On the **History** tab:
 - **Open** shows the saved debrief, and **Replay** reloads the same scenario and seed.

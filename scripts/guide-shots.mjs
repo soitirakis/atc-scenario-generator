@@ -160,6 +160,14 @@ async function solo(browser) {
   await work(page, 3600);
   await page.locator('#debrief').waitFor();
   await shot(page, 'debrief');
+
+  // the replay at the first STCA alert, with the trainee's view rectangle
+  await page.locator('#rpOpen').waitFor();
+  await page.locator('#rpOpen').click();
+  const stca = await page.locator('#rpMarks .rp-mark.stca').first().getAttribute('data-rp').catch(() => '120');
+  await page.locator('#rpSlider').fill(String(Number(stca) + 30));
+  await page.evaluate(() => document.getElementById('rpBox').scrollIntoView({ block: 'start' }));
+  await shot(page, 'replay');
   await context.close();
 }
 

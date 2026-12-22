@@ -248,6 +248,18 @@ Every session that runs to its end is saved as a record, in the solo or instruct
 - **By competency** lists the same ten competencies as the exercise brief, with the findings and the inject objectives met and not met for each. *Teamwork* and *Self-Management & Continuous Development* are not observed by the simulator; a competency with neither findings nor inject objectives is *not exercised in this session*. There is no score.
 - Sessions saved before this version have no STCA alert log, so they show no unresolved STCA alerts.
 
+**Replay.** Above the inject results, the debrief checks that the session replays exactly from its record, then offers **Watch replay**:
+
+![Replay in the debrief: the session at an STCA alert, the trainee's view as a dashed rectangle, markers above the slider](img/guide-replay.png)
+
+- The radar shows the session as it happened, read-only: zoom with the wheel and drag to pan. **Play**/**Pause**, speed **1×** to **16×**, and a time slider (arrow keys move it a second at a time).
+- Markers above the slider: injects (blue), STCA alerts (amber), losses of separation (red) and findings (white). A marker replays from 30 s before it. So does **Replay from 30 s before** under each finding and beside the evidence of an AI draft item.
+- **Log as it happened**: the log lines up to that second, instructor-only lines marked.
+- **Trainee's view**: the dashed rectangle is the part of the airspace that was on the trainee's radar at that second. **Follow the trainee's view** fits the replay radar to it. The table beside the log gives the time at each view width and the time each part of the sector was in view.
+- Beside each STCA finding: how long each aircraft of the pair had been outside the trainee's view before the alert, and before separation was lost. It is information for the discussion, not a finding.
+- Sessions saved before replay was added, or that the current version no longer reproduces exactly (for example after an airspace data update), say so and offer no replay.
+- In two-window sessions the trainee window sends its view to the instructor window; the instructor's own radar is not logged.
+
 ![History tab: saved sessions with Open, Download PDF, Export, Delete](img/guide-history.png)
 
 **History tab.**

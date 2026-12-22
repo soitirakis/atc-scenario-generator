@@ -400,6 +400,27 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   <div class="modal-card" id="debCard">
     <h3 id="debTitle">Session debrief</h3>
     <div class="deb" id="debStats"></div>
+    <section id="rpBox" class="rp not-trainee" aria-label="Session replay" hidden>
+      <div class="rp-head"><h4>Replay</h4><span class="note" id="rpState" aria-live="polite"></span><button class="btn sm" id="rpOpen" hidden>Watch replay</button></div>
+      <div id="rpBody" hidden>
+        <div class="rp-stage"><canvas id="rpScope" aria-label="Replay radar, read-only"></canvas></div>
+        <div class="rp-bar">
+          <button class="btn sm primary" id="rpPlay">Play</button>
+          <div class="seg" id="rpSpeed" role="group" aria-label="Replay speed"></div>
+          <span class="rp-clock" id="rpClock"></span>
+          <label class="check" id="rpFollowBox"><input type="checkbox" id="rpFollow"> Follow the trainee's view</label>
+        </div>
+        <div class="rp-track">
+          <div class="rp-marks" id="rpMarks"></div>
+          <input type="range" id="rpSlider" min="0" max="0" value="0" step="1" aria-label="Replay time">
+        </div>
+        <div class="rp-legend"><span class="rp-k inject">inject</span><span class="rp-k stca">STCA</span><span class="rp-k los">loss of separation</span><span class="rp-k finding">finding</span><span class="note">A marker replays from 30 s before it.</span></div>
+        <div class="rp-cols">
+          <div><h5>Log as it happened</h5><div class="rp-log" id="rpLog"></div></div>
+          <div id="rpDwell"></div>
+        </div>
+      </div>
+    </section>
     <div class="deb-split">
       <div class="deb-main">
         <section id="debAiOk" class="ai" aria-label="AI debrief approved by the instructor" hidden></section>

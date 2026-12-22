@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Session replay
+- **Replay a recorded session in the debrief.** Session records version 7 keep what an exact replay needs: the injects and wind as loaded and every controller and instructor action with its simulated second (clearances, assumes, transfers, answers, injects fired, held, moved or edited by hand, pseudo-pilot actions, wind changes), logged at the Sim's public methods (`REPLAY_OPS`). The replay runs on a Sim of its own, never the live one, and is offered only once it reproduces the record exactly; older records and records the current version no longer reproduces say why. Read-only radar, play and pause, 1× to 16×, a slider with markers (injects, STCA, losses of separation, findings), the log as it happened, and "Replay from 30 s before" on findings and AI evidence.
+- **The trainee's view.** The trainee's radar view (centre and size) is logged when it changes, at most once per simulated second, in the record (`views`); the trainee window sends it to the instructor window. The replay draws it as a rectangle, with an option to follow it, a dwell summary per view width and per part of the sector, and, beside each STCA finding, how long each aircraft of the pair had been outside the view before the alert and before separation was lost (information, not a finding).
+- The generated golden records of the AI debrief eval are regenerated as version 7 (only `replay` and `views` added; findings unchanged). Traffic, grading and statistics are unchanged.
+
 ### Data and AIRAC
 - eAIP Romania edition 2026-11-26. The AIRAC script reads the amendment labels from the page footers and checks the closed Ukrainian gate against each edition; `--status-file` writes the result as JSON.
 - Weekly AIRAC check (GitHub Actions): opens an issue when the data is behind the edition in force, a new edition is published, a closed gate's points change, or the report fails.
