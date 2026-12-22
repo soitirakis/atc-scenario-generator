@@ -339,12 +339,14 @@ describe('debrief tools', () => {
     expect(ctx.overview.competencies).toHaveLength(10);
     expect(ctx.overview.objective).toBe('Help T-test keep the picture during a level bust.'); // a name typed in a text is replaced
   });
-  it('never sent: names, remarks, snapshots, the record id, the date, the scenario title', () => {
+  it('never sent: names, remarks, snapshots, the replay actions, the trainee\'s view, the record id, the date, the scenario title', () => {
     const r = record();
     r.snapshots = [{ t: 120, kind: 'inject', label: 'x', image: 'data:image/jpeg;base64,/9j/4AAQ', w: 8, h: 5 }];
+    r.replay = { injects: [], wind: [], actions: [{ t: 5, op: 'command', args: ['XQZ987 H123'] }] };
+    r.views = [{ t: 0, cx: 4321.5, cy: -8765.5, hw: 55.5, hh: 33.5 }];
     const c = debriefContext(r, { pseudonym: 'T-test' });
     const everything = JSON.stringify([c.overview, ...['list_findings', 'get_events', 'get_clearances', 'get_aircraft', 'get_grading'].flatMap(n => ['THY2799', 'UAE1839', 'ROT344', 'WZZ605'].map(cs => c.run(n, { from: 0, to: 9999, callsign: cs, inject: 'I2' }).content))]);
-    for (const s of ['Ana Pop', 'ANA POP', 'Ionescu', 'rushed', 'data:image', r.savedAt, r.id, '2026-11-12', 'Suggested for']) expect(everything, s).not.toContain(s);
+    for (const s of ['Ana Pop', 'ANA POP', 'Ionescu', 'rushed', 'data:image', r.savedAt, r.id, '2026-11-12', 'Suggested for', 'XQZ987', '4321.5', '8765.5', '"hw"']) expect(everything, s).not.toContain(s);
   });
 });
 

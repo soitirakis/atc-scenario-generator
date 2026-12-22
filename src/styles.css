@@ -191,6 +191,43 @@ body[data-role="solo"][data-mode="practice"] .not-practice { display: none !impo
 .deb { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .modal-card.wide { width: min(1180px, 100%); }
 .deb-split { display: flex; flex-direction: column; gap: 12px; }
+.modal-card.replaying { width: min(1180px, 100%); }
+.rp { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; display: flex; flex-direction: column; gap: 8px; }
+.rp-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.rp-head h4 { margin: 0; }
+.rp-head .note { margin: 0; flex: 1 1 220px; }
+#rpBody { display: flex; flex-direction: column; gap: 8px; }
+.rp-stage { height: min(56vh, 560px); min-height: 260px; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+.rp-stage canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+.rp-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.rp-clock { font-family: var(--f-data); font-variant-numeric: tabular-nums; }
+.rp-track { position: relative; padding-top: 26px; }
+.rp-track input { width: 100%; margin: 0; }
+.rp-marks { position: absolute; left: 8px; right: 8px; top: 0; height: 24px; } /* one lane each: injects, alerts, findings */
+.rp-mark { position: absolute; top: 0; width: 10px; height: 7px; margin-left: -5px; padding: 0; border: 0; border-radius: 2px; cursor: pointer; background: var(--muted); }
+.rp-mark.stca, .rp-mark.los { top: 8px; }
+.rp-mark.inject, .rp-k.inject::before { background: var(--accent); }
+.rp-mark.stca, .rp-k.stca::before { background: var(--warn); }
+.rp-mark.los, .rp-k.los::before { background: var(--alert); }
+.rp-mark.finding, .rp-k.finding::before { background: var(--text); }
+.rp-mark.finding { top: 16px; }
+.rp-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; align-items: center; }
+.rp-legend .note { margin: 0; }
+.rp-k::before { content: ''; display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.rp-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px 16px; }
+.rp-cols h5 { margin: 0 0 4px; font-size: 13px; }
+.rp-log { font-family: var(--f-data); font-size: 12px; max-height: 210px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+.rp-log b { color: var(--muted); font-weight: 400; margin-right: 6px; }
+.rp-log .w { color: var(--warn); } .rp-log .a { color: var(--alert); } .rp-log .i { color: var(--muted); }
+.rp-dw { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-bottom: 6px; table-layout: fixed; }
+.rp-dw td:first-child { width: 42%; }
+.rp-dw td:nth-child(2) { width: 18%; }
+.rp-dw td { padding: 1px 4px; }
+.rp-dw td:nth-child(2) { font-family: var(--f-data); text-align: right; white-space: nowrap; }
+.rp-dw .bar { width: 40%; padding-left: 8px; }
+.rp-dw .bar span { display: block; height: 6px; background: var(--accent); border-radius: 2px; }
+.find-view { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+.rp-from { margin-top: 4px; }
 .deb-main { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .modal-card.wide .deb-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
 .modal-card.wide .ai { position: sticky; top: 0; max-height: 78vh; overflow-y: auto; }

@@ -155,6 +155,7 @@ export class Sim {
     this.txSeq = this.txSeq || 0; // keeps counting across sessions, so a transmission id is never reused
     // seeded even before a scenario is loaded (load() reseeds both from the scenario), never Math.random
     this.spawnTimer = 30; this.rng = mulberry32(1); this.radioRng = mulberry32(2); this.wind = [];
+    this.actions = []; this._depth = 0; // REPLAY_OPS calls, for the record (never read by the simulation)
   }
 
   /* ---------------- helpers ---------------- */
@@ -474,6 +475,8 @@ export class Sim {
   load(scenario) {
     this.scenario = scenario;
     this.reset();
+    // the injects and wind as loaded: the session's edits and fired-by-hand injects change the scenario, the replay starts from these
+    this.replayStart = { injects: scenario.injects.map(i => ({ min: i.min, type: i.type, text: i.text })), wind: JSON.parse(JSON.stringify(scenario.wind || [])) };
     const C = this.C;
     this.rng = mulberry32(scenario.seed * 7919 + scenario.sector.length * 31 + scenario.difficulty.length);
     this.radioRng = mulberry32(scenario.seed * 104729 + 17); // readback timing: its own stream, so clearances do not change the traffic
@@ -521,6 +524,10 @@ export class Sim {
   /* ---------------- physics, 1 s ---------------- */
   step() {
     if (this.ended) return;
+    this._depth++; // a command the simulation calls itself is not the controller's or the instructor's
+    try { this._step(); } finally { this._depth--; }
+  }
+  _step() {
     this.t += 1;
     const C = this.C, sec = this.sector;
     for (const a of this.ac) {
@@ -1662,4 +1669,25 @@ export class Sim {
       timeline: this.timeline.map(e => ({ ...e }))
     };
   }
+}
+
+/**
+ * Every public method that changes the session, as the UI, the trainee link or a script calls it: the
+ * controller's commands and the instructor's (injects, pseudo-pilot, wind). Each outermost call is kept in
+ * sim.actions as { t, op, args } before it runs, so a session can be replayed exactly (src/replay.js):
+ * the same scenario, seed and calls at the same simulated seconds give the same session. Calls made from
+ * inside another command or from step() are not kept. Read-only methods (priorities, probeLevel, trajectory,
+ * debrief, get) need no entry. A new state-changing public method goes here, or a replay of a session that
+ * used it no longer matches its record.
+ */
+export const REPLAY_OPS = ['setWind', 'fireNow', 'holdInject', 'delayInject', 'editInject', 'pilotRequest', 'pilotNextReply', 'pilotDeviate', 'pilotSquawk', 'pilotSilent',
+  'notifyMil', 'transmit', 'command', 'assume', 'transfer', 'clearLevel', 'turn', 'direct', 'speed', 'mach', 'resumeSpeed', 'clearRate', 'resumeNav', 'answer', 'ackEmergency'];
+for (const op of REPLAY_OPS) {
+  const fn = Sim.prototype[op];
+  Sim.prototype[op] = function (...args) {
+    if (this._depth) return fn.apply(this, args);
+    this.actions.push({ t: this.t, op, args: JSON.parse(JSON.stringify(args)) });
+    this._depth++;
+    try { return fn.apply(this, args); } finally { this._depth--; }
+  };
 }

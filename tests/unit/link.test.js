@@ -92,6 +92,16 @@ describe('snapshot: what the trainee may see', () => {
 });
 
 describe('link between the two windows', () => {
+  it('the trainee window sends its radar view; the instructor gets the four numbers only, and refuses anything else', async () => {
+    const { instr, trainee } = setup(), got = [];
+    instr.onView = v => got.push(v);
+    trainee.sendView({ cx: 12.3, cy: -4.5, hw: 80, hh: 50 });
+    trainee.send({ type: 'view', view: { cx: 1, cy: 2, hw: 80, hh: 50, extra: 'x' } });
+    for (const view of [null, { cx: 1, cy: 2, hw: 0, hh: 50 }, { cx: 'a', cy: 2, hw: 80, hh: 50 }, { cx: 1, cy: 2, hw: Infinity, hh: 50 }]) trainee.send({ type: 'view', view });
+    await flush();
+    expect(got).toEqual([{ cx: 12.3, cy: -4.5, hw: 80, hh: 50 }, { cx: 1, cy: 2, hw: 80, hh: 50 }]);
+    expect(instr.traineeSeen()).toBe(true);
+  });
   it('publishes snapshots that rebuild a view the radar can read', async () => {
     const { sim, instr, trainee, view } = setup();
     for (let i = 0; i < 300; i++) sim.step();

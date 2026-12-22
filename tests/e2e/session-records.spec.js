@@ -94,7 +94,9 @@ test('export one and all, delete, then import them back; a bad file is refused',
   expect(one.suggestedFilename()).toMatch(/^session-ro-arg-\d+-\d{4}-\d\d-\d\d-\d{4}\.json$/);
   const oneFile = info.outputPath('one.json'); await one.saveAs(oneFile);
   const rec = JSON.parse(fs.readFileSync(oneFile, 'utf8'));
-  expect(rec).toMatchObject({ kind: 'atc-session-record', schemaVersion: 6, startControl: 'logged', aiDebrief: null, trainee: 'Ana Pop', country: 'RO', sector: 'ARG', completed: true });
+  expect(rec).toMatchObject({ kind: 'atc-session-record', schemaVersion: 7, startControl: 'logged', aiDebrief: null, trainee: 'Ana Pop', country: 'RO', sector: 'ARG', completed: true });
+  expect(rec.replay.actions.length).toBeGreaterThan(0); // what an exact replay needs
+  expect(rec.views.length).toBeGreaterThan(0); // the trainee's view, logged from the solo window
   for (const k of ['scenario', 'stats', 'injects', 'timeline', 'clearances']) expect(rec, k).toHaveProperty(k);
   expect(rec.clearances.find(c => c.by !== 'system')).toMatchObject({ cs, text: expect.stringMatching(/^descend FL\d{3}$/), result: 'ok' });
   expect(rec.clearances.filter(c => c.by === 'system').every(c => c.t === 0 && c.text === 'assumed at start')).toBe(true);
@@ -168,7 +170,7 @@ test('Download PDF from the debrief and from History; remarks and radar snapshot
   const [j] = await Promise.all([page.waitForEvent('download'), page.locator('#debExport').click()]);
   const fj = info.outputPath('record.json'); await j.saveAs(fj);
   const rec = JSON.parse(fs.readFileSync(fj, 'utf8'));
-  expect(rec).toMatchObject({ schemaVersion: 6, remarks: 'Good scan. Review the level bust.' });
+  expect(rec).toMatchObject({ schemaVersion: 7, remarks: 'Good scan. Review the level bust.' });
   expect(rec.snapshots.length).toBeGreaterThan(0);
   expect(rec.snapshots[0]).toMatchObject({ kind: expect.stringMatching(/^(inject|los)$/), image: expect.stringMatching(/^data:image\/jpeg;base64,/) });
   expect(errors).toEqual([]);

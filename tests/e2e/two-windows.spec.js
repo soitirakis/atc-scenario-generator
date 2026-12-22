@@ -172,6 +172,19 @@ test('the trainee gives a clearance on the command line; it runs in the instruct
   expect(errors).toEqual([]);
 });
 
+test("the trainee window's radar view is logged in the instructor window, with its sim time; the instructor's own view is not", async ({ page, context }) => {
+  const { instructor, trainee, errors } = await openBoth(page, context);
+  await step(instructor, 90);
+  const before = await instructor.evaluate(() => window.__views().length);
+  await instructor.evaluate(() => { const R = window.__radar; R.zoomAt(R.V.w / 2, R.V.h / 2, 3); }); // the instructor's view: not logged
+  await trainee.evaluate(() => { const R = window.__radar; R.zoomAt(R.V.w / 2, R.V.h / 2, 2); });
+  await expect.poll(() => instructor.evaluate(() => window.__views().length), { timeout: 5000 }).toBeGreaterThan(before);
+  const [last, tv] = await Promise.all([instructor.evaluate(() => window.__views().at(-1)), trainee.evaluate(() => { const V = window.__radar.V; return { hw: V.w / 2 / V.sc, cx: V.cx }; })]);
+  expect(last.t).toBeGreaterThanOrEqual(90);
+  expect(Math.abs(last.hw - tv.hw)).toBeLessThan(0.1);
+  expect(errors).toEqual([]);
+});
+
 test('solo mode is unchanged: one window, inject list, no link', async ({ page }) => {
   await open(page, '/');
   await expect(page.locator('#roleTag')).toBeHidden();

@@ -27,7 +27,9 @@ import { regradeRecord, instructorNotes } from './regrade.js';
 import { DEBRIEF, MODELS, runDebrief, idleReason, pseudonymOf } from './debrief-core.js';
 import { keyStore } from './ai-key.js';
 import { browserClient, apiErrorText } from './ai-transport.js';
-import { approvedForTrainee, approvedOf, reviewFromRun, decide, itemLabel, evidenceTarget, snapshotFor, reviewStats, reviewLine, editsOf, wordDiff, regradeBanner } from './ai-review.js';
+import { approvedForTrainee, approvedOf, reviewFromRun, decide, itemLabel, evidenceTarget, evidenceTime, snapshotFor, reviewStats, reviewLine, editsOf, wordDiff, regradeBanner } from './ai-review.js';
+import { Replay, checkReplay, REPLAY } from './replay.js';
+import { ViewLog, viewOf, viewAt, dwellOf, alertViews } from './views.js';
 import PERF from '../data/performance.json';
 
 const $ = id => document.getElementById(id);
@@ -48,7 +50,7 @@ let C = countryData(COUNTRIES.find(c => !c.planned).code);
 const link = ROLE === 'solo' ? null : new Link(new BroadcastChannel(CHANNEL_NAME), ROLE);
 const sim = ROLE === 'trainee' ? new SimView(link, countryData) : new Sim(C);
 const R = new Renderer($('scope'), sim);
-const ui = { lastRecord: null, viewRecord: null, snaps: [], tlSeen: 0, alertsSnapped: new Set(), histView: 'sessions', progKey: null, pdfProgress: false, running: false, speed: 1, debriefShown: false, acBoxFor: null, acBoxSig: '', lastPanel: 0, toastT: 0, session: 0, lastPub: 0, editInj: null, ppFor: null, ppSig: '', ex: null };
+const ui = { lastRecord: null, viewRecord: null, snaps: [], tlSeen: 0, alertsSnapped: new Set(), histView: 'sessions', progKey: null, pdfProgress: false, running: false, speed: 1, debriefShown: false, acBoxFor: null, acBoxSig: '', lastPanel: 0, toastT: 0, session: 0, lastPub: 0, editInj: null, ppFor: null, ppSig: '', ex: null, views: new ViewLog(), viewSent: { at: 0, key: '' }, rp: null };
 // session records (src/records.js) in IndexedDB (src/store.js); the trainee window has no Sim, so it keeps none
 let records = null;
 const recordsReady = ROLE === 'trainee' ? Promise.resolve(null) : openRecords().then(s => { records = s; return s; });
@@ -59,6 +61,12 @@ window.__sim = sim; // handy for e2e tests and console debugging
 window.__radar = R;
 window.__link = link;
 // e2e: step as the run loop does, with the radar snapshots it takes (captureEvents), n seconds
+// e2e: the trainee's view log of this session (src/views.js)
+window.__views = () => ui.views.list;
+// e2e: the replay's trainee view rectangle, whether its radar is fitted to it, and the debrief of an edited record
+window.__rpView = () => (ui.rp && ui.rp.R ? ui.rp.R.viewBox : null);
+window.__rpFollowing = () => { const rp = ui.rp, v = rp && rp.R && rp.R.viewBox; return !!(v && rp.follow && Math.abs(rp.R.V.cx - v.cx) < 0.5 && Math.abs(rp.R.V.cy - v.cy) < 0.5); };
+window.__showRecord = edit => showDebrief(edit(structuredClone(ui.lastRecord)));
 window.__stepCapture = n => { for (let k = 0; k < n && !sim.ended; k++) { sim.step(); captureEvents(); } };
 
 /* ---------- session control ---------- */
@@ -76,7 +84,7 @@ function applyScenario(scn) {
 }
 function startSession(scn = sim.scenario) {
   sim.load(scn);
-  ui.session++; ui.editInj = null; ui.lastRecord = null; ui.snaps = []; ui.tlSeen = 0; ui.alertsSnapped = new Set();
+  ui.session++; ui.views = new ViewLog(); ui.editInj = null; ui.lastRecord = null; ui.snaps = []; ui.tlSeen = 0; ui.alertsSnapped = new Set();
   ui.debriefShown = false; R.sel = null; ui.acBoxFor = -1; R.resetLabels();
   setRunning(false);
   $('pausedTag').hidden = false;
@@ -120,6 +128,7 @@ function initLink() {
       return r;
     });
     link.onHello = () => publish();
+    link.onView = v => ui.views.note(sim.t, v); // the trainee's radar view, logged with this window's sim time
     $('openTrainee').onclick = openTrainee;
   }
   if (ROLE === 'trainee') {
@@ -601,7 +610,7 @@ function captureEvents() {
 /** At the end of a session: build its record, keep it for the debrief's Export, and save it. */
 async function saveRecord() {
   captureEvents();
-  const rec = buildRecord(sim, { country: sim.C.meta.code, trainee: $('traineeName').value, instructor: $('instructorName').value, snapshots: ui.snaps });
+  const rec = buildRecord(sim, { country: sim.C.meta.code, trainee: $('traineeName').value, instructor: $('instructorName').value, snapshots: ui.snaps, views: ui.views.list });
   ui.lastRecord = rec;
   try { await (await recordsReady).put(rec); } catch (e) { histMessage([`This session was not saved (${e.message}). Export it from the debrief to keep it.`], true); }
   renderHistory();
@@ -819,7 +828,8 @@ function debriefFindings(rec) {
   const g = regradeRecord(rec), fs = findingsOf(g.record), sum = competencySummary(fs, g.record), notes = instructorNotes({ ...g, olderEngine: [] });
   const regraded = notes.length ? `<p class="note">Saved by an older version: findings re-graded with current rules. ${notes.map(esc).join(' ')}</p>` : '';
   const items = fs.map(f => `<div class="find-item" data-ref="${esc(f.id)}"><div class="find-h"><span class="eid">${esc(f.id)}</span><b>${fmtT(f.t)}</b> ${esc(f.label)} <span class="find-c">${esc(f.competency)}</span></div>`
-    + `<div>${esc(f.text)}</div><div class="find-m">measured ${esc(quantity(f.measured))} · limit ${esc(quantity(f.limit))} · evidence <span class="refs">${esc(f.refs.join(' '))}</span></div></div>`).join('');
+    + `<div>${esc(f.text)}</div><div class="find-m">measured ${esc(quantity(f.measured))} · limit ${esc(quantity(f.limit))} · evidence <span class="refs">${esc(f.refs.join(' '))}</span></div>`
+    + findingViewHtml(f) + replayFromHtml(f.t, f.id) + '</div>').join('');
   const comp = sum.map(c => {
     const w = summaryWords(c);
     return `<li class="${c.status === 'exercised' ? '' : 'find-off'}"><b>${esc(c.name)}</b>: ${esc(w.status || `${w.findings}; inject objectives ${w.objectives}`)}</li>`;
@@ -828,6 +838,20 @@ function debriefFindings(rec) {
     + (fs.length ? `<div class="find-list">${items}</div>` : '<p class="note">None: nothing in this record is outside the limits.</p>')
     + `<h4>By competency</h4><ul class="find-comp">${comp}</ul>`
     + '<p class="note">Counts from the findings and the inject grading only; no score. Evidence: ids of timeline events (E), clearances (C), injects (I) and STCA alerts (S) in the record.</p>';
+}
+/** Beside an STCA or loss-of-separation finding: how long each aircraft had been outside the trainee's view. Information, not a finding. */
+function findingViewHtml(f) {
+  const rp = ui.rp, info = rp && rp.alerts && f.refs.map(id => rp.alerts.get(id)).filter(Boolean);
+  if (!info || !info.length) return '';
+  const who = x => (x.unknown ? `${x.cs} not known` : !x.outsideS ? `${x.cs} in view` : `${x.cs} outside it for ${fmtT(x.outsideS)}${x.from === 'appeared' ? ' (since it appeared)' : x.from === 'not logged' ? ' (since the view was first logged)' : x.from === 'session start' ? ' (since the start)' : ''}`);
+  const line = (m, what) => m && `<div class="find-view" data-view="${esc(f.id)}">Trainee's view before ${what} (${fmtT(m.t)}): ${m.pair.map(who).map(esc).join('; ')}.</div>`;
+  return info.map(a => [line(a.stca, 'the alert'), line(a.los, 'separation was lost')].filter(Boolean).join('')).join('');
+}
+/** "Replay from 30 s before" for a moment of the session, when the record can be replayed. */
+function replayFromHtml(t, what) {
+  if (!ui.rp || !ui.rp.check || !ui.rp.check.ok || t === null || t === undefined) return '';
+  const from = Math.max(0, t - REPLAY.leadS);
+  return `<button class="btn sm rp-from" data-rp="${from}" aria-label="Replay ${esc(what)} from 30 s before, ${fmtT(from)}">Replay from 30 s before</button>`;
 }
 function debriefTimeline(d) {
   if (!d.timeline || !d.timeline.length) return '';
@@ -863,10 +887,156 @@ function showDebrief(rec = null) {
   $('debExport').hidden = $('debPdf').hidden = $('debPdfProgressBox').hidden = $('debRemarksBox').hidden = !rec && !ui.lastRecord;
   $('debRemarks').value = (rec || ui.lastRecord || { remarks: '' }).remarks;
   ai.editing = null; ai.history.clear(); ai.confirmRedraft = false; ai.notice = null;
+  initReplay(shown);
   renderAi();
   renderAiApproved();
   $('debrief').hidden = false;
 }
+
+/* ---------- trainee's view (src/views.js): UI data, not Sim state ---------- */
+// The solo window logs its own radar view; the trainee window sends its view to the instructor window
+// (link.sendView, at most once a second), which logs it with its own sim time. The instructor's radar in
+// two-window mode is not the trainee's view and is not logged.
+function trackView(now) {
+  const v = viewOf(R.V);
+  if (ROLE === 'solo') ui.views.note(sim.t, v);
+  else if (ROLE === 'trainee' && link) {
+    const key = JSON.stringify(v);
+    if (key !== ui.viewSent.key && now - ui.viewSent.at >= 1000 && v.hw > 0 && v.hh > 0) { link.sendView(v); ui.viewSent = { at: now, key }; }
+  }
+}
+
+/* ---------- session replay (src/replay.js): its own Sim and radar, never the live session ---------- */
+// The record is played to the end first (checkReplay); only a replay that gives the same session is
+// offered. Seeking back plays again from the start, which takes a fraction of a second.
+const rpTime = () => (ui.rp && ui.rp.replay ? ui.rp.replay.t : 0);
+function initReplay(rec) {
+  stopReplay();
+  $('debCard').classList.remove('replaying');
+  $('rpBody').hidden = true; $('rpOpen').hidden = true; $('rpFollow').checked = false; $('rpPlay').textContent = 'Play';
+  if (!rec || ROLE === 'trainee') { ui.rp = null; $('rpBox').hidden = true; return; }
+  ui.rp = { rec, check: null, alerts: null, views: (upgradeRecord(rec).views || []), replay: null, R: null, playing: false, speed: 1, acc: 0, last: 0, raf: 0, follow: false, logT: -1 };
+  $('rpBox').hidden = false;
+  $('rpState').textContent = 'Checking that the record replays exactly…';
+  const mine = ui.rp;
+  setTimeout(() => { // after the debrief is on screen: the check plays the whole session
+    if (ui.rp !== mine) return;
+    const C2 = availableCountries()[rec.country];
+    mine.check = C2 ? checkReplay(C2, rec, availableCountries()) : { ok: false, reason: `No airspace data for ${rec.country} in this version.` };
+    if (mine.check.ok && mine.views.length) mine.alerts = new Map(alertViews(upgradeRecord(rec), mine.views, mine.check.tracks).map(a => [a.id, a]));
+    $('rpState').textContent = mine.check.ok
+      ? `Every action is in the record: the replay is the session as it happened.${mine.views.length ? '' : " The trainee's view was not logged in this session."}`
+      : mine.check.reason;
+    $('rpOpen').hidden = !mine.check.ok;
+    $('debFindings').innerHTML = debriefFindings(rec);
+    if ($('aiReplayFrom')) $('aiReplayFrom').innerHTML = '';
+  }, 30);
+}
+function stopReplay() {
+  const rp = ui.rp; if (!rp) return;
+  rp.playing = false; if (rp.raf) cancelAnimationFrame(rp.raf); rp.raf = 0;
+}
+/** Open the replay at a second (the evidence buttons and markers open it 30 s before their moment). */
+function openReplay(t = 0) {
+  const rp = ui.rp; if (!rp || !rp.check || !rp.check.ok) return;
+  $('debCard').classList.add('replaying');
+  $('rpBody').hidden = false; $('rpOpen').hidden = true;
+  const C2 = availableCountries()[rp.rec.country];
+  if (!rp.replay) {
+    rp.replay = new Replay(C2, rp.rec, availableCountries());
+    rp.R = new Renderer($('rpScope'), rp.replay.sim);
+    rp.R.fitSector();
+    $('rpSlider').max = String(rp.replay.end);
+    $('rpSpeed').innerHTML = REPLAY.speeds.map(x => `<button data-rps="${x}" aria-pressed="${x === rp.speed}">${x}×</button>`).join('');
+    $('rpFollowBox').hidden = !rp.views.length;
+    renderMarks(); renderDwell();
+  }
+  rpSeek(t);
+  $('rpBox').scrollIntoView({ block: 'start', behavior: 'smooth' });
+  if (!rp.raf) rp.raf = requestAnimationFrame(rpFrame);
+}
+function rpSeek(t) {
+  const rp = ui.rp; if (!rp || !rp.replay) return;
+  rp.replay.seek(t);
+  if (rp.R.sim !== rp.replay.sim) { rp.R.sim = rp.replay.sim; rp.R.resetLabels(); }
+  rp.acc = 0; rpShow();
+}
+function rpPlay(on) {
+  const rp = ui.rp; if (!rp || !rp.replay) return;
+  if (on && rp.replay.done) rpSeek(0);
+  rp.playing = on; rp.last = performance.now();
+  $('rpPlay').textContent = on ? 'Pause' : 'Play';
+}
+function rpFrame(now) {
+  const rp = ui.rp; if (!rp || !rp.replay || $('debrief').hidden || $('rpBody').hidden) { if (rp) rp.raf = 0; return; }
+  if (rp.playing) {
+    rp.acc += Math.min(0.25, (now - rp.last) / 1000) * rp.speed;
+    while (rp.acc >= 1 && rp.replay.step()) rp.acc -= 1;
+    if (rp.replay.done) rpPlay(false);
+  }
+  rp.last = now;
+  rpShow();
+  rp.raf = requestAnimationFrame(rpFrame);
+}
+/** Draw the replay at its second: the radar, the trainee's view, the clock, the slider and the log. */
+function rpShow() {
+  const rp = ui.rp, t = rp.replay.t, v = viewAt(rp.views, t);
+  rp.R.viewBox = v;
+  if (rp.follow && v) rp.R.fitBox(v.cx - v.hw, v.cy - v.hh, v.cx + v.hw, v.cy + v.hh, 12);
+  rp.R.draw();
+  $('rpClock').textContent = `${fmtT(t)} / ${fmtT(rp.replay.end)}`;
+  if (document.activeElement !== $('rpSlider')) $('rpSlider').value = String(t);
+  if (rp.logT !== t) {
+    rp.logT = t;
+    $('rpLog').innerHTML = rp.replay.sim.logs.slice(0, 40).map(l => `<div class="${esc(l.who === 'i' ? 'i' : l.cls || '')}"><b>${fmtT(l.t)}</b>${esc(l.text)}${l.who === 'i' ? ' (instructor)' : ''}</div>`).join('') || '<div class="i">Nothing yet.</div>';
+  }
+}
+/** Markers on the slider: injects as fired, STCA alerts and losses of separation on the trainee's traffic, findings. */
+function renderMarks() {
+  const rp = ui.rp, r = upgradeRecord(rp.rec), end = Math.max(1, rp.replay.end), marks = [];
+  for (const i of r.injects) if (i.firedAt !== null) marks.push({ t: i.firedAt, kind: 'inject', text: `Inject ${i.label}` });
+  for (const a of r.alerts) if (a.ours) {
+    if (a.losAt !== a.t) marks.push({ t: a.t, kind: 'stca', text: `STCA ${a.a} / ${a.b}` });
+    if (a.losAt !== null) marks.push({ t: a.losAt, kind: 'los', text: `Loss of separation ${a.a} / ${a.b}` });
+  }
+  for (const f of findingsOf(regradeRecord(rp.rec).record)) marks.push({ t: f.t, kind: 'finding', text: `${f.id} ${f.label}` });
+  $('rpMarks').innerHTML = marks.filter(m => m.t <= end).map(m => {
+    const from = Math.max(0, m.t - REPLAY.leadS);
+    return `<button class="rp-mark ${m.kind}" style="left:${(100 * m.t / end).toFixed(2)}%" data-rp="${from}" title="${esc(m.text)} at ${fmtT(m.t)}" aria-label="${esc(m.text)} at ${fmtT(m.t)}: replay from ${fmtT(from)}"></button>`;
+  }).join('');
+}
+/** Where the trainee looked: time per zoom band and per part of the sector. */
+function renderDwell() {
+  const rp = ui.rp, r = upgradeRecord(rp.rec);
+  if (!rp.views.length) { $('rpDwell').innerHTML = "<h5>Trainee's view</h5><p class=\"note\">Not logged in this session: a two-window session without a trainee window, or a record from before the view was kept.</p>"; return; }
+  const d = dwellOf(rp.views, rp.replay.sim.sector, rp.replay.end), pct = s => (d.logged ? Math.round(100 * s / d.logged) : 0);
+  const rows = list => list.map(x => `<tr><td>${esc(x.band || x.name)}</td><td>${fmtT(x.s)}</td><td class="bar"><span style="width:${pct(x.s)}%"></span></td></tr>`).join('');
+  $('rpDwell').innerHTML = `<h5>Trainee's view</h5><p class="note" style="margin:0 0 4px">Logged for ${fmtT(d.logged)} of ${fmtT(d.total)}.</p>`
+    + `<table class="rp-dw" aria-label="Time per zoom level"><tbody><tr><td colspan="3"><b>By view width</b></td></tr>${rows(d.zoom)}</tbody></table>`
+    + `<table class="rp-dw" aria-label="Time per part of the sector"><tbody><tr><td colspan="3"><b>By part of ${esc(r.sectorName)}</b> (part in view)</td></tr>${rows(d.parts)}</tbody></table>`;
+}
+function initReplayUi() {
+  $('rpOpen').onclick = () => openReplay(0);
+  $('rpPlay').onclick = () => rpPlay(!ui.rp.playing);
+  $('rpSlider').oninput = () => rpSeek(Number($('rpSlider').value));
+  $('rpFollow').onchange = () => { ui.rp.follow = $('rpFollow').checked; if (!ui.rp.follow) ui.rp.R.fitSector(); rpShow(); };
+  $('rpSpeed').onclick = e => {
+    const b = e.target.closest('[data-rps]'); if (!b) return;
+    ui.rp.speed = Number(b.dataset.rps);
+    for (const x of $('rpSpeed').children) x.setAttribute('aria-pressed', String(x === b));
+  };
+  // the evidence buttons, the markers: open the replay 30 s before their moment
+  $('debrief').addEventListener('click', e => { const b = e.target.closest('[data-rp]'); if (b) { e.preventDefault(); openReplay(Number(b.dataset.rp)); } });
+  // read-only radar: zoom and pan only; a manual pan stops following the trainee's view
+  const cv = $('rpScope');
+  cv.addEventListener('wheel', e => { const rp = ui.rp; if (!rp || !rp.R) return; e.preventDefault(); const r = cv.getBoundingClientRect(); rp.R.zoomAt(e.clientX - r.left, e.clientY - r.top, e.deltaY < 0 ? 1.15 : 1 / 1.15); unfollow(); rpShow(); }, { passive: false });
+  let drag = null;
+  cv.addEventListener('pointerdown', e => { if (ui.rp && ui.rp.R) { drag = [e.clientX, e.clientY]; cv.setPointerCapture(e.pointerId); } });
+  cv.addEventListener('pointermove', e => { if (!drag) return; const V = ui.rp.R.V; V.cx -= (e.clientX - drag[0]) / V.sc; V.cy -= (e.clientY - drag[1]) / V.sc; drag = [e.clientX, e.clientY]; unfollow(); rpShow(); });
+  cv.addEventListener('pointerup', () => { drag = null; });
+  new ResizeObserver(() => { if (ui.rp && ui.rp.R) { ui.rp.R.resize(); rpShow(); } }).observe(cv);
+}
+function unfollow() { if (ui.rp && ui.rp.follow) { ui.rp.follow = false; $('rpFollow').checked = false; } }
 
 /* ---------- AI debrief draft (src/debrief-core.js, the same agent as the command line) ---------- */
 // The AI drafts, the findings decide, the instructor approves. The key is the instructor's own, in
@@ -966,7 +1136,7 @@ function aiReviewHtml(rec, review, key) {
     + `<p class="ai-line">${esc(aiRunLine(review))} · ${esc(fmtDate(review.date))}. The findings decide; accept, edit or delete each item. Only accepted and edited items are used.</p>`
     + (ai.notice ? `<div class="ai-banner" id="aiNotice2" role="status"><b>The new draft did not pass the checks; this draft is unchanged.</b> The attempt is kept under Earlier drafts.<ul class="ai-why">${ai.notice.reasons.map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>` : '')
     + aiRedraftHtml(key)
-    + `<figure class="ai-snap" id="aiSnap" hidden></figure>${items}`;
+    + `<div id="aiReplayFrom"></div><figure class="ai-snap" id="aiSnap" hidden></figure>${items}`;
 }
 
 async function aiDraft() {
@@ -1020,6 +1190,8 @@ function aiShowEvidence(id) {
   else toast(`${id} is not shown in this debrief.`);
   const fig = $('aiSnap');
   if (!fig) return;
+  const at = evidenceTime(up, id), from = $('aiReplayFrom');
+  if (from) from.innerHTML = replayFromHtml(at, id);
   const p = snapshotFor(up, id);
   fig.hidden = !p;
   if (!p) { fig.innerHTML = ''; return; }
@@ -1246,7 +1418,8 @@ function bindInput() {
   $('difficulty').onchange = () => applyScenario(buildLocalScenario(C, readCfg()));
   $('debRestart').onclick = () => { $('debrief').hidden = true; startSession(); };
   $('debNew').onclick = () => { $('debrief').hidden = true; $('seed').value = 1000 + Math.floor(Math.random() * 9000); applyScenario(buildLocalScenario(C, readCfg())); };
-  $('debClose').onclick = () => { $('debrief').hidden = true; };
+  $('debClose').onclick = () => { stopReplay(); $('debrief').hidden = true; };
+  initReplayUi();
   $('debReplay').onclick = () => {
     const rec = ui.viewRecord; if (!rec) return;
     $('debrief').hidden = true;
@@ -1318,6 +1491,7 @@ function boot() {
     // more often while a pilot is due to speak, so the trainee window hears it in its slot
     if (ROLE === 'instructor' && now - ui.lastPub >= (sim.tx.some(x => x.until >= sim.t) ? 250 : 1000)) publish();
     if (voice) voice.update(sim, ROLE === 'trainee' ? { running: !!(sim.snap && sim.snap.running), speed: (sim.snap && sim.snap.speed) || 1 } : { running: ui.running, speed: ui.speed });
+    trackView(now);
     R.draw();
     updatePanel(false);
     requestAnimationFrame(frame);
