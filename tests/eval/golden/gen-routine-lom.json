@@ -13,7 +13,7 @@
  "completed": true,
  "elapsedS": 1200,
  "scenario": {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "title": "LOMOS: request handling under load with intermediate traffic",
   "country": "RO",
   "sector": "LOM",
@@ -74,7 +74,8 @@
     "text": "An aircraft passes its cleared level. Mode S selected level disagrees with the clearance.",
     "objective": "Level re-cleared within 60 s"
    }
-  ]
+  ],
+  "aiBrief": null
  },
  "stats": {
   "losCount": 1,

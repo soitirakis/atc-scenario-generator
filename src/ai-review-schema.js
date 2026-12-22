@@ -1,13 +1,15 @@
 // The stored shape of an AI debrief review (record.aiDebrief, version 6; src/ai-review.js builds it).
 // No imports, so src/records.js can check it. Only the fields below are allowed: an imported record that
 // carries anything else, an API key for one, is refused.
-export const ITEM_KINDS = ['summary', 'observation', 'strength', 'next_focus'];
+// the debrief's items, and the three sections of an exercise brief's narrative (src/brief-schema.js)
+export const ITEM_KINDS = ['summary', 'observation', 'strength', 'next_focus', 'scenario', 'instructor_notes', 'expected_actions'];
 export const ITEM_STATUS = ['pending', 'accepted', 'edited', 'deleted'];
 /** Longest text an item may hold (the draft's own limits are lower; an edit is the instructor's words). */
 export const EDIT_MAX = 4000;
 
 const isStr = v => typeof v === 'string', isNum = v => typeof v === 'number' && Number.isFinite(v);
-const KEYS = ['model', 'date', 'ok', 'requests', 'answers', 'retry', 'usage', 'cost', 'validator', 'items', 'reviewedAt', 'historyRecorded'];
+// basis: for a brief's narrative, a hash of the scenario it was drafted for (a changed scenario makes it stale)
+const KEYS = ['model', 'date', 'ok', 'requests', 'answers', 'retry', 'usage', 'cost', 'validator', 'items', 'reviewedAt', 'historyRecorded', 'basis'];
 const ITEM_KEYS = ['id', 'kind', 'text', 'original', 'competency', 'evidence', 'status', 'history'];
 const ACTIONS = ['accept', 'edit', 'delete', 'undo'];
 
@@ -38,6 +40,7 @@ export function validateAiDebrief(x) {
   if (!x.usage || typeof x.usage !== 'object' || !['input', 'cacheWrite', 'cacheRead', 'output'].every(k => isNum(x.usage[k])) || Object.keys(x.usage).length !== 4) errors.push('aiDebrief.usage must be { input, cacheWrite, cacheRead, output }.');
   if (!x.validator || typeof x.validator.ok !== 'boolean' || !Array.isArray(x.validator.errors) || !x.validator.errors.every(isStr) || Object.keys(x.validator).length !== 2) errors.push('aiDebrief.validator must be { ok, errors }.');
   if (!(x.reviewedAt === null || isStr(x.reviewedAt))) errors.push('aiDebrief.reviewedAt must be a date or null.');
+  if (!(x.basis === undefined || (isStr(x.basis) && /^[0-9a-f]{16}$/.test(x.basis)))) errors.push('aiDebrief.basis must be the scenario hash (16 hex digits).');
   if (!(x.historyRecorded === undefined || x.historyRecorded === false)) errors.push('aiDebrief.historyRecorded is only there, false, for a draft made before the edit history.');
   if (!Array.isArray(x.items)) errors.push('aiDebrief.items must be a list.');
   else x.items.forEach((it, k) => {
@@ -45,7 +48,7 @@ export function validateAiDebrief(x) {
     if (!it || typeof it !== 'object' || bad.length) { errors.push(`${n}: ${bad.length ? `unknown field ${bad.join(', ')}` : 'not an object'}.`); return; }
     if (!isStr(it.id) || !ITEM_KINDS.includes(it.kind) || !ITEM_STATUS.includes(it.status)) errors.push(`${n}: id, kind (${ITEM_KINDS.join(', ')}) and status (${ITEM_STATUS.join(', ')}) are needed.`);
     if (!isStr(it.text) || !isStr(it.original) || it.text.length > EDIT_MAX || it.original.length > EDIT_MAX) errors.push(`${n}: text and original must be text (at most ${EDIT_MAX} characters edited).`);
-    if (!Array.isArray(it.evidence) || !it.evidence.every(e => isStr(e) && /^[FECIS]\d+$/.test(e))) errors.push(`${n}: evidence must be a list of record ids.`);
+    if (!Array.isArray(it.evidence) || !it.evidence.every(e => isStr(e) && /^[FECISKPOW]\d+$/.test(e))) errors.push(`${n}: evidence must be a list of record or brief ids.`);
     if (it.history !== undefined && (!Array.isArray(it.history) || !it.history.every(h => h && typeof h === 'object' && isStr(h.at) && ACTIONS.includes(h.action) && (h.action === 'edit' ? isStr(h.text) && h.text.length <= EDIT_MAX && Object.keys(h).length === 3 : Object.keys(h).length === 2)))) errors.push(`${n}: history must be a list of { at, action (${ACTIONS.join(', ')}), text for an edit }.`);
     if (it.status === 'edited' && !(it.history || []).some(h => h.action === 'edit')) errors.push(`${n}: an edited item needs its edit in the history.`);
   });

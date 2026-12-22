@@ -1,0 +1,24 @@
+{
+ "kind": "library",
+ "note": "The library scenario data/scenarios/ro-nerdi-coordination.json.",
+ "injects": [
+  "I1 04:00 Late transfer from previous sector · DLH2013",
+  "I2 09:00 Exit level coordination · QTR1206",
+  "I3 15:00 Late transfer from previous sector · WZZ1854",
+  "I4 20:00 Exit level coordination · AUA1957",
+  "I5 25:00 Level request · AUA1957"
+ ],
+ "conflicts": [
+  "K1 BAW1571 / WZZ1167",
+  "K2 AUA1957 / QTR1263"
+ ],
+ "peak": "P1 06:00, 8 flights",
+ "mustMention": [
+  "I1",
+  "I2",
+  "I3",
+  "I4",
+  "I5",
+  "P1"
+ ]
+}

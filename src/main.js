@@ -8,7 +8,7 @@ import { COUNTRIES } from '../data/countries.js';
 import { loadCountry, sectorLabel } from './country.js';
 import { fmtFL, fmtT, dist } from './geo.js';
 import { Sim, TYPES, DIFF, injectDue } from './sim.js';
-import { buildLocalScenario, buildClaudePrompt, parseClaudeScenario, exportScenario, validateScenarioFile, DURATIONS, INJECT_TEXT } from './scenario.js';
+import { buildLocalScenario, buildClaudePrompt, parseClaudeScenario, exportScenario, validateScenarioFile, DURATIONS, INJECT_TEXT, scenarioCore, scenarioBasis } from './scenario.js';
 import { suggestScenario } from './recommend.js';
 import { Voice } from './voice.js';
 import { LIBRARY } from '../data/scenarios/index.js';
@@ -25,6 +25,8 @@ import { barsSvg, closestSvg, squaresSvg, profileSvg } from './charts.js';
 import { openRecords } from './store.js';
 import { regradeRecord, instructorNotes } from './regrade.js';
 import { DEBRIEF, MODELS, runDebrief, idleReason, pseudonymOf } from './debrief-core.js';
+import { runBriefDraft } from './brief-core.js';
+import { briefContext, BRIEF_ID } from './brief-tools.js';
 import { keyStore } from './ai-key.js';
 import { browserClient, apiErrorText } from './ai-transport.js';
 import { approvedForTrainee, approvedOf, reviewFromRun, decide, itemLabel, evidenceTarget, snapshotFor, reviewStats, reviewLine, editsOf, wordDiff, regradeBanner } from './ai-review.js';
@@ -393,7 +395,8 @@ function applyWind(calm) {
 }
 
 /* ---------- exercise brief (src/exercise.js): a headless run of the current scenario ---------- */
-const scenarioSig = () => JSON.stringify(exportScenario(sim.scenario, C.meta.code));
+// the scenario as the brief sees it: its narrative's decisions change nothing (scenarioCore)
+const scenarioSig = () => JSON.stringify(scenarioCore(exportScenario(sim.scenario, C.meta.code)));
 function exMessage(lines, error = false) {
   const m = $('exMsg');
   m.hidden = !lines.length; m.classList.toggle('err', error);
@@ -413,25 +416,29 @@ function buildBrief() {
   renderBrief(r.brief);
   renderExState();
   $('exPdf').disabled = false;
+  bai.editing = null; bai.history.clear(); bai.confirmRedraft = false; bai.notice = null;
+  PANELS.brief.render();
 }
 function renderBrief(b) {
   const mm = min => `${String(min).padStart(2, '0')}:00`, li = xs => xs.map(x => `<li>${x}</li>`).join('');
+  // the conflict id (K…, as src/brief-tools.js numbers them) of an STCA or loss-of-separation event
+  const conflictId = e => { const k = (e.kind === 'stca' || e.kind === 'los') ? b.conflicts.stca.findIndex(c => e.text.includes(c.pair.join(' / '))) : -1; return k >= 0 ? `K${k + 1}` : null; };
   const label = t => b.objectives.find(o => o.type === t).label;
   $('exBrief').hidden = false;
   $('exBrief').innerHTML = `<p class="ex-mark">${esc(TRAINING_MARK)}</p>
     <h3>${esc(b.title)}</h3>
     <div class="meta"><span class="tag">${esc(b.sectorName)}</span><span class="tag">${esc(b.band || 'all levels')}</span><span class="tag">${b.duration} min</span><span class="tag">seed ${b.seed}</span><span class="tag">${esc(b.difficultyLabel)}</span></div>
-    <h4>Warnings</h4>${b.warnings.length ? `<ul class="ex-warn">${li(b.warnings.map(w => esc(w.text)))}</ul>` : '<p class="note">None.</p>'}
+    <h4>Warnings</h4>${b.warnings.length ? `<ul class="ex-warn">${b.warnings.map((w, k) => `<li data-ref="W${k + 1}"><span class="eid">W${k + 1}</span> ${esc(w.text)}</li>`).join('')}</ul>` : '<p class="note">None.</p>'}
     <h4>Objective</h4><p>${esc(b.objective)}</p>
-    <h4>Inject objectives</h4>${b.objectives.length ? `<ul>${li(b.objectives.map(o => `<b>${esc(o.label)}</b>${o.injects > 1 ? ` ×${o.injects}` : ''}: ${esc(o.text)}`))}</ul>` : '<p class="note">No injects.</p>'}
+    <h4>Inject objectives</h4>${b.objectives.length ? `<ul>${b.objectives.map((o, k) => `<li data-ref="O${k + 1}"><span class="eid">O${k + 1}</span> <b>${esc(o.label)}</b>${o.injects > 1 ? ` ×${o.injects}` : ''}: ${esc(o.text)}</li>`).join('')}</ul>` : '<p class="note">No injects.</p>'}
     <h4>Hints</h4>${b.hints.length ? `<ul class="ex-hint">${li(b.hints.map(h => `<b>“${esc(h.word)}”</b> in “${esc(h.in)}”: no ${esc(h.types.map(t => TYPES[t]).join(' or '))} inject.`))}</ul>` : '<p class="note">None.</p>'}
     <h4>Competencies</h4><ul class="ex-comp">${li(b.competencies.map(c => `<b>${esc(c.name)}</b>: ${!c.observed ? '<span class="note">not observed by the simulator</span>' : c.types.length ? esc(c.types.map(t => TYPES[t]).join(', ')) : '<span class="note">no inject in this scenario</span>'}`))}</ul>
     <p class="note">ICAO ATCO competency framework (PANS-TRG, Doc 9868), names only, as in 2016/2017; the 2022 edition may differ. Which injects exercise which competency is this simulator's mapping.</p>
     <h4>Traffic profile</h4>
-    <figure class="ex-chart">${profileSvg(b.traffic, { limit: b.settings.loadLimit, peak: b.peak, injects: b.injects })}
-      <figcaption><span class="ex-leg"><i class="ex-key ex-key-vert"></i>expected vertical movements (from requested and exit levels)</span><span class="ex-leg"><i class="ex-key ex-key-level"></i>level</span><span class="ex-leg"><i class="ex-key-inj">▲</i>inject</span><span class="ex-leg"><i class="ex-key-lim"></i>load limit ${b.settings.loadLimit}</span> ${b.flights} flights in the sector; peak ${b.peak.count} at ${mm(b.peak.min)}.</figcaption></figure>
-    <h4>Events timeline</h4><div class="ex-events">${b.events.map(e => `<div class="ex-ev ex-${e.kind}"><span>${fmtT(e.t)}</span>${esc(e.text)}</div>`).join('')}</div>
-    <h4>Expected controller actions</h4>${b.injects.length ? `<div class="ex-acts">${b.injects.map(i => `<div class="ex-act"><div class="tm">${mm(i.min)}</div><div><b>${esc(i.label)}</b> · ${i.target ? esc(i.target) : '<span class="ex-none">nothing to act on</span>'}${i.nearPeak ? ' <span class="tag">near the peak</span>' : ''}<p>${esc(i.action)}</p><p class="note">Measured by: ${esc(i.objective)}</p></div></div>`).join('')}</div>` : '<p class="note">No injects.</p>'}
+    <figure class="ex-chart" data-ref="P1">${profileSvg(b.traffic, { limit: b.settings.loadLimit, peak: b.peak, injects: b.injects })}
+      <figcaption><span class="ex-leg"><i class="ex-key ex-key-vert"></i>expected vertical movements (from requested and exit levels)</span><span class="ex-leg"><i class="ex-key ex-key-level"></i>level</span><span class="ex-leg"><i class="ex-key-inj">▲</i>inject</span><span class="ex-leg"><i class="ex-key-lim"></i>load limit ${b.settings.loadLimit}</span> ${b.flights} flights in the sector; peak (P1) ${b.peak.count} at ${mm(b.peak.min)}.</figcaption></figure>
+    <h4>Events timeline</h4><div class="ex-events">${b.events.map(e => { const k = conflictId(e); return `<div class="ex-ev ex-${e.kind}"${k && e.kind === 'stca' ? ` data-ref="${k}"` : ''}><span>${fmtT(e.t)}</span>${k ? `<span class="eid">${k}</span>` : ''}${esc(e.text)}</div>`; }).join('')}</div>
+    <h4>Expected controller actions</h4>${b.injects.length ? `<div class="ex-acts">${b.injects.map((i, k) => `<div class="ex-act" data-ref="I${k + 1}"><div class="tm">${mm(i.min)}<br><span class="eid">I${k + 1}</span></div><div><b>${esc(i.label)}</b> · ${i.target ? esc(i.target) : '<span class="ex-none">nothing to act on</span>'}${i.nearPeak ? ' <span class="tag">near the peak</span>' : ''}<p>${esc(i.action)}</p><p class="note">Measured by: ${esc(i.objective)}</p></div></div>`).join('')}</div>` : '<p class="note">No injects.</p>'}
     <h4>Assessment criteria</h4>${b.criteria.length ? `<ul>${li(b.criteria.map(esc))}</ul>` : '<p class="note">None in this scenario.</p>'}
     <p class="note">From a run with no controller input: conflicts are not solved and no clearances are given. Near the peak: within ${b.settings.peakWindowMin} min.</p>`;
 }
@@ -439,7 +446,8 @@ function exportBrief() {
   if (!ui.ex) return;
   try {
     const name = briefFileName(ui.ex.brief);
-    downloadBlob(buildBriefPdf(ui.ex.brief).output('blob'), name);
+    const review = sim.scenario.aiBrief || null;
+    downloadBlob(buildBriefPdf(ui.ex.brief, { ai: review, aiStale: Boolean(review && review.basis && review.basis !== briefHash()) }).output('blob'), name);
     exMessage([`Downloaded ${name}`]);
   } catch (e) { exMessage([`The PDF could not be built: ${e.message}`], true); }
 }
@@ -873,54 +881,59 @@ function showDebrief(rec = null) {
 // aiKeys (src/ai-key.js): memory for this tab, or this device when remembered; nothing else holds it.
 // the trainee window gets no storage either: a key remembered on this device is never read there
 const aiKeys = keyStore(ROLE === 'trainee' ? null : (() => { try { return globalThis.localStorage; } catch { return null; } })());
-const ai = { running: null, editing: null, history: new Set(), confirmRedraft: false, notice: null, model: DEBRIEF.model };
-const aiRecord = () => ui.viewRecord || ui.lastRecord;
 const modelLabel = m => (MODELS[m] ? MODELS[m].label : m);
 const usd = x => `US$${Number(x).toFixed(4)}`;
 // a salt for this draft only: the pseudonym is needed in the request, not afterwards
 const draftSalt = () => [...crypto.getRandomValues(new Uint8Array(32))].map(b => b.toString(16).padStart(2, '0')).join('');
+const aiRecord = () => ui.viewRecord || ui.lastRecord;
 
-function renderAi() {
-  const box = $('debAi'), rec = aiRecord(), card = $('debCard');
-  if (ROLE === 'trainee' || !rec) { box.hidden = true; card.classList.remove('wide'); return; }
+/*
+ * A review panel: the AI debrief in the debrief (P = PANELS.debrief) and the AI narrative in the exercise
+ * brief (PANELS.brief) work the same way (src/ai-review.js). A panel says where its draft lives (host,
+ * get, set, prev, setPrev, save), how to draft it (run), what to tell the instructor (notice, decides,
+ * banner, where), how ids in a text show (text) and what an id click does (evidence). Its element ids
+ * start with pfx.
+ */
+const PANELS = {};
+const newState = () => ({ running: null, editing: null, history: new Set(), confirmRedraft: false, notice: null, model: DEBRIEF.model });
+function renderPanel(P) {
+  const box = $(P.box), h = P.host(), S = P.state;
+  if (ROLE === 'trainee' || !h || !P.shown()) { box.hidden = true; if (P.card) P.card().classList.remove('wide'); return; }
   box.hidden = false;
-  // a draft made before the edit history is read as it is stored now (upgradeReview); saved with the next decision
-  const up = upgradeRecord(rec);
-  if (up.aiDebrief !== rec.aiDebrief) rec.aiDebrief = up.aiDebrief;
-  if (up.aiDebriefPrevious !== rec.aiDebriefPrevious) rec.aiDebriefPrevious = up.aiDebriefPrevious;
-  const review = rec.aiDebrief, key = aiKeys.get();
-  card.classList.toggle('wide', Boolean(review && review.ok));
+  if (P.upgrade) P.upgrade(h);
+  const review = P.get(h), key = aiKeys.get();
+  if (P.card) P.card().classList.toggle('wide', Boolean(review && review.ok));
   const settings = `<button class="btn" data-act="key">${key ? 'AI settings' : 'Add API key'}</button>`;
-  if (ai.running && ai.running.rec === rec) { box.innerHTML = `<h4>AI debrief draft</h4><p class="ai-line" aria-live="polite">Drafting with ${esc(modelLabel(ai.running.model))}: request ${ai.running.turn}…</p>`; return; }
-  if (review && review.ok) { box.innerHTML = aiReviewHtml(rec, review, key) + aiPreviousHtml(rec); return; }
+  if (S.running && S.running.host === h) { box.innerHTML = `<h4>${esc(P.heading)}</h4><p class="ai-line" aria-live="polite">Drafting with ${esc(modelLabel(S.running.model))}: request ${S.running.turn}…</p>`; return; }
+  if (review && review.ok) { box.innerHTML = reviewHtml(P, h, review, key) + previousHtml(P, h); return; }
   const failed = review && !review.ok ? `<p class="ai-line"><b>No draft</b>: it did not pass the checks, so nothing is shown. ${esc(aiRunLine(review))}</p><ul class="ai-why">${review.validator.errors.map(e => `<li>${esc(e)}</li>`).join('')}</ul>` : '';
   if (!key) {
-    box.innerHTML = `<h4>AI debrief draft</h4>${failed}<p class="ai-line">Claude can draft a debrief of these findings for you to review. Add your Anthropic API key to draft one: it stays in this tab unless you choose to remember it.</p><div class="ai-row">${settings}</div>`;
+    box.innerHTML = `<h4>${esc(P.heading)}</h4>${failed}<p class="ai-line">${esc(P.invite)} Add your Anthropic API key to draft one: it stays in this tab unless you choose to remember it.</p><div class="ai-row">${settings}</div>`;
     return;
   }
-  const idle = idleReason(upgradeRecord(rec));
-  if (idle) { box.innerHTML = `<h4>AI debrief draft</h4>${failed}<p class="ai-line" id="aiIdle">${esc(idle)}</p><div class="ai-row">${settings}</div>`; return; }
-  const opts = modelOptions();
-  box.innerHTML = `<h4>AI debrief draft</h4>${failed}`
-    + `<p class="ai-line" id="aiNotice">Sends the findings, events, clearances and a pseudonymous trainee ID to Anthropic (${esc(modelLabel(ai.model))}). No names, remarks or snapshots.</p>`
-    + `<div class="ai-row"><label class="check" for="aiModel">Model</label><select id="aiModel">${opts}</select><button class="btn primary" data-act="draft">${failed ? 'Draft again' : 'Draft AI debrief'}</button>${settings}</div>` + aiPreviousHtml(rec);
+  const idle = P.idle ? P.idle(h) : null;
+  if (idle) { box.innerHTML = `<h4>${esc(P.heading)}</h4>${failed}<p class="ai-line" id="${P.pfx}Idle">${esc(idle)}</p><div class="ai-row">${settings}</div>`; return; }
+  box.innerHTML = `<h4>${esc(P.heading)}</h4>${failed}`
+    + `<p class="ai-line" id="${P.pfx}Notice">${esc(P.notice(modelLabel(S.model)))}</p>`
+    + `<div class="ai-row"><label class="check" for="${P.pfx}Model">Model</label><select id="${P.pfx}Model">${modelOptions(S)}</select><button class="btn primary" data-act="draft">${failed ? 'Draft again' : P.draftLabel}</button>${settings}</div>` + previousHtml(P, h);
 }
-const modelOptions = () => Object.entries(MODELS).map(([m, x]) => `<option value="${esc(m)}"${m === ai.model ? ' selected' : ''}>${esc(x.label)}${m === DEBRIEF.model ? ' (default)' : ''}</option>`).join('');
-/** Draft again on a record that has a draft: asked first; the current draft and its decisions are kept under Earlier drafts. */
-function aiRedraftHtml(key) {
+const modelOptions = S => Object.entries(MODELS).map(([m, x]) => `<option value="${esc(m)}"${m === S.model ? ' selected' : ''}>${esc(x.label)}${m === DEBRIEF.model ? ' (default)' : ''}</option>`).join('');
+/** Draft again on a host that has a draft: asked first; the current draft and its decisions are kept under Earlier drafts. */
+function redraftHtml(P, key) {
+  const S = P.state;
   if (!key) return '';
-  if (!ai.confirmRedraft) return `<div class="ai-row"><button class="btn" data-act="redraft">Draft again…</button><button class="btn" data-act="key">AI settings</button></div>`;
-  return `<div class="ai-confirm" id="aiConfirm" role="group" aria-label="Draft again"><p class="ai-line"><b>Draft again?</b> A new draft replaces this one on screen. This draft and every decision on it stay in the record, under Earlier drafts; nothing is deleted. If the new draft fails, this one stays.</p>`
-    + `<p class="ai-line">Sends the findings, events, clearances and a pseudonymous trainee ID to Anthropic (${esc(modelLabel(ai.model))}). No names, remarks or snapshots.</p>`
-    + `<div class="ai-row"><label class="check" for="aiModel">Model</label><select id="aiModel">${modelOptions()}</select><button class="btn primary" data-act="draft">Draft again</button><button class="btn" data-act="noredraft">Cancel</button></div></div>`;
+  if (!S.confirmRedraft) return `<div class="ai-row"><button class="btn" data-act="redraft">Draft again…</button><button class="btn" data-act="key">AI settings</button></div>`;
+  return `<div class="ai-confirm" id="${P.pfx}Confirm" role="group" aria-label="Draft again"><p class="ai-line"><b>Draft again?</b> A new draft replaces this one on screen. This draft and every decision on it stay in the ${P.where}, under Earlier drafts; nothing is deleted. If the new draft fails, this one stays.</p>`
+    + `<p class="ai-line">${esc(P.notice(modelLabel(S.model)))}</p>`
+    + `<div class="ai-row"><label class="check" for="${P.pfx}Model">Model</label><select id="${P.pfx}Model">${modelOptions(S)}</select><button class="btn primary" data-act="draft">Draft again</button><button class="btn" data-act="noredraft">Cancel</button></div></div>`;
 }
-/** The record's earlier drafts and failed attempts (aiDebriefPrevious), newest first, read-only. */
-function aiPreviousHtml(rec) {
-  const list = rec.aiDebriefPrevious || [];
+/** The host's earlier drafts and failed attempts, newest first, read-only. */
+function previousHtml(P, h) {
+  const list = P.prev(h) || [];
   if (!list.length) return '';
   const one = x => `<li><b>${esc(fmtDate(x.date))}</b> · ${esc(aiRunLine(x))}<br>${x.ok ? esc(reviewLine(x)) : `no draft: ${esc(x.validator.errors.join(' '))}`}`
     + (x.ok ? `<ul>${x.items.map(it => `<li><span class="ai-chip ${it.status}">${it.status}</span> <b>${esc(itemLabel(it))}</b>: ${esc(it.text)}</li>`).join('')}</ul>` : '') + '</li>';
-  return `<details class="ai-prev" id="aiPrev"><summary>Earlier drafts of this session (${list.length}), kept with their decisions</summary><ol reversed>${[...list].reverse().map(one).join('')}</ol></details>`;
+  return `<details class="ai-prev" id="${P.pfx}Prev"><summary>${esc(P.previousTitle)} (${list.length}), kept with their decisions</summary><ol reversed>${[...list].reverse().map(one).join('')}</ol></details>`;
 }
 const aiRunLine = r => `${modelLabel(r.model)} · ${r.requests} request${r.requests === 1 ? '' : 's'} · retry: ${r.retry ? 'yes' : 'no'} · ${usd(r.cost)} estimated`;
 
@@ -938,79 +951,76 @@ function aiText(rec, text) {
 }
 const AI_DONE = { accept: 'accepted', edit: 'edited', delete: 'deleted', undo: 'undone (back to the AI\'s text, pending)' };
 /** An item's history: the AI's original and the final text with the changes marked, then every decision with its time. */
-function aiHistoryHtml(rec, it) {
+function historyHtml(P, h, it) {
   const diff = wordDiff(it.original, it.text).map(p => (p.op === 'same' ? esc(p.text) : `<${p.op}>${esc(p.text)}</${p.op}>`)).join('');
-  const legacy = review => review && review.historyRecorded === false;
-  const steps = (it.history || []).map(h => `<li><b>${esc(fmtDate(h.at))}</b> ${esc(AI_DONE[h.action])}${h.action === 'edit' ? `: <span class="ai-v">${esc(h.text)}</span>` : ''}</li>`).join('');
-  return `<div class="ai-hist"><div><span class="ai-k">AI original</span><div class="ai-text">${aiText(rec, it.original)}</div></div>`
+  const review = P.get(h), steps = (it.history || []).map(x => `<li><b>${esc(fmtDate(x.at))}</b> ${esc(AI_DONE[x.action])}${x.action === 'edit' ? `: <span class="ai-v">${esc(x.text)}</span>` : ''}</li>`).join('');
+  return `<div class="ai-hist"><div><span class="ai-k">AI original</span><div class="ai-text">${P.text(h, it.original)}</div></div>`
     + `<div><span class="ai-k">Final${it.status === 'deleted' ? ' (deleted)' : ''}, changes marked</span><div class="ai-text ai-diff">${diff}</div></div>`
     + `<ol class="ai-steps">${steps || '<li>No decision yet.</li>'}</ol>`
-    + (legacy(aiRecord() && aiRecord().aiDebrief) ? '<p class="ai-line">Edit history not recorded for this draft: it was drafted before the app kept one, so only the last saved text and its time are known.</p>' : '') + '</div>';
+    + (review && review.historyRecorded === false ? '<p class="ai-line">Edit history not recorded for this draft: it was drafted before the app kept one, so only the last saved text and its time are known.</p>' : '') + '</div>';
 }
-function aiReviewHtml(rec, review, key) {
-  const st = reviewStats(review), banner = regradeBanner(regradeRecord(rec));
+function reviewHtml(P, h, review, key) {
+  const S = P.state, st = reviewStats(review), banner = P.banner(h, review);
   const items = review.items.map(it => {
-    const editing = ai.editing === it.id, open = ai.history.has(it.id), n = editsOf(it);
+    const editing = S.editing === it.id, open = S.history.has(it.id), n = editsOf(it);
     const chip = `<span class="ai-chip ${it.status}">${it.status === 'edited' ? 'edited by instructor' : it.status}</span>${n ? `<span class="ai-chip" data-edits="${n}">edited ${n}×${it.text === it.original ? ', undone' : ''}</span>` : ''}`;
     const ev = it.evidence.length ? `<div class="ai-ev" aria-label="Evidence">${it.evidence.map(id => `<button data-ev="${esc(id)}" title="Show ${esc(id)}">${esc(id)}</button>`).join('')}</div>` : '';
-    const body = editing ? `<textarea data-edit="${esc(it.id)}" aria-label="Edit ${esc(itemLabel(it))}">${esc(it.text)}</textarea>` : `<div class="ai-text">${aiText(rec, it.text)}</div>`;
+    const body = editing ? `<textarea data-edit="${esc(it.id)}" aria-label="Edit ${esc(itemLabel(it))}">${esc(it.text)}</textarea>` : `<div class="ai-text">${P.text(h, it.text)}</div>`;
     const hist = (it.history || []).length ? `<button class="btn" data-act="history" data-item="${esc(it.id)}" aria-expanded="${open}">History</button>` : '';
     const acts = editing ? `<button class="btn primary" data-act="save" data-item="${esc(it.id)}">Save</button><button class="btn" data-act="cancel">Cancel</button>`
       : (it.status === 'pending' ? `<button class="btn primary" data-act="accept" data-item="${esc(it.id)}">Accept</button><button class="btn" data-act="edit" data-item="${esc(it.id)}">Edit</button><button class="btn" data-act="delete" data-item="${esc(it.id)}">Delete</button>`
         : `<button class="btn" data-act="edit" data-item="${esc(it.id)}">Edit</button><button class="btn" data-act="undo" data-item="${esc(it.id)}">Undo</button>`) + hist;
-    return `<div class="ai-item" data-item="${esc(it.id)}" data-status="${it.status}"><div class="ai-h"><b>${esc(itemLabel(it))}</b>${it.competency ? `<span class="find-c">${esc(it.competency)}</span>` : ''}${chip}</div>${body}${ev}<div class="ai-acts">${acts}</div>${open && !editing ? aiHistoryHtml(rec, it) : ''}</div>`;
+    return `<div class="ai-item" data-item="${esc(it.id)}" data-status="${it.status}"><div class="ai-h"><b>${esc(itemLabel(it))}</b>${it.competency ? `<span class="find-c">${esc(it.competency)}</span>` : ''}${chip}</div>${body}${ev}<div class="ai-acts">${acts}</div>${open && !editing ? historyHtml(P, h, it) : ''}</div>`;
   }).join('');
-  return `<h4>AI-drafted debrief: for your review</h4>`
-    + (banner ? `<div class="ai-banner" id="aiBanner" role="note"><b>${esc(banner.title)}</b><details><summary>Which results</summary><ul>${banner.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul></details></div>` : '')
-    + `<p class="ai-count" id="aiCounts" data-finished="${st.finished}"><b>${esc(reviewLine(review))}</b><br>${st.finished ? 'Review finished: every item has a decision.' : `Review not finished: ${st.pending} item${st.pending === 1 ? '' : 's'} still need${st.pending === 1 ? 's' : ''} a decision.`}</p>`
-    + `<p class="ai-line">${esc(aiRunLine(review))} · ${esc(fmtDate(review.date))}. The findings decide; accept, edit or delete each item. Only accepted and edited items are used.</p>`
-    + (ai.notice ? `<div class="ai-banner" id="aiNotice2" role="status"><b>The new draft did not pass the checks; this draft is unchanged.</b> The attempt is kept under Earlier drafts.<ul class="ai-why">${ai.notice.reasons.map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>` : '')
-    + aiRedraftHtml(key)
-    + `<figure class="ai-snap" id="aiSnap" hidden></figure>${items}`;
+  return `<h4>${esc(P.title)}</h4>`
+    + (banner ? `<div class="ai-banner" id="${P.pfx}Banner" role="note"><b>${esc(banner.title)}</b>${banner.lines.length ? `<details><summary>${esc(banner.more || 'Which results')}</summary><ul>${banner.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul></details>` : ''}</div>` : '')
+    + `<p class="ai-count" id="${P.pfx}Counts" data-finished="${st.finished}"><b>${esc(reviewLine(review))}</b><br>${st.finished ? 'Review finished: every item has a decision.' : `Review not finished: ${st.pending} item${st.pending === 1 ? '' : 's'} still need${st.pending === 1 ? 's' : ''} a decision.`}</p>`
+    + `<p class="ai-line">${esc(aiRunLine(review))} · ${esc(fmtDate(review.date))}. ${esc(P.decides)}; accept, edit or delete each item. Only accepted and edited items are used.</p>`
+    + (S.notice ? `<div class="ai-banner" id="${P.pfx}Notice2" role="status"><b>The new draft did not pass the checks; this draft is unchanged.</b> The attempt is kept under Earlier drafts.<ul class="ai-why">${S.notice.reasons.map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>` : '')
+    + redraftHtml(P, key)
+    + (P.figure ? `<figure class="ai-snap" id="${P.pfx}Snap" hidden></figure>` : '') + items;
 }
 
-async function aiDraft() {
-  const rec = aiRecord(), key = aiKeys.get();
-  if (!rec || !key || ai.running) return;
-  const model = ai.model;
-  ai.running = { rec, model, turn: 1 }; renderAi();
+async function draftPanel(P) {
+  const h = P.host(), key = aiKeys.get(), S = P.state;
+  if (!h || !key || S.running) return;
+  const model = S.model;
+  S.running = { host: h, model, turn: 1 }; P.render();
   let r, errors = null;
   try {
-    r = await runDebrief({
-      client: browserClient({ key }), record: upgradeRecord(rec), pseudonym: pseudonymOf(rec.trainee, draftSalt()),
-      config: { ...DEBRIEF, model, price: MODELS[model].price },
-      log: m => { if (/^tool /.test(m) && ai.running) { ai.running.turn++; if (aiRecord() === rec) renderAi(); } }
-    });
+    r = await P.run(h, { client: browserClient({ key }), config: { ...DEBRIEF, model, price: MODELS[model].price }, log: m => { if (/^tool /.test(m) && S.running) { S.running.turn++; if (P.host() === h) P.render(); } } });
     if (r.error) errors = [apiErrorText(r.error, model)];
   } catch (e) {
     r = { ok: false, errors: [e.message], turns: 0, attempts: 0, usage: {}, cost: 0 };
   }
-  ai.running = null; ai.confirmRedraft = false;
-  if (r.idle) { toast(r.errors[0]); renderAi(); return; }
-  const run = reviewFromRun(r, { model, date: new Date().toISOString(), errors }), before = rec.aiDebrief;
-  ai.notice = null;
+  S.running = null; S.confirmRedraft = false;
+  if (r.idle) { toast(r.errors[0]); P.render(); return; }
+  const run = reviewFromRun(r, { model, date: new Date().toISOString(), errors, basis: P.basis ? P.basis(h) : null }), before = P.get(h);
+  S.notice = null;
   if (before && before.ok && !run.ok) {
     // the new attempt failed: the draft under review stays; the attempt is kept with its reasons
-    rec.aiDebriefPrevious = [...(rec.aiDebriefPrevious || []), run];
-    ai.notice = { reasons: run.validator.errors };
+    P.setPrev(h, [...(P.prev(h) || []), run]);
+    S.notice = { reasons: run.validator.errors };
     toast('The new draft did not pass the checks: the current draft is unchanged.');
   } else {
-    if (before) rec.aiDebriefPrevious = [...(rec.aiDebriefPrevious || []), before];
-    rec.aiDebrief = run;
-    toast(r.ok ? `AI draft ready: ${run.items.length} items to review.` : 'No AI draft: see the reasons in the debrief.');
+    if (before) P.setPrev(h, [...(P.prev(h) || []), before]);
+    P.set(h, run);
+    toast(r.ok ? `AI draft ready: ${run.items.length} items to review.` : `No AI draft: see the reasons in the ${P.place}.`);
   }
-  await aiSave(rec);
-  if (aiRecord() === rec) renderAi();
+  await P.save(h);
+  if (P.host() === h) P.render();
 }
 async function aiSave(rec) {
   try { await (await recordsReady).put(rec); } catch (e) { toast(`AI review not saved: ${e.message}`); }
 }
-function aiDecide(id, action, text) {
-  const rec = aiRecord(); if (!rec || !rec.aiDebrief) return;
-  try { rec.aiDebrief = decide(rec.aiDebrief, id, action, { text }); } catch (e) { toast(e.message); return; }
-  ai.editing = null;
-  aiSave(rec); renderAi();
+function decidePanel(P, id, action, text) {
+  const h = P.host(), review = h && P.get(h); if (!review) return;
+  try { P.set(h, decide(review, id, action, { text })); } catch (e) { toast(e.message); return; }
+  P.state.editing = null;
+  P.save(h); P.render();
 }
+const ai = newState();
+const renderAi = () => renderPanel(PANELS.debrief);
 /** An evidence id clicked in the draft: its line in the findings, timeline, clearances or injects, highlighted; the radar picture of that moment, or the nearest one said to be the nearest. */
 function aiShowEvidence(id) {
   const rec = aiRecord(); if (!rec) return;
@@ -1043,20 +1053,20 @@ function openSnapshot(k, aircraft, id) {
     : snap.marks ? `${aircraft.join(', ')} (${id}) not in this picture.` : `This picture was saved before aircraft positions were kept with it, so ${aircraft.join(', ')} cannot be marked.`;
   $('snapDlg').hidden = false;
 }
-function aiClick(e) {
+function panelClick(P, e) {
   const sn = e.target.closest('[data-snap]'); if (sn) { openSnapshot(Number(sn.dataset.snap), sn.dataset.cs ? sn.dataset.cs.split(' ') : [], sn.dataset.for); return; }
-  const ev = e.target.closest('[data-ev]'); if (ev) { aiShowEvidence(ev.dataset.ev); return; }
+  const ev = e.target.closest('[data-ev]'); if (ev) { P.evidence(ev.dataset.ev); return; }
   const b = e.target.closest('[data-act]'); if (!b) return;
-  const act = b.dataset.act, id = b.dataset.item;
+  const act = b.dataset.act, id = b.dataset.item, S = P.state, box = $(P.box);
   if (act === 'key') openKeyDialog();
-  else if (act === 'draft') aiDraft();
-  else if (act === 'edit') { ai.editing = id; renderAi(); const ta = $('debAi').querySelector('textarea'); if (ta) ta.focus(); }
-  else if (act === 'cancel') { ai.editing = null; renderAi(); }
-  else if (act === 'history') { if (!ai.history.delete(id)) ai.history.add(id); renderAi(); }
-  else if (act === 'redraft') { ai.confirmRedraft = true; renderAi(); }
-  else if (act === 'noredraft') { ai.confirmRedraft = false; renderAi(); }
-  else if (act === 'save') aiDecide(id, 'edit', $('debAi').querySelector(`textarea[data-edit="${id}"]`).value);
-  else aiDecide(id, act);
+  else if (act === 'draft') draftPanel(P);
+  else if (act === 'edit') { S.editing = id; P.render(); const ta = box.querySelector('textarea'); if (ta) ta.focus(); }
+  else if (act === 'cancel') { S.editing = null; P.render(); }
+  else if (act === 'history') { if (!S.history.delete(id)) S.history.add(id); P.render(); }
+  else if (act === 'redraft') { S.confirmRedraft = true; P.render(); }
+  else if (act === 'noredraft') { S.confirmRedraft = false; P.render(); }
+  else if (act === 'save') decidePanel(P, id, 'edit', box.querySelector(`textarea[data-edit="${id}"]`).value);
+  else decidePanel(P, id, act);
 }
 function openKeyDialog() {
   const key = aiKeys.get();
@@ -1068,9 +1078,49 @@ function openKeyDialog() {
   $('aiKeyDlg').hidden = false;
   $('aiKeyInput').focus();
 }
+PANELS.debrief = {
+  pfx: 'ai', box: 'debAi', state: ai, render: renderAi, card: () => $('debCard'), figure: true,
+  heading: 'AI debrief draft', title: 'AI-drafted debrief: for your review', draftLabel: 'Draft AI debrief',
+  invite: 'Claude can draft a debrief of these findings for you to review.',
+  notice: m => `Sends the findings, events, clearances and a pseudonymous trainee ID to Anthropic (${m}). No names, remarks or snapshots.`,
+  decides: 'The findings decide', where: 'record', place: 'debrief', previousTitle: 'Earlier drafts of this session',
+  shown: () => true, host: aiRecord,
+  // a draft made before the edit history is read as it is stored now (upgradeReview); saved with the next decision
+  upgrade: rec => { const up = upgradeRecord(rec); if (up.aiDebrief !== rec.aiDebrief) rec.aiDebrief = up.aiDebrief; if (up.aiDebriefPrevious !== rec.aiDebriefPrevious) rec.aiDebriefPrevious = up.aiDebriefPrevious; },
+  get: rec => rec.aiDebrief, set: (rec, v) => { rec.aiDebrief = v; }, prev: rec => rec.aiDebriefPrevious, setPrev: (rec, v) => { rec.aiDebriefPrevious = v; },
+  save: aiSave, idle: rec => idleReason(upgradeRecord(rec)),
+  run: (rec, o) => runDebrief({ ...o, record: upgradeRecord(rec), pseudonym: pseudonymOf(rec.trainee, draftSalt()) }),
+  text: aiText, banner: rec => regradeBanner(regradeRecord(rec)), evidence: aiShowEvidence
+};
+/*
+ * The exercise brief's narrative: drafted from the computed brief (src/brief-core.js), kept on the
+ * current scenario (aiBrief) and so in its exported file. Instructor view only, once the brief is
+ * checked for this scenario. basis: the scenario's hash when drafted; a changed scenario makes it stale.
+ */
+const bai = newState();
+const briefHash = () => scenarioBasis(exportScenario(sim.scenario, C.meta.code));
+PANELS.brief = {
+  pfx: 'bai', box: 'exAi', state: bai, render: () => renderPanel(PANELS.brief), figure: false,
+  heading: 'AI narrative draft', title: 'AI-drafted narrative: for your review', draftLabel: 'Draft narrative',
+  invite: 'Claude can draft the brief\'s narrative (scenario description, instructor notes, expected trainee actions) from this computed brief, for you to review.',
+  notice: m => `Sends the computed brief (traffic, conflicts, injects, objectives, warnings) to Anthropic (${m}). No names.`,
+  decides: 'The brief decides', where: 'scenario file', place: 'brief', previousTitle: 'Earlier drafts of this narrative',
+  shown: () => !practice() && Boolean(ui.ex) && ui.ex.sig === scenarioSig(), host: () => sim.scenario,
+  get: scn => scn.aiBrief || null, set: (scn, v) => { scn.aiBrief = v; }, prev: scn => scn.aiBriefPrevious, setPrev: (scn, v) => { scn.aiBriefPrevious = v; },
+  save: () => { renderExState(); }, idle: null, basis: () => briefHash(),
+  run: (scn, o) => runBriefDraft({ ...o, brief: ui.ex.brief }),
+  text: (scn, t) => esc(t).replace(BRIEF_ID, id => (briefIds().has(id) ? `<button class="ai-id" data-ev="${id}" title="Show ${id}">${id}</button>` : id)),
+  banner: (scn, review) => (review.basis && review.basis !== briefHash() ? { title: 'The scenario has changed since this narrative was drafted: draft it again. The brief PDF leaves it out until then.', lines: [] } : null),
+  evidence: id => { const el = $('exBrief').querySelector(`[data-ref="${id}"]`); for (const x of $('exBrief').querySelectorAll('[data-ref].hl')) x.classList.remove('hl'); if (el) { el.classList.add('hl'); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(() => el.classList.remove('hl'), 4000); } else toast(`${id} is not shown in this brief.`); }
+};
+const briefIds = () => new Set(ui.ex ? briefContext(ui.ex.brief).ids : []);
+const renderPanels = () => { renderAi(); PANELS.brief.render(); };
+
 function initAi() {
-  $('debAi').onclick = aiClick;
-  $('debAi').onchange = e => { if (e.target.id === 'aiModel') { ai.model = e.target.value; renderAi(); } };
+  for (const P of Object.values(PANELS)) {
+    $(P.box).onclick = e => panelClick(P, e);
+    $(P.box).onchange = e => { if (e.target.id === `${P.pfx}Model`) { P.state.model = e.target.value; P.render(); } };
+  }
   $('snapClose').onclick = () => { $('snapDlg').hidden = true; };
   $('snapDlg').onclick = e => { if (e.target.id === 'snapDlg') $('snapDlg').hidden = true; };
   $('aiKeyRemember').onchange = () => { $('aiKeyWarn').hidden = !$('aiKeyRemember').checked; };
@@ -1079,9 +1129,9 @@ function initAi() {
     const r = aiKeys.set(key, { remember: $('aiKeyRemember').checked });
     $('aiKeyInput').value = '';
     $('aiKeyState').textContent = r.msg;
-    if (r.ok) { $('aiKeyDlg').hidden = true; toast(r.msg); renderAi(); }
+    if (r.ok) { $('aiKeyDlg').hidden = true; toast(r.msg); renderPanels(); }
   };
-  $('aiKeyForget').onclick = () => { aiKeys.forget(); $('aiKeyDlg').hidden = true; toast('Key forgotten: removed from this tab and this device.'); renderAi(); };
+  $('aiKeyForget').onclick = () => { aiKeys.forget(); $('aiKeyDlg').hidden = true; toast('Key forgotten: removed from this tab and this device.'); renderPanels(); };
   $('aiKeyClose').onclick = () => { $('aiKeyInput').value = ''; $('aiKeyDlg').hidden = true; };
 }
 

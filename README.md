@@ -174,7 +174,7 @@ Pure modules in `src/tools/`, with unit tests. They work the same in the trainee
 ## Scenario files and library
 
 On the Scenario tab (solo or instructor window):
-- **Export** saves the current scenario as JSON (`schemaVersion: 1`). The file holds the country, sector, traffic level, length, seed, objective, built-in conflicts, wind and injects, so it replays the same traffic. Each inject also carries its grading objective, for the reader; Import ignores it.
+- **Export** saves the current scenario as JSON (`schemaVersion: 2`; version 1 files still import). Version 2 adds `aiBrief`: the exercise brief's AI-drafted narrative and your review of it, if you drafted one (never the API key). The file holds the country, sector, traffic level, length, seed, objective, built-in conflicts, wind and injects, so it replays the same traffic. Each inject also carries its grading objective, for the reader; Import ignores it.
 - **Import** checks the file first (`validateScenarioFile` in `src/scenario.js`) and lists every problem in plain words, for example a wrong schema version, an unknown country or sector, an unknown inject type, or an inject outside the session length. A valid file loads in both windows.
 - **Sample scenarios** in `data/scenarios/` use the same format: ARGES foundational, DINSI with weather, a night shift on the collapsed KOMAN + LOMOS + NERDI sector (light traffic, an emergency and a military area), and NERDI coordination. Their objectives, criteria and inject notes are training material written for this project, not published procedures.
 
@@ -189,12 +189,13 @@ In the instructor window, **Instructor → Exercise brief → Check exercise** d
 - **Warnings:** an inject with nothing to act on in the run; two injects 2 minutes apart or less; minutes over the load limit (12 flights a minute by default, set beside the button).
 - **Hints:** a word in the objective or criteria that suggests an inject type the scenario does not have, with the word shown (for example "Emergency" with no emergency inject). It is a keyword match, so a hint, not a warning. The keyword table and the other settings are `EXERCISE` in `src/exercise.js`.
 - **Export PDF** writes the same brief, `brief-<country>-<sector>-<seed>.pdf`. Every page says *Training aid, not an official assessment*.
+- **Draft narrative** (optional, with your Anthropic API key, as for the AI debrief): Claude writes three short sections from the computed brief only: a **scenario description** (what the trainee will face, in plain controller language), **instructor notes** (what to watch for at each inject and at the traffic peak) and **expected trainee actions** in narrative form. The brief decides: every section cites the brief items it rests on (injects I1…, conflicts K1…, the peak P1, objectives O…, warnings W…), uses only the brief's numbers and times, says "level", never "altitude", and may not add an inject, a conflict or an aircraft (`src/brief-core.js`, `src/brief-tools.js`, `src/brief-schema.js`; the same agent as the debrief). You review each section as in the debrief (accept, edit, delete, edit history, counter, Draft again); ids in the text jump to the brief's line. The narrative is saved with the scenario file; only accepted and edited sections go into the brief PDF, under *AI-drafted, approved by instructor*, and none if the scenario has changed since it was drafted. `npm run eval:brief` evaluates it on its own golden set (`docs/DEBRIEF-EVAL.md`).
 
 ## Session history
 
 Every session that runs to its end is saved as a **session record** in the solo or instructor window. The trainee window keeps none, because it has no simulator. Trainee and instructor names are optional and are asked on the start overlay.
 
-A record (`schemaVersion: 5`, defined and checked in `src/records.js`; versions 1 to 4 still import) holds:
+A record (`schemaVersion: 6`, defined and checked in `src/records.js`; versions 1 to 5 still import) holds:
 - the scenario file, which includes the seed, country and sector, plus the band of a sector layer;
 - the trainee and instructor names;
 - the per-inject grading results;

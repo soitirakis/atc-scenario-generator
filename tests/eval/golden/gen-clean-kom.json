@@ -13,7 +13,7 @@
  "completed": true,
  "elapsedS": 1200,
  "scenario": {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "title": "KOMAN: request handling under load with foundational traffic",
   "country": "RO",
   "sector": "KOM",
@@ -74,7 +74,8 @@
     "text": "A CB cell builds on a main flow. Aircraft ask for deviations.",
     "objective": "Every deviation request from your aircraft near the cell answered before the aircraft deviates on its own (10 min); the cell is placed ahead of one flight, but any of them may ask"
    }
-  ]
+  ],
+  "aiBrief": null
  },
  "stats": {
   "losCount": 0,

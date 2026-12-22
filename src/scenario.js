@@ -2,6 +2,8 @@
 // validator used when Claude writes the scenario. Both produce the same shape:
 // { title, difficulty, sector, duration, seed, objective, conflicts,
 //   challenges[], criteria[], injects[{min, type, text}], wind[{fl, dir, kt}], source }
+import { validateAiDebrief, validatePreviousDrafts } from './ai-review-schema.js';
+import { sha256 } from './sha256.js';
 import { TYPES, DIFF, GRADING } from './sim.js';
 import { inSector } from './country.js';
 import { defaultWind, normaliseWind } from './atmos.js';
@@ -120,7 +122,11 @@ export function parseClaudeScenario(j, cfg) {
 }
 
 /* ---------- scenario files: export, import, library ---------- */
-export const SCHEMA_VERSION = 1;
+// Version 2 adds aiBrief: the exercise brief's narrative drafted by Claude and the instructor's review of
+// it (src/ai-review.js; null until one is drafted), and aiBriefPrevious when it was drafted again. Never
+// the API key: only the review's known fields are allowed. Version 1 files read with aiBrief null.
+export const SCHEMA_VERSION = 2;
+const READS = [1, 2];
 export const DURATIONS = [20, 30, 45];
 
 /**
@@ -135,9 +141,19 @@ export function exportScenario(scn, country) {
     seed: scn.seed, objective: scn.objective, conflicts: scn.conflicts,
     challenges: scn.challenges || [], criteria: scn.criteria || [],
     wind: (scn.wind || []).map(w => ({ fl: w.fl, dir: w.dir, kt: w.kt })),
-    injects: scn.injects.map(i => ({ min: i.min, type: i.type, text: i.text, objective: GRADING[i.type].text }))
+    injects: scn.injects.map(i => ({ min: i.min, type: i.type, text: i.text, objective: GRADING[i.type].text })),
+    aiBrief: scn.aiBrief || null,
+    ...(scn.aiBriefPrevious && scn.aiBriefPrevious.length ? { aiBriefPrevious: scn.aiBriefPrevious } : {})
   };
 }
+
+/**
+ * The scenario as the brief sees it: its file without the AI narrative, so a decision on the narrative
+ * changes nothing. scenarioBasis: a hash of it (16 hex digits), kept with a narrative to tell when the
+ * scenario has changed since it was drafted.
+ */
+export function scenarioCore(file) { const { aiBrief, aiBriefPrevious, ...rest } = file; return rest; }
+export const scenarioBasis = file => sha256(JSON.stringify(scenarioCore(file))).slice(0, 16);
 
 /**
  * Check a scenario file before loading it. Pure: `countries` maps a country code to its
@@ -146,12 +162,16 @@ export function exportScenario(scn, country) {
  */
 export function validateScenarioFile(j, countries) {
   if (!j || typeof j !== 'object' || Array.isArray(j)) return { ok: false, errors: ['This is not a scenario file: expected a JSON object.'] };
-  if (j.schemaVersion !== SCHEMA_VERSION) {
+  if (!READS.includes(j.schemaVersion)) {
     return { ok: false, errors: [j.schemaVersion === undefined
       ? `This is not a scenario file: it has no schemaVersion. Files from this simulator have schemaVersion ${SCHEMA_VERSION}.`
-      : `Schema version ${JSON.stringify(j.schemaVersion)} is not supported. This simulator reads schemaVersion ${SCHEMA_VERSION}.`] };
+      : `Schema version ${JSON.stringify(j.schemaVersion)} is not supported. This simulator reads schemaVersion ${READS.join(' or ')}.`] };
   }
+  if (j.schemaVersion === 1) j = { ...j, schemaVersion: 2, aiBrief: null };
   const errors = [];
+  for (const e of validateAiDebrief(j.aiBrief === undefined ? null : j.aiBrief)) errors.push(e.replace(/^aiDebrief/, 'aiBrief'));
+  // the review's errors name it aiDebrief (src/ai-review-schema.js): here it is the brief's narrative
+  for (const e of validatePreviousDrafts(j.aiBriefPrevious)) errors.push(e.replace(/^aiDebriefPrevious/, 'aiBriefPrevious').replace(/: aiDebrief:? ?/, ': '));
   const C = countries[j.country];
   if (!C) errors.push(`Unknown country ${JSON.stringify(j.country)}. Available: ${Object.keys(countries).join(', ')}.`);
   else if (!C.sectors[j.sector]) errors.push(`Unknown sector ${JSON.stringify(j.sector)} for ${C.meta.name}. Available: ${Object.keys(C.sectors).join(', ')}.`);
@@ -179,7 +199,8 @@ export function validateScenarioFile(j, countries) {
       objective: String(j.objective || 'General radar handling.'), conflicts: j.conflicts,
       challenges: strs(j.challenges), criteria: strs(j.criteria),
       injects: j.injects.map(i => ({ min: i.min, type: i.type, text: String(i.text || INJECT_TEXT[i.type]).slice(0, 160) })).sort((a, b) => a.min - b.min),
-      wind, source: 'file'
+      wind, source: 'file',
+      aiBrief: j.aiBrief || null, ...(Array.isArray(j.aiBriefPrevious) && j.aiBriefPrevious.length ? { aiBriefPrevious: j.aiBriefPrevious } : {})
     }
   };
 }
