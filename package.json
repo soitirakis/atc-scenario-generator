@@ -23,7 +23,7 @@
     "eval:rescore": "node scripts/eval-rescore.mjs"
   },
   "devDependencies": {
-    "@anthropic-ai/sdk": "1.22.0",
+    "@anthropic-ai/sdk": "1.23.0",
     "@playwright/test": "^1.66.1",
     "@vitest/coverage-v8": "^5.1.2",
     "gifenc": "^1.0.3",
