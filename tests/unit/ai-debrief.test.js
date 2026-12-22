@@ -418,6 +418,11 @@ describe('PR B: the approved AI debrief in the PDF and the trainee window', () =
   it('the line: "AI draft: N items, X accepted as written, Y edited (Z edits), W deleted"; pending left out, said so', () => {
     expect(approvalLine(reviewed())).toBe('AI draft: 5 items, 2 accepted as written, 1 edited (2 edits), 1 deleted; 1 pending, left out');
     expect(approvalLine(decide(reviewed(), 'next_focus-1', 'accept'))).toBe('AI draft: 5 items, 3 accepted as written, 1 edited (2 edits), 1 deleted');
+    // an edit later undone still counts, as in the app's counter: observation 2 edited, undone, then accepted as written
+    let undone = decide(decide(decide(reviewed(), 'observation-2', 'edit', { text: 'Tried other words.' }), 'observation-2', 'undo'), 'observation-2', 'accept');
+    undone = decide(undone, 'next_focus-1', 'accept');
+    expect(approvalLine(undone)).toBe('AI draft: 5 items, 3 accepted as written, 1 edited (3 edits), 1 deleted');
+    expect(reviewLine(undone)).toBe('5 items: 3 accepted, 1 edited, 1 deleted, 0 pending · 3 edits on 2 items');
     const legacy = { ...draft(), items: draft().items.map(({ history, ...it }, k) => (k === 1 ? { ...it, text: 'x', status: 'edited', editedAt: 't' } : { ...it, status: 'accepted' })) };
     expect(approvalLine(legacy)).toBe('AI draft: 5 items, 4 accepted as written, 1 edited (1 edit counted; edit history not recorded), 0 deleted');
   });
