@@ -6,6 +6,8 @@ import { fmtT } from './geo.js';
 import { TYPES } from './sim.js';
 import { findingsOf, competencySummary, quantity, summaryWords, alertResponses, alertWords } from './findings.js';
 import { upgradeRecord } from './records.js';
+import { approvedOf } from './ai-review.js';
+import { MODELS } from './debrief-core.js';
 
 export const TRAINING_MARK = 'Training aid, not an official assessment';
 
@@ -152,7 +154,7 @@ export function buildDebriefPdf(rec, o = {}) {
   para('Counts from the findings and the inject grading only; no score.', 8, 'italic', MUTED);
 
   // the clearances the findings cite, and every STCA alert on our traffic (and any other one cited) with its response
-  const cited = new Set(findings.flatMap(f => f.refs)), responses = new Map(alertResponses(rv3).map(x => [x.alert.id, x.response]));
+  const cited = new Set(findings.flatMap(f => f.refs)), responses = new Map(alertResponses(rv3).map(x => [x.alert.id, x]));
   const cClr = rv3.clearances.filter(c => cited.has(c.id)), cAl = rv3.alerts.filter(a => a.ours || cited.has(a.id));
   if (cClr.length) {
     y += 2; para('Cited clearances', 10, 'bold');
@@ -160,7 +162,7 @@ export function buildDebriefPdf(rec, o = {}) {
   }
   if (cAl.length) {
     y += 2; para('STCA alerts on your traffic, with the response time', 10, 'bold');
-    for (const a of cAl) para(alertWords(a, responses.get(a.id) || null), 8.5, 'normal', INK, M + 2, CW - 2);
+    for (const a of cAl) { const x = responses.get(a.id); para(alertWords(a, x ? x.response : null, undefined, x ? x.from : a.t), 8.5, 'normal', INK, M + 2, CW - 2); }
   }
 
   heading('Debrief statistics');
@@ -195,6 +197,23 @@ export function buildDebriefPdf(rec, o = {}) {
     font(9, 'bold'); doc.text(pdfText(`${fmtT(s.t)}  ${s.label}`), M, y + 3.5);
     doc.addImage(s.image, 'JPEG', M, y + 5, w, ih);
     y += ih + 9;
+  }
+
+  // the AI debrief as the instructor approved it: accepted and edited items only, never a pending or deleted one
+  const ai = approvedOf(rec.aiDebrief);
+  if (ai) {
+    heading(ai.heading);
+    para(`${MODELS[ai.model] ? MODELS[ai.model].label : ai.model}, drafted ${fmtSaved(ai.date)}. The instructor reviewed each item: only the accepted and edited ones are printed, edited ones marked.`, 8.5, 'italic', MUTED);
+    y += 1;
+    para(ai.line + '.', 10, 'bold');
+    if (ai.pending) para(`${ai.pending} item${ai.pending === 1 ? ' was' : 's were'} still pending when this PDF was made, and ${ai.pending === 1 ? 'is' : 'are'} left out. Finish the review in the app to include ${ai.pending === 1 ? 'it' : 'them'}.`, 9.5, 'bold', WARN);
+    if (!ai.items.length) para('No item was approved.', 10, 'italic', MUTED);
+    for (const it of ai.items) {
+      room(16);
+      y += 2;
+      para(`${it.label}${it.competency ? ` · ${it.competency}` : ''}${it.edited ? ' · edited by instructor' : ''}`, 9.5, 'bold', it.edited ? WARN : INK);
+      para(it.text, 10);
+    }
   }
 
   heading('Instructor remarks');

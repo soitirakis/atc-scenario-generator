@@ -1,5 +1,5 @@
 {
- "schemaVersion": 3,
+ "schemaVersion": 4,
  "kind": "atc-session-record",
  "id": "2026-11-12T09:15:00.000Z-4127",
  "savedAt": "2026-11-12T09:15:00.000Z",
@@ -398,6 +398,13 @@
    "cs": "WZZ605",
    "text": "descend FL330",
    "result": "unable"
+  },
+  {
+   "id": "C13",
+   "t": 1195,
+   "cs": "KLM88",
+   "text": "turn heading 090",
+   "result": "ok"
   }
  ],
  "snapshots": [],
@@ -414,7 +421,8 @@
    "minNM": 0.08,
    "minFt": 300,
    "vminFt": 1000,
-   "ours": true
+   "ours": true,
+   "clearableAt": 60
   },
   {
    "id": "S2",
@@ -427,7 +435,8 @@
    "minNM": null,
    "minFt": null,
    "vminFt": 1000,
-   "ours": true
+   "ours": true,
+   "clearableAt": 300
   },
   {
    "id": "S3",
@@ -440,7 +449,8 @@
    "minNM": null,
    "minFt": null,
    "vminFt": 1000,
-   "ours": true
+   "ours": true,
+   "clearableAt": 500
   },
   {
    "id": "S4",
@@ -453,7 +463,8 @@
    "minNM": null,
    "minFt": null,
    "vminFt": 1000,
-   "ours": false
+   "ours": false,
+   "clearableAt": null
   },
   {
    "id": "S5",
@@ -466,7 +477,8 @@
    "minNM": null,
    "minFt": null,
    "vminFt": 1000,
-   "ours": true
+   "ours": true,
+   "clearableAt": 900
   },
   {
    "id": "S6",
@@ -479,7 +491,22 @@
    "minNM": null,
    "minFt": null,
    "vminFt": 1000,
-   "ours": true
+   "ours": true,
+   "clearableAt": 1060
+  },
+  {
+   "id": "S7",
+   "a": "KLM88",
+   "b": "TAP77",
+   "t": 1100,
+   "predAt": 1100,
+   "losAt": null,
+   "end": null,
+   "minNM": null,
+   "minFt": null,
+   "vminFt": 1000,
+   "ours": true,
+   "clearableAt": 1150
   }
  ]
 }

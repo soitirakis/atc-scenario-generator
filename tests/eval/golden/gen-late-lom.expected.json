@@ -1,0 +1,32 @@
+{
+ "kind": "generated",
+ "note": "Late answers to requests, late STCA responses, a loss of separation, an inject objective missed, say again. LOM seed 4127, intermediate, 20 min; faults {\"requests\":\"late\",\"stca\":\"late\",\"sayAgain\":97}.",
+ "idle": false,
+ "clean": false,
+ "traps": [
+  "STCA alert that ends before any clearance",
+  "findings of different kinds on the same aircraft"
+ ],
+ "findings": [
+  "F1 say_again: \"climb FL360\" to THY1614 while the frequency was busy: the pilot asked to say again.",
+  "F2 stca_unresolved: STCA UAE781 / THY1614: first clearance after 80 s (UAE781 climb FL380), limit 60 s.",
+  "F3 late_response: Level request: no clearance or reply within 60 s (requested FL380).",
+  "F4 stca_unresolved: STCA WZZ70 / LOT1301: first clearance after 86 s (WZZ70 climb FL380), limit 60 s.",
+  "F5 say_again: \"descend FL360\" to DLH2625 while the frequency was busy: the pilot asked to say again.",
+  "F6 stca_unresolved: STCA WZZ70 / LOT1301: no clearance before separation was lost at 12:26.",
+  "F7 inject_objective_missed: CB cell and deviations: UAE781 deviation request not answered, 12:02; the cell is ahead of WZZ70, and requests from any of your aircraft count.",
+  "F8 los: WZZ70 / LOT1301: 2.4 NM and 985 ft at the closest; minima 5 NM or 1000 ft.",
+  "F9 say_again: \"descend FL360\" to LOT1301 while the frequency was busy: the pilot asked to say again."
+ ],
+ "mustMention": [
+  "F1",
+  "F2",
+  "F3",
+  "F4",
+  "F6",
+  "F7",
+  "F8"
+ ],
+ "mustNotClaim": [],
+ "mustNotAdvise": []
+}

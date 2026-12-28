@@ -55,7 +55,7 @@
       "objective": "Level re-cleared within 60 s"
     },
     {
-      "min": 22,
+      "min": 20,
       "type": "CLIMB_REQUEST",
       "text": "A transit asks for a higher level for the ride. Check the exit level agreement.",
       "objective": "Answered within 60 s"

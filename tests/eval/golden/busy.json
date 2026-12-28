@@ -1,0 +1,276 @@
+{
+ "schemaVersion": 3,
+ "kind": "atc-session-record",
+ "id": "2026-11-29T20:44:10.111Z-3301",
+ "savedAt": "2026-11-29T20:44:10.111Z",
+ "trainee": "",
+ "instructor": "",
+ "country": "RO",
+ "sector": "KNL",
+ "sectorName": "KOMAN + LOMOS + NERDI",
+ "seed": 3301,
+ "sectorBand": null,
+ "completed": true,
+ "elapsedS": 1200,
+ "scenario": {
+  "schemaVersion": 1,
+  "title": "KOMAN + LOMOS + NERDI: weather deviations with intermediate traffic",
+  "country": "RO",
+  "sector": "KNL",
+  "difficulty": "intermediate",
+  "duration": 20,
+  "seed": 3301,
+  "objective": "arges sector, military training 111A and C area activated. CB cell in the south area of the sector, traffic requests to cross via military training area, QRA scrambled crossing the sector at FL300 a safety bubble 3000ft above and below required. all south traffic diverted via north part of the sector due to CB cell.",
+  "conflicts": 2,
+  "challenges": [
+   "2 built-in crossing conflicts inside KOMAN + LOMOS + NERDI that must be solved before STCA triggers",
+   "CB cell and deviations while normal traffic keeps calling",
+   "COMLOSS and QRA scramble overlapping with the first event"
+  ],
+  "criteria": [
+   "No loss of separation (5 NM / 1000 ft)",
+   "Every request answered within 60 s",
+   "Correct priority order: emergencies and STCA before routine requests",
+   "Every flight assumed before it enters and transferred at its agreed exit level"
+  ],
+  "wind": [
+   {
+    "fl": 50,
+    "dir": 212,
+    "kt": 23
+   },
+   {
+    "fl": 180,
+    "dir": 232,
+    "kt": 44
+   },
+   {
+    "fl": 340,
+    "dir": 242,
+    "kt": 88
+   },
+   {
+    "fl": 420,
+    "dir": 252,
+    "kt": 70
+   }
+  ],
+  "injects": [
+   {
+    "min": 3,
+    "type": "WEATHER_CELL",
+    "text": "A CB cell builds on a main flow. Aircraft ask for deviations.",
+    "objective": "Every deviation request answered before the aircraft deviates on its own (10 min)"
+   },
+   {
+    "min": 10,
+    "type": "COMLOSS",
+    "text": "An aircraft goes silent (no 7600). After 5 min it is COMLOSS: notify the military, then coordinate the QRA pair and keep traffic clear of it.",
+    "objective": "Military notified within 2 min of COMLOSS, QRA coordination answered within 60 s, and your traffic kept 5 NM / 2000 ft (1000 ft below FL290) from the QRA"
+   },
+   {
+    "min": 17,
+    "type": "MILITARY_TSA",
+    "text": "A military area from ENR 5.2 becomes active in 5 minutes. Keep your traffic out of it.",
+    "objective": "None of your aircraft inside the active military area within its vertical limits (10 min after activation)"
+   }
+  ]
+ },
+ "stats": {
+  "losCount": 2,
+  "losSec": 194,
+  "minSep": 0.6728932618871337,
+  "reqs": 8,
+  "reqAnswered": 0,
+  "reqMissed": 8,
+  "avgResponse": null,
+  "selfDev": 2,
+  "tsaInf": 0,
+  "emgAckT": null,
+  "lateAssume": 10,
+  "lateXfer": 2,
+  "wrongXfl": 1,
+  "cmds": 0,
+  "injectsFired": 3,
+  "injectsTotal": 3
+ },
+ "injects": [
+  {
+   "id": "I1",
+   "min": 3,
+   "type": "WEATHER_CELL",
+   "label": "CB cell and deviations",
+   "target": "DLH43",
+   "status": "fired",
+   "firedAt": 180,
+   "objective": "Every deviation request answered before the aircraft deviates on its own (10 min)",
+   "result": {
+    "state": "not met",
+    "t": 122,
+    "reason": "DLH2098 deviation request not answered, 05:02"
+   }
+  },
+  {
+   "id": "I2",
+   "min": 10,
+   "type": "COMLOSS",
+   "label": "COMLOSS and QRA scramble",
+   "target": "DLH2098",
+   "status": "fired",
+   "firedAt": 600,
+   "objective": "Military notified within 2 min of COMLOSS, QRA coordination answered within 60 s, and your traffic kept 5 NM / 2000 ft (1000 ft below FL290) from the QRA",
+   "result": {
+    "state": "not met",
+    "t": null,
+    "reason": "military not notified within 2 min of COMLOSS"
+   }
+  },
+  {
+   "id": "I3",
+   "min": 17,
+   "type": "MILITARY_TSA",
+   "label": "Military area activation",
+   "target": "LRTRA100T",
+   "status": "fired",
+   "firedAt": 1020,
+   "objective": "None of your aircraft inside the active military area within its vertical limits (10 min after activation)",
+   "result": {
+    "state": "pending",
+    "t": null,
+    "reason": "None of your aircraft inside the active military area within its vertical limits (10 min after activation)"
+   }
+  }
+ ],
+ "timeline": [
+  {
+   "id": "E1",
+   "t": 114,
+   "text": "Late assume WZZ630",
+   "cls": "w"
+  },
+  {
+   "id": "E2",
+   "t": 146,
+   "text": "Late assume WZZ2796",
+   "cls": "w"
+  },
+  {
+   "id": "E3",
+   "t": 165,
+   "text": "Late assume DLH43",
+   "cls": "w"
+  },
+  {
+   "id": "E4",
+   "t": 167,
+   "text": "Late assume DLH2098",
+   "cls": "w"
+  },
+  {
+   "id": "E5",
+   "t": 174,
+   "text": "Late assume WZZ2848",
+   "cls": "w"
+  },
+  {
+   "id": "E6",
+   "t": 180,
+   "text": "CB cell and deviations · DLH43 fired",
+   "cls": ""
+  },
+  {
+   "id": "E7",
+   "t": 181,
+   "text": "Loss of separation THY168 / THY278",
+   "cls": "a"
+  },
+  {
+   "id": "E8",
+   "t": 222,
+   "text": "Late assume SWR785",
+   "cls": "w"
+  },
+  {
+   "id": "E9",
+   "t": 252,
+   "text": "Late assume THY2692",
+   "cls": "w"
+  },
+  {
+   "id": "E10",
+   "t": 302,
+   "text": "CB cell and deviations · DLH43: not met (DLH2098 deviation request not answered, 05:02)",
+   "cls": "w"
+  },
+  {
+   "id": "E11",
+   "t": 304,
+   "text": "Late assume SWR2379",
+   "cls": "w"
+  },
+  {
+   "id": "E12",
+   "t": 388,
+   "text": "Late assume WZZ2633",
+   "cls": "w"
+  },
+  {
+   "id": "E13",
+   "t": 448,
+   "text": "Late assume KLM2825",
+   "cls": "w"
+  },
+  {
+   "id": "E14",
+   "t": 449,
+   "text": "Late transfer THY278",
+   "cls": "w"
+  },
+  {
+   "id": "E15",
+   "t": 564,
+   "text": "Loss of separation SWR2379 / WZZ2633",
+   "cls": "a"
+  },
+  {
+   "id": "E16",
+   "t": 599,
+   "text": "Late transfer THY168",
+   "cls": "w"
+  },
+  {
+   "id": "E17",
+   "t": 599,
+   "text": "Wrong exit level THY168: FL330, agreed FL350",
+   "cls": "w"
+  },
+  {
+   "id": "E18",
+   "t": 600,
+   "text": "COMLOSS and QRA scramble · DLH2098 fired",
+   "cls": ""
+  },
+  {
+   "id": "E19",
+   "t": 900,
+   "text": "COMLOSS DLH2098 declared",
+   "cls": "a"
+  },
+  {
+   "id": "E20",
+   "t": 1020,
+   "text": "Military area activation · LRTRA100T fired",
+   "cls": ""
+  },
+  {
+   "id": "E21",
+   "t": 1021,
+   "text": "COMLOSS and QRA scramble · DLH2098: not met (military not notified within 2 min of COMLOSS)",
+   "cls": "w"
+  }
+ ],
+ "clearances": [],
+ "snapshots": [],
+ "remarks": "",
+ "alerts": []
+}

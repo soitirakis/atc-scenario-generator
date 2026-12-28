@@ -46,7 +46,7 @@
       "min": 4,
       "type": "WEATHER_CELL",
       "text": "A CB builds ahead of the eastbound flow. Expect deviation requests left and right.",
-      "objective": "Every deviation request answered before the aircraft deviates on its own (10 min)"
+      "objective": "Every deviation request from your aircraft near the cell answered before the aircraft deviates on its own (10 min); the cell is placed ahead of one flight, but any of them may ask"
     },
     {
       "min": 10,
@@ -64,7 +64,7 @@
       "min": 22,
       "type": "WEATHER_CELL",
       "text": "A second cell grows on the other flow. Re-plan around both.",
-      "objective": "Every deviation request answered before the aircraft deviates on its own (10 min)"
+      "objective": "Every deviation request from your aircraft near the cell answered before the aircraft deviates on its own (10 min); the cell is placed ahead of one flight, but any of them may ask"
     }
   ]
 }

@@ -1,0 +1,456 @@
+{
+ "schemaVersion": 3,
+ "kind": "atc-session-record",
+ "id": "2026-12-18T20:00:01.858Z-4127",
+ "savedAt": "2026-12-18T20:00:01.858Z",
+ "trainee": "1",
+ "instructor": "",
+ "country": "RO",
+ "sector": "ARG",
+ "sectorName": "ARGES",
+ "seed": 4127,
+ "sectorBand": null,
+ "completed": true,
+ "elapsedS": 1200,
+ "scenario": {
+  "schemaVersion": 1,
+  "title": "ARGES: weather deviations with intermediate traffic",
+  "country": "RO",
+  "sector": "ARG",
+  "difficulty": "intermediate",
+  "duration": 20,
+  "seed": 4127,
+  "objective": "Trainee loses the picture when a level bust and weather deviations happen close together in a busy sector.",
+  "conflicts": 2,
+  "challenges": [
+   "2 built-in crossing conflicts inside ARGES that must be solved before STCA triggers",
+   "CB cell and deviations while normal traffic keeps calling",
+   "Level bust overlapping with the first event"
+  ],
+  "criteria": [
+   "No loss of separation (5 NM / 1000 ft)",
+   "Every request answered within 60 s",
+   "Correct priority order: emergencies and STCA before routine requests",
+   "Every flight assumed before it enters and transferred at its agreed exit level"
+  ],
+  "wind": [
+   {
+    "fl": 50,
+    "dir": 211,
+    "kt": 17
+   },
+   {
+    "fl": 180,
+    "dir": 231,
+    "kt": 48
+   },
+   {
+    "fl": 340,
+    "dir": 241,
+    "kt": 95
+   },
+   {
+    "fl": 420,
+    "dir": 251,
+    "kt": 76
+   }
+  ],
+  "injects": [
+   {
+    "min": 3,
+    "type": "WEATHER_CELL",
+    "text": "A CB cell builds on a main flow. Aircraft ask for deviations.",
+    "objective": "Every deviation request answered before the aircraft deviates on its own (10 min)"
+   },
+   {
+    "min": 10,
+    "type": "LEVEL_BUST",
+    "text": "An aircraft passes its cleared level. Mode S selected level disagrees with the clearance.",
+    "objective": "Level re-cleared within 60 s"
+   },
+   {
+    "min": 17,
+    "type": "CLIMB_REQUEST",
+    "text": "An aircraft in sector requests a higher cruising level.",
+    "objective": "Answered within 60 s"
+   }
+  ]
+ },
+ "stats": {
+  "losCount": 0,
+  "losSec": 0,
+  "minSep": null,
+  "reqs": 4,
+  "reqAnswered": 2,
+  "reqMissed": 2,
+  "avgResponse": 52,
+  "selfDev": 0,
+  "tsaInf": 0,
+  "emgAckT": null,
+  "lateAssume": 0,
+  "lateXfer": 1,
+  "wrongXfl": 3,
+  "cmds": 23,
+  "injectsFired": 3,
+  "injectsTotal": 3
+ },
+ "injects": [
+  {
+   "id": "I1",
+   "min": 3,
+   "type": "WEATHER_CELL",
+   "label": "CB cell and deviations",
+   "target": "THY2605",
+   "status": "fired",
+   "firedAt": 180,
+   "objective": "Every deviation request answered before the aircraft deviates on its own (10 min)",
+   "result": {
+    "state": "met",
+    "t": 9,
+    "reason": "1 deviation request answered, slowest 9 s"
+   }
+  },
+  {
+   "id": "I2",
+   "min": 10,
+   "type": "LEVEL_BUST",
+   "label": "Level bust",
+   "target": "ROT344",
+   "status": "fired",
+   "firedAt": 600,
+   "objective": "Level re-cleared within 60 s",
+   "result": {
+    "state": "not met",
+    "t": null,
+    "reason": "not re-cleared within 60 s"
+   }
+  },
+  {
+   "id": "I3",
+   "min": 17,
+   "type": "CLIMB_REQUEST",
+   "label": "Level request",
+   "target": "THY2536",
+   "status": "fired",
+   "firedAt": 1020,
+   "objective": "Answered within 60 s",
+   "result": {
+    "state": "not met",
+    "t": null,
+    "reason": "not answered within 60 s"
+   }
+  }
+ ],
+ "timeline": [
+  {
+   "id": "E1",
+   "t": 84,
+   "text": "Wrong exit level THY2605: FL340, agreed FL110",
+   "cls": "w"
+  },
+  {
+   "id": "E2",
+   "t": 180,
+   "text": "CB cell and deviations · THY2605 fired",
+   "cls": ""
+  },
+  {
+   "id": "E3",
+   "t": 493,
+   "text": "Late transfer WZZ206",
+   "cls": "w"
+  },
+  {
+   "id": "E4",
+   "t": 586,
+   "text": "Wrong exit level ROT344: FL370, agreed FL360",
+   "cls": "w"
+  },
+  {
+   "id": "E5",
+   "t": 600,
+   "text": "Level bust · ROT344 fired",
+   "cls": ""
+  },
+  {
+   "id": "E6",
+   "t": 640,
+   "text": "Wrong exit level UAE1839: FL370, agreed FL360",
+   "cls": "w"
+  },
+  {
+   "id": "E7",
+   "t": 661,
+   "text": "Level bust · ROT344: not met (not re-cleared within 60 s)",
+   "cls": "w"
+  },
+  {
+   "id": "E8",
+   "t": 780,
+   "text": "CB cell and deviations · THY2605: met (1 deviation request answered, slowest 9 s)",
+   "cls": "ok"
+  },
+  {
+   "id": "E9",
+   "t": 1020,
+   "text": "Level request · THY2536 fired",
+   "cls": ""
+  },
+  {
+   "id": "E10",
+   "t": 1081,
+   "text": "Level request · THY2536: not met (not answered within 60 s)",
+   "cls": "w"
+  }
+ ],
+ "clearances": [
+  {
+   "id": "C1",
+   "t": 46,
+   "cs": "THY2536",
+   "text": "assume",
+   "result": "ok"
+  },
+  {
+   "id": "C2",
+   "t": 47,
+   "cs": "WZZ605",
+   "text": "assume",
+   "result": "ok"
+  },
+  {
+   "id": "C3",
+   "t": 50,
+   "cs": "WZZ777",
+   "text": "assume",
+   "result": "ok"
+  },
+  {
+   "id": "C4",
+   "t": 51,
+   "cs": "THY2799",
+   "text": "assume",
+   "result": "ok"
+  },
+  {
+   "id": "C5",
+   "t": 52,
+   "cs": "WZZ206",
+   "text": "assume",
+   "result": "ok"
+  },
+  {
+   "id": "C6",
+   "t": 66,
+   "cs": "ROT344",
+   "text": "climb FL370",
+   "result": "ok"
+  },
+  {
+   "id": "C7",
+   "t": 72,
+   "cs": "UAE1839",
+   "text": "descend FL350",
+   "result": "ok"
+  },
+  {
+   "id": "C8",
+   "t": 81,
+   "cs": "WZZ777",
+   "text": "descend FL330",
+   "result": "blocked"
+  },
+  {
+   "id": "C9",
+   "t": 84,
+   "cs": "THY2605",
+   "text": "transfer at FL340",
+   "result": "ok"
+  },
+  {
+   "id": "C10",
+   "t": 96,
+   "cs": "WZZ206",
+   "text": "descend FL110",
+   "result": "ok"
+  },
+  {
+   "id": "C11",
+   "t": 106,
+   "cs": "THY1146",
+   "text": "climb FL350",
+   "result": "ok"
+  },
+  {
+   "id": "C12",
+   "t": 113,
+   "cs": "THY2799",
+   "text": "descend FL360",
+   "result": "blocked"
+  },
+  {
+   "id": "C13",
+   "t": 118,
+   "cs": "THY2799",
+   "text": "descend FL360",
+   "result": "ok"
+  },
+  {
+   "id": "C14",
+   "t": 126,
+   "cs": "PGT112",
+   "text": "assume",
+   "result": "ok"
+  },
+  {
+   "id": "C15",
+   "t": 131,
+   "cs": "RYR2145",
+   "text": "transfer at FL370",
+   "result": "ok"
+  },
+  {
+   "id": "C16",
+   "t": 138,
+   "cs": "WZZ605",
+   "text": "climb FL360",
+   "result": "ok"
+  },
+  {
+   "id": "C17",
+   "t": 146,
+   "cs": "WZZ777",
+   "text": "descend FL330",
+   "result": "blocked"
+  },
+  {
+   "id": "C18",
+   "t": 156,
+   "cs": "WZZ777",
+   "text": "descend FL330",
+   "result": "ok"
+  },
+  {
+   "id": "C19",
+   "t": 171,
+   "cs": "PGT112",
+   "text": "climb FL350",
+   "result": "ok"
+  },
+  {
+   "id": "C20",
+   "t": 190,
+   "cs": "ROT344",
+   "text": "approved: requests 25° right for weather",
+   "result": "ok"
+  },
+  {
+   "id": "C21",
+   "t": 222,
+   "cs": "WZZ1118",
+   "text": "assume",
+   "result": "ok"
+  },
+  {
+   "id": "C22",
+   "t": 227,
+   "cs": "WZZ1118",
+   "text": "descend FL350",
+   "result": "ok"
+  },
+  {
+   "id": "C23",
+   "t": 285,
+   "cs": "THY1146",
+   "text": "transfer at FL350",
+   "result": "ok"
+  },
+  {
+   "id": "C24",
+   "t": 491,
+   "cs": "WZZ605",
+   "text": "climb FL370",
+   "result": "ok"
+  },
+  {
+   "id": "C25",
+   "t": 542,
+   "cs": "UAE1839",
+   "text": "climb FL360",
+   "result": "ok"
+  },
+  {
+   "id": "C26",
+   "t": 567,
+   "cs": "UAE1839",
+   "text": "climb FL370",
+   "result": "ok"
+  },
+  {
+   "id": "C27",
+   "t": 579,
+   "cs": "WZZ777",
+   "text": "transfer at FL330",
+   "result": "ok"
+  },
+  {
+   "id": "C28",
+   "t": 586,
+   "cs": "ROT344",
+   "text": "transfer at FL370",
+   "result": "ok"
+  },
+  {
+   "id": "C29",
+   "t": 624,
+   "cs": "WZZ605",
+   "text": "descend FL360",
+   "result": "ok"
+  },
+  {
+   "id": "C30",
+   "t": 640,
+   "cs": "UAE1839",
+   "text": "transfer at FL370",
+   "result": "ok"
+  },
+  {
+   "id": "C31",
+   "t": 752,
+   "cs": "PGT112",
+   "text": "transfer at FL350",
+   "result": "ok"
+  },
+  {
+   "id": "C32",
+   "t": 984,
+   "cs": "THY2799",
+   "text": "transfer at FL360",
+   "result": "ok"
+  },
+  {
+   "id": "C33",
+   "t": 998,
+   "cs": "THY2536",
+   "text": "transfer at FL350",
+   "result": "ok"
+  }
+ ],
+ "alerts": [
+  {
+   "id": "S1",
+   "a": "ROT344",
+   "b": "UAE1839",
+   "t": 1,
+   "predAt": 1,
+   "losAt": null,
+   "end": 73,
+   "minNM": null,
+   "minFt": null,
+   "vminFt": 1000,
+   "ours": true
+  }
+ ],
+ "snapshots": [],
+ "remarks": ""
+}

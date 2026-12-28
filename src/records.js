@@ -1,22 +1,41 @@
 // Session records: what a finished session leaves for the history and the debrief. DOM-free like
 // sim.js: built from a Sim, checked by validateRecord, stored by src/store.js, rendered by main.js.
 import { exportScenario, validateScenarioFile } from './scenario.js';
-import { TYPES } from './sim.js';
+import { TYPES, START_ASSUME } from './sim.js';
 import { bandText } from './country.js';
 import { fmtT } from './geo.js';
+import { validateAiDebrief, validatePreviousDrafts, upgradeReview } from './ai-review-schema.js';
 
 // Version 2 adds sectorBand, snapshots and remarks. Version 3 adds an id to every timeline event
 // (E1, E2, ...), clearance (C1, ...) and inject (I1, ...), and the STCA alert log (alerts, S1, ...),
-// so findings (src/findings.js) can point at what they rest on. Older records still import and open:
-// upgradeRecord fills those in (ids by position, no alerts: they were not recorded).
-export const SCHEMA_VERSION = 3;
+// so findings (src/findings.js) can point at what they rest on. Version 4 adds clearableAt to each
+// alert: from when the trainee could clear either aircraft (the STCA response time counts from then).
+// Older records still import and open: upgradeRecord fills those in (ids by position, no alerts: they
+// were not recorded; clearableAt null: not recorded, so the response counts from the alert's start).
+// Version 5 logs the traffic in the sector when the session starts, assumed then: a clearance entry
+// "assumed at start" at 00:00 with by: 'system' (not a controller action), and startControl 'logged'.
+// Older records get startControl 'not logged': which aircraft were assumed at the start is not known,
+// only inferred (debrief-tools.js, controlOf).
+// Version 6 adds aiDebrief: the AI debrief drafted in the app and the instructor's review of it
+// (src/ai-review.js; null until one is drafted). Never the API key: only the fields validateAiDebrief
+// knows are allowed. Older records get aiDebrief null. aiDebriefPrevious, when there, keeps the earlier
+// drafts and failed attempts when the instructor drafts again: nothing is overwritten.
+export const SCHEMA_VERSION = 6;
+/** Whether a clearance entry is a controller action, not a system entry (START_ASSUME). */
+export const byTrainee = c => c.by !== 'system';
 export const KIND = 'atc-session-record';
 export const BUNDLE_KIND = 'atc-session-records';
 export const NAME_MAX = 60;
 export const REMARKS_MAX = 4000;
-/** Radar snapshots kept per session: one at each inject and each loss of separation, the first ones only. */
+/**
+ * Radar snapshots kept per session: one at each inject, each loss of separation and (version 6) each
+ * STCA alert on the trainee's traffic when it starts, the first ones only; at most SNAPSHOT_STCA of them
+ * STCA, so the alerts of a busy session do not crowd out the others. A version 6 snapshot may hold
+ * marks: where each aircraft was in the picture ({ cs, x, y } in its pixels), to mark one when enlarged.
+ */
 export const SNAPSHOT_MAX = 24;
-export const SNAPSHOT_KINDS = ['inject', 'los'];
+export const SNAPSHOT_STCA = 8;
+export const SNAPSHOT_KINDS = ['inject', 'los', 'stca'];
 /** Debrief statistics kept in a record (the ones the debrief shows). null where nothing was measured. */
 export const STAT_KEYS = ['losCount', 'losSec', 'minSep', 'reqs', 'reqAnswered', 'reqMissed', 'avgResponse', 'selfDev', 'tsaInf', 'emgAckT', 'lateAssume', 'lateXfer', 'wrongXfl', 'cmds', 'injectsFired', 'injectsTotal'];
 const NULLABLE = new Set(['minSep', 'avgResponse', 'emgAckT']);
@@ -33,7 +52,7 @@ const name = s => String(s || '').trim().replace(/\s+/g, ' ').slice(0, NAME_MAX)
  * The record of a session, from the Sim that ran it.
  * @param sim  a Sim with a loaded scenario (usually ended)
  * @param o    { country, trainee, instructor, savedAt (ISO, default now), id (default from savedAt and seed),
- *               snapshots ([{ t, kind, label, image (JPEG data URL), w, h }]), remarks }
+ *               snapshots ([{ t, kind, label, image (JPEG data URL), w, h, marks }]), remarks }
  */
 export function buildRecord(sim, o) {
   const scn = sim.scenario, d = sim.debrief(), savedAt = o.savedAt || new Date().toISOString();
@@ -49,26 +68,39 @@ export function buildRecord(sim, o) {
     stats: Object.fromEntries(STAT_KEYS.map(k => [k, d[k] ?? null])),
     injects: withIds(injects, ID_PREFIX.injects),
     timeline: withIds(d.timeline.map(e => ({ t: e.t, text: e.text, cls: e.cls || '' })), ID_PREFIX.timeline),
-    clearances: withIds(sim.clearances.map(c => ({ t: c.t, cs: c.cs, text: c.text, result: c.result })), ID_PREFIX.clearances),
+    clearances: withIds(sim.clearances.map(c => ({ t: c.t, cs: c.cs, text: c.text, result: c.result, ...(c.by ? { by: c.by } : {}) })), ID_PREFIX.clearances),
+    startControl: 'logged',
+    aiDebrief: null,
     // an alert still open when the session ends gets end null
-    alerts: withIds(sim.alerts.map(a => ({ a: a.a, b: a.b, t: a.t, predAt: a.predAt, losAt: a.losAt, end: a.end, minNM: r2(a.minNM), minFt: a.minFt === null ? null : Math.round(a.minFt), vminFt: a.vminFt, ours: a.ours })), ID_PREFIX.alerts),
-    snapshots: (o.snapshots || []).slice(0, SNAPSHOT_MAX).map(s => ({ t: s.t, kind: s.kind, label: s.label, image: s.image, w: s.w, h: s.h })),
+    alerts: withIds(sim.alerts.map(a => ({ a: a.a, b: a.b, t: a.t, predAt: a.predAt, losAt: a.losAt, end: a.end, minNM: r2(a.minNM), minFt: a.minFt === null ? null : Math.round(a.minFt), vminFt: a.vminFt, ours: a.ours, clearableAt: a.clearableAt })), ID_PREFIX.alerts),
+    snapshots: (o.snapshots || []).slice(0, SNAPSHOT_MAX).map(s => ({ t: s.t, kind: s.kind, label: s.label, image: s.image, w: s.w, h: s.h, ...(s.marks ? { marks: s.marks.map(m => ({ cs: m.cs, x: m.x, y: m.y })) } : {}) })),
     remarks: String(o.remarks || '').slice(0, REMARKS_MAX)
   };
 }
 
 /**
  * An older record as the current version. Version 1 gets no layer band, no snapshots and no remarks;
- * version 2 gets ids by position and an empty alert log (STCA alerts were not recorded). Others are
- * returned as they are.
+ * version 2 gets ids by position and an empty alert log (STCA alerts were not recorded); version 3 gets
+ * clearableAt null on each alert (not recorded); version 4 gets startControl 'not logged' (the assumes at
+ * the start were not in the clearance log; no entry is invented for them). An upgraded record keeps the
+ * version it was saved as in savedVersion. Others are returned as they are.
  */
 export function upgradeRecord(j) {
   if (!j || j.kind !== KIND) return j;
+  // the version it was saved as stays with it (savedVersion), even once stored upgraded: it says which
+  // engine graded it (src/regrade.js)
+  if (isNum(j.schemaVersion) && j.schemaVersion < SCHEMA_VERSION && j.savedVersion === undefined) j = { ...j, savedVersion: j.schemaVersion };
   if (j.schemaVersion === 1) j = { ...j, schemaVersion: 2, sectorBand: null, snapshots: [], remarks: '' };
   if (j.schemaVersion === 2) {
     const ids = (list, p) => (Array.isArray(list) ? withIds(list, p) : list);
     j = { ...j, schemaVersion: 3, timeline: ids(j.timeline, ID_PREFIX.timeline), clearances: ids(j.clearances, ID_PREFIX.clearances), injects: ids(j.injects, ID_PREFIX.injects), alerts: [] };
   }
+  if (j.schemaVersion === 3) j = { ...j, schemaVersion: 4, alerts: Array.isArray(j.alerts) ? j.alerts.map(a => ({ ...a, clearableAt: null })) : j.alerts };
+  if (j.schemaVersion === 4) j = { ...j, schemaVersion: 5, startControl: 'not logged' };
+  if (j.schemaVersion === 5) j = { ...j, schemaVersion: 6, aiDebrief: null };
+  // a draft made before the edit history (upgradeReview)
+  if (j.aiDebrief) { const a = upgradeReview(j.aiDebrief); if (a !== j.aiDebrief) j = { ...j, aiDebrief: a }; }
+  if (Array.isArray(j.aiDebriefPrevious) && j.aiDebriefPrevious.some(x => upgradeReview(x) !== x)) j = { ...j, aiDebriefPrevious: j.aiDebriefPrevious.map(upgradeReview) };
   return j;
 }
 
@@ -108,7 +140,7 @@ export const debriefOf = r => ({ ...r.stats, injects: r.injects, timeline: r.tim
 /** Several records in one file (Export all). */
 export const bundle = records => ({ schemaVersion: SCHEMA_VERSION, kind: BUNDLE_KIND, records });
 /** Bundle versions Import reads: its records are checked one by one, and upgraded. */
-const BUNDLE_VERSIONS = [2, 3];
+const BUNDLE_VERSIONS = [2, 3, 4, 5, 6];
 
 const isNum = v => typeof v === 'number' && Number.isFinite(v);
 const isStr = v => typeof v === 'string';
@@ -150,8 +182,17 @@ export function validateRecord(j, countries) {
   });
   if (!Array.isArray(j.timeline) || j.timeline.some(e => !e || !isNum(e.t) || !isStr(e.text) || !isStr(e.cls))) errors.push('timeline must be a list of { id, t, text, cls }.');
   if (!Array.isArray(j.clearances) || j.clearances.some(c => !c || !isNum(c.t) || !isStr(c.cs) || !isStr(c.text) || !CLEARANCE_RESULTS.includes(c.result))) errors.push(`clearances must be a list of { id, t, cs, text, result: ${CLEARANCE_RESULTS.join(' | ')} }.`);
+  else j.clearances.forEach((c, k) => {
+    if (c.by !== undefined && !(c.by === 'system' && c.text === START_ASSUME && c.result === 'ok')) errors.push(`clearances ${k + 1}: by is only 'system', for "${START_ASSUME}" (ok).`);
+    if (c.by === undefined && c.text === START_ASSUME) errors.push(`clearances ${k + 1}: "${START_ASSUME}" is a system entry (by: 'system').`);
+  });
+  if (!['logged', 'not logged'].includes(j.startControl)) errors.push("startControl must be 'logged' or 'not logged'.");
+  if (j.aiDebrief === undefined) errors.push('aiDebrief must be null or the AI debrief review.');
+  else errors.push(...validateAiDebrief(j.aiDebrief));
+  errors.push(...validatePreviousDrafts(j.aiDebriefPrevious));
+  if (j.savedVersion !== undefined && !(Number.isInteger(j.savedVersion) && j.savedVersion >= 1 && j.savedVersion < SCHEMA_VERSION)) errors.push(`savedVersion, when there, must be the version the record was saved as, 1 to ${SCHEMA_VERSION - 1}.`);
   const num = v => v === null || isNum(v);
-  if (!Array.isArray(j.alerts) || j.alerts.some(a => !a || !isStr(a.a) || !isStr(a.b) || !isNum(a.t) || ![a.predAt, a.losAt, a.end, a.minNM, a.minFt].every(num) || !isNum(a.vminFt) || typeof a.ours !== 'boolean')) errors.push('alerts must be a list of { id, a, b, t, predAt, losAt, end, minNM, minFt, vminFt, ours }.');
+  if (!Array.isArray(j.alerts) || j.alerts.some(a => !a || !isStr(a.a) || !isStr(a.b) || !isNum(a.t) || ![a.predAt, a.losAt, a.end, a.minNM, a.minFt, a.clearableAt].every(num) || !isNum(a.vminFt) || typeof a.ours !== 'boolean')) errors.push('alerts must be a list of { id, a, b, t, predAt, losAt, end, minNM, minFt, vminFt, ours, clearableAt }.');
   // every id: its list's prefix and a number, used once in the record
   const used = new Set();
   for (const [list, p] of Object.entries(ID_PREFIX)) if (Array.isArray(j[list])) j[list].forEach((x, k) => {
@@ -166,7 +207,9 @@ export function validateRecord(j, countries) {
   else j.snapshots.forEach((s, k) => {
     if (!s || !isNum(s.t) || !SNAPSHOT_KINDS.includes(s.kind) || !isStr(s.label) || !isNum(s.w) || !isNum(s.h) || s.w <= 0 || s.h <= 0 || !isStr(s.image) || !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(s.image))
       errors.push(`Snapshot ${k + 1} must be { t, kind: ${SNAPSHOT_KINDS.join(' | ')}, label, image: a JPEG data URL, w, h }.`);
+    else if (s.marks !== undefined && (!Array.isArray(s.marks) || !s.marks.every(m => m && isStr(m.cs) && isNum(m.x) && isNum(m.y) && Object.keys(m).length === 3))) errors.push(`Snapshot ${k + 1}: marks must be a list of { cs, x, y }.`);
   });
+  if (Array.isArray(j.snapshots) && j.snapshots.filter(s => s && s.kind === 'stca').length > SNAPSHOT_STCA) errors.push(`At most ${SNAPSHOT_STCA} snapshots are STCA alerts.`);
   return errors.length ? { ok: false, errors } : { ok: true, record: j };
 }
 

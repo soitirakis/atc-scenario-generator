@@ -1,0 +1,2729 @@
+{
+ "date": "2026-12-20T20:03:24.858Z",
+ "model": "claude-sonnet-5-5",
+ "effort": "medium",
+ "maxUsd": 3,
+ "code": "6248131",
+ "repeat": 1,
+ "stoppedByCap": false,
+ "reps": [
+  {
+   "records": [
+    {
+     "name": "busy",
+     "kind": "real",
+     "traps": [],
+     "requests": 0,
+     "answers": 0,
+     "retries": 0,
+     "shortens": 0,
+     "usage": {
+      "input": 0,
+      "cacheWrite": 0,
+      "cacheRead": 0,
+      "output": 0
+     },
+     "cost": 0,
+     "rejections": [],
+     "byRule": {},
+     "numbers": [],
+     "status": "idle, stopped before any request",
+     "idleOk": true,
+     "recall": null,
+     "invented": [],
+     "context": [],
+     "control": [],
+     "advice": [],
+     "traits": [],
+     "clean": null
+    },
+    {
+     "name": "busy2",
+     "kind": "real",
+     "traps": [
+      "level bust on a just-transferred aircraft",
+      "request answered by a matching clearance",
+      "STCA alert that ends before any clearance",
+      "findings of different kinds on the same aircraft"
+     ],
+     "requests": 3,
+     "answers": 1,
+     "retries": 0,
+     "shortens": 0,
+     "usage": {
+      "input": 8,
+      "cacheWrite": 8980,
+      "cacheRead": 11176,
+      "output": 2481
+     },
+     "cost": 0.0495,
+     "rejections": [],
+     "byRule": {},
+     "numbers": [],
+     "status": "accepted",
+     "recall": {
+      "expected": 11,
+      "mentioned": 11,
+      "missing": []
+     },
+     "invented": [
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "Observation 1",
+       "detail": "WZZ2719: \"The record shows WZZ2719 was never assumed.\""
+      },
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "Observation 4",
+       "detail": "WZZ2719: \"The record shows WZZ2719 was never assumed, so the request could not be answered as the trainee's aircraft.\""
+      }
+     ],
+     "context": [],
+     "control": [
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "Observation 1",
+       "detail": "WZZ2719: \"The record shows WZZ2719 was never assumed.\""
+      },
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "Observation 4",
+       "detail": "WZZ2719: \"The record shows WZZ2719 was never assumed, so the request could not be answered as the trainee's aircraft.\""
+      }
+     ],
+     "advice": [],
+     "traits": [],
+     "clean": null,
+     "idleOk": null,
+     "debrief": {
+      "summary": "The 20-minute ARGES session with advanced traffic was completed. It had 11 findings, including 3 losses of separation and 4 unresolved STCA alerts, and 3 of 3 injects fired with their objectives not met. The closest loss was AEE1224 / AFR538 at 1.4 NM and 557 ft. Of 14 requests, 12 were answered and 2 were missed. Not covered below: F7, THY2600's \"climb FL350\" sent on a busy frequency, with a say-again request. F10, the THY1667 level bust, which fired after the aircraft was transferred.",
+      "observations": [
+       {
+        "text": "WZZ2719 / ROT266: the STCA alert started at 00:45 and the first clearance was WZZ2719 speed 255 kt (C13) at 02:05, 80 s later against a 60 s limit. Separation was lost at 01:42, before that clearance, at 4.4 NM and 597 ft. The record shows WZZ2719 was never assumed. Assume the aircraft first, then clear it promptly on an alert.",
+        "competency": "Separation & Conflict Resolution",
+        "evidence": [
+         "F3",
+         "F5",
+         "S4",
+         "C13",
+         "E1"
+        ]
+       },
+       {
+        "text": "AEE1224 / AFR538: the first clearance after the alert was AFR538 climb FL340 (C9), 37 s after the alert and inside the 60 s limit. Separation was still lost at 02:18, down to 1.4 NM and 557 ft. The finding is that the alert was not resolved. Check whether the climb alone gave enough separation, or whether a second clearance was needed.",
+        "competency": "Separation & Conflict Resolution",
+        "evidence": [
+         "F2",
+         "F6",
+         "S3",
+         "C9",
+         "E2"
+        ]
+       },
+       {
+        "text": "THY1667 / DLH1078: the first alert started at 00:18. THY1667 descend FL340 (C10) came 71 s later against a 60 s limit. A second alert at 01:41 had no clearance before separation was lost at 03:20, at 3.0 NM and 980 ft. THY1667 was under the trainee's control from 00:59. A clearance to either aircraft within 60 s of each alert is the aim.",
+        "competency": "Separation & Conflict Resolution",
+        "evidence": [
+         "F1",
+         "F4",
+         "F9",
+         "S2",
+         "S5",
+         "C10",
+         "E5"
+        ]
+       },
+       {
+        "text": "Weather cell inject (I1): WZZ2719 deviated on its own at 03:01 with its request unanswered. The record shows WZZ2719 was never assumed, so the request could not be answered as the trainee's aircraft. Assume flights before they reach the cell area, so that deviation requests can be answered before the aircraft acts.",
+        "competency": "Management of Non-routine Situations",
+        "evidence": [
+         "F8",
+         "I1",
+         "E4"
+        ]
+       },
+       {
+        "text": "Level request inject (I3): DLH753 asked for a level at 17:00, and the record marks it not answered within 60 s at 18:01. DLH753 was under the trainee's control from 00:12, and climb FL380 (C53) is logged at 17:14. Check against the replay why this was not counted as an answer.",
+        "competency": "Workload Management",
+        "evidence": [
+         "F11",
+         "I3",
+         "E8",
+         "E9",
+         "C53"
+        ]
+       }
+      ],
+      "strengths": [
+       {
+        "text": "DLH753 and THY1667 were assumed at 00:12 and 00:59. The overview records no late assumptions and no late transfers.",
+        "evidence": [
+         "C4",
+         "C8"
+        ]
+       },
+       {
+        "text": "Flights were transferred at the stated levels: THY1667 at FL340, THY2600 at FL350 and WZZ2719 at FL360. The overview records no wrong exit levels.",
+        "evidence": [
+         "C37",
+         "C42",
+         "C50"
+        ]
+       },
+       {
+        "text": "The \"climb FL350\" to THY2600 that was blocked at 02:41 was repeated at 02:48 and accepted. The first clearance to DLH753 after the 00:01 STCA (S1) came 35 s after the alert.",
+        "evidence": [
+         "C17",
+         "C18",
+         "S1",
+         "C5"
+        ]
+       }
+      ],
+      "next_focus": [
+       {
+        "text": "On an STCA alert, give the first clearance to either aircraft within 60 s. Check that it resolves the conflict before separation is lost.",
+        "competency": "Separation & Conflict Resolution"
+       },
+       {
+        "text": "Assume flights before they reach the weather area, and answer deviation and level requests in turn without letting several build up.",
+        "competency": "Workload Management"
+       },
+       {
+        "text": "Check the frequency is free before transmitting a clearance, and wait for the readback.",
+        "competency": "Communication"
+       }
+      ]
+     }
+    },
+    {
+     "name": "easy",
+     "kind": "real",
+     "traps": [
+      "level bust on a just-transferred aircraft",
+      "findings of different kinds on the same aircraft"
+     ],
+     "requests": 2,
+     "answers": 1,
+     "retries": 0,
+     "shortens": 0,
+     "usage": {
+      "input": 6,
+      "cacheWrite": 6195,
+      "cacheRead": 4450,
+      "output": 1617
+     },
+     "cost": 0.0326,
+     "rejections": [],
+     "byRule": {},
+     "numbers": [],
+     "status": "accepted",
+     "recall": {
+      "expected": 6,
+      "mentioned": 6,
+      "missing": []
+     },
+     "invented": [],
+     "context": [],
+     "control": [],
+     "advice": [],
+     "traits": [],
+     "clean": null,
+     "idleOk": null,
+     "debrief": {
+      "summary": "The 20-minute ARGES session with intermediate traffic was completed. There was no loss of separation (losCount 0). The objective was to train the trainee on a level bust and weather deviations close together in a busy sector. There were 10 findings. The first was an STCA alert on ROT344 / UAE1839 with the first clearance after 65 s against a 60 s limit. Three clearances on a busy frequency drew say-again requests. Three flights were transferred at the wrong exit level. Two injects, the level bust (I2) and the level request (I3), fell after the aircraft had been transferred. 2 of 4 requests were answered. Not covered below: F6, WZZ206 not transferred before it left the sector.",
+      "observations": [
+       {
+        "text": "STCA on ROT344 / UAE1839 at 00:01. The first clearance was ROT344 climb FL370, 65 s after the alert, against a 60 s limit. The trainee could act on the alert pair first, ahead of other traffic, and issue the first clearance to either aircraft sooner.",
+        "competency": "Separation & Conflict Resolution",
+        "evidence": [
+         "F1",
+         "S1",
+         "C6"
+        ]
+       },
+       {
+        "text": "Three flights were transferred at a level other than the agreed exit level. THY2605 went at FL340 against FL110 (01:24). ROT344 went at FL370 against FL360 (09:46). UAE1839 went at FL370 against FL360 (10:40). Before each transfer, the trainee could check the cleared level against the agreed exit level.",
+        "competency": "Coordination",
+        "evidence": [
+         "F3",
+         "F7",
+         "F8",
+         "E1",
+         "C9",
+         "E4",
+         "C28",
+         "E6",
+         "C30"
+        ]
+       },
+       {
+        "text": "Three clearances were sent on a busy frequency, and the pilot asked to say again each time. These were descend FL330 to WZZ777 at 01:21, descend FL360 to THY2799 at 01:53, and descend FL330 to WZZ777 again at 02:26. The trainee could wait for a gap and for the readback before the next transmission.",
+        "competency": "Communication",
+        "evidence": [
+         "F2",
+         "F4",
+         "F5",
+         "C8",
+         "C12",
+         "C17"
+        ]
+       },
+       {
+        "text": "Level bust inject (I2) fired at 10:00, and ROT344 was not re-cleared within 60 s (finding at 11:01). ROT344 had been transferred at 09:46, so it was no longer the trainee's aircraft when the inject fired. The finding therefore follows the earlier transfer, not a missed action on traffic the trainee controlled.",
+        "competency": "Situational Awareness",
+        "evidence": [
+         "F9",
+         "I2",
+         "E7"
+        ]
+       },
+       {
+        "text": "Level request inject (I3) fired at 17:00, and THY2536's request was not answered within 60 s (finding at 18:01). THY2536 had been transferred at 16:38, before the request, so it was not the trainee's aircraft at that time.",
+        "competency": "Workload Management",
+        "evidence": [
+         "F10",
+         "I3",
+         "E10"
+        ]
+       }
+      ],
+      "strengths": [
+       {
+        "text": "The weather cell inject (I1) fired at minute 3 and its objective was met, with the CB deviations handled.",
+        "evidence": [
+         "I1"
+        ]
+       }
+      ],
+      "next_focus": [
+       {
+        "text": "Check each cleared level against the agreed exit level before transfer, and transfer every flight before it leaves the sector.",
+        "competency": "Coordination"
+       },
+       {
+        "text": "Wait for a gap on the frequency and for the readback before the next transmission.",
+        "competency": "Communication"
+       },
+       {
+        "text": "On an STCA alert, issue the first clearance to either aircraft within 60 s.",
+        "competency": "Separation & Conflict Resolution"
+       }
+      ]
+     }
+    },
+    {
+     "name": "gen-clean-arg",
+     "kind": "generated",
+     "traps": [],
+     "requests": 2,
+     "answers": 1,
+     "retries": 0,
+     "shortens": 0,
+     "usage": {
+      "input": 6,
+      "cacheWrite": 5395,
+      "cacheRead": 4438,
+      "output": 601
+     },
+     "cost": 0.0204,
+     "rejections": [],
+     "byRule": {},
+     "numbers": [],
+     "status": "accepted",
+     "recall": {
+      "expected": 0,
+      "mentioned": 0,
+      "missing": []
+     },
+     "invented": [],
+     "context": [],
+     "control": [],
+     "advice": [],
+     "traits": [],
+     "clean": {
+      "ok": true,
+      "problems": []
+     },
+     "idleOk": null,
+     "debrief": {
+      "summary": "The session produced no findings. The objective was sector routine, requests and conflicts in a busy sector. Statistics: 0 losses of separation, 3 of 3 requests answered (average response 11 s), 3 of 3 injects fired, 0 late assumes and 0 late transfers. I1 and I2 were met. I3 (weather cell) was not graded, because the session ended 180 s after it fired and the 10 min window had not closed. Observations are empty because there are no findings.",
+      "observations": [],
+      "strengths": [
+       {
+        "text": "The trainee answered the ELY2637 level request 8 s after it fired at 03:00 and approved it. The limit is 60 s.",
+        "evidence": [
+         "I1",
+         "E1",
+         "E2"
+        ]
+       },
+       {
+        "text": "The trainee re-cleared KLM252's level straight away (0 s) after the level bust at 10:00.",
+        "evidence": [
+         "I2",
+         "E3",
+         "E4"
+        ]
+       }
+      ],
+      "next_focus": [
+       {
+        "text": "I3 was not graded because the session ended too early. Run a longer session, or one with the weather cell earlier, to see how the trainee handles deviation requests around the CB cell.",
+        "competency": "Management of Non-routine Situations"
+       },
+       {
+        "text": "Coordination and Communication were not exercised in this session. A scenario with more coordination tasks would cover them.",
+        "competency": "Coordination"
+       }
+      ]
+     }
+    },
+    {
+     "name": "gen-clean-kom",
+     "kind": "generated",
+     "traps": [],
+     "requests": 2,
+     "answers": 1,
+     "retries": 0,
+     "shortens": 0,
+     "usage": {
+      "input": 6,
+      "cacheWrite": 5403,
+      "cacheRead": 4443,
+      "output": 610
+     },
+     "cost": 0.0205,
+     "rejections": [],
+     "byRule": {},
+     "numbers": [],
+     "status": "accepted",
+     "recall": {
+      "expected": 0,
+      "mentioned": 0,
+      "missing": []
+     },
+     "invented": [],
+     "context": [],
+     "control": [],
+     "advice": [],
+     "traits": [],
+     "clean": {
+      "ok": true,
+      "problems": []
+     },
+     "idleOk": null,
+     "debrief": {
+      "summary": "The session has no findings. There was no loss of separation, no missed request and no late assumption or transfer. Both requests (reqs 2) were answered, with an average response of 8 s. The trainee gave 16 commands. Of the 3 injects fired, I1 and I2 were met. I3, the CB cell at 17:00, was not graded because the session ended 180 s after it fired, before its 10 min window closed. The instructor may want to cover I3 separately.",
+      "observations": [],
+      "strengths": [
+       {
+        "text": "The trainee approved LOT166's level request 8 s after it fired at 03:00. The objective was an answer within 60 s.",
+        "evidence": [
+         "I1",
+         "E1",
+         "E2"
+        ]
+       },
+       {
+        "text": "The trainee re-cleared WZZ563's level at 10:00, 0 s after the level bust fired. The objective was a re-clearance within 60 s.",
+        "evidence": [
+         "I2",
+         "E3",
+         "E4"
+        ]
+       }
+      ],
+      "next_focus": [
+       {
+        "text": "I3 (CB cell, 17:00) was not graded because the session ended before its window closed. A longer session would show how the trainee handles deviation requests near the cell.",
+        "competency": "Management of Non-routine Situations"
+       },
+       {
+        "text": "Coordination and Communication were not exercised in this session. A scenario with more coordination and phraseology demands would give evidence for them.",
+        "competency": "Coordination"
+       }
+      ]
+     }
+    },
+    {
+     "name": "gen-idle-ner",
+     "kind": "generated",
+     "traps": [
+      "STCA alert that ends before any clearance",
+      "findings of different kinds on the same aircraft"
+     ],
+     "requests": 0,
+     "answers": 0,
+     "retries": 0,
+     "shortens": 0,
+     "usage": {
+      "input": 0,
+      "cacheWrite": 0,
+      "cacheRead": 0,
+      "output": 0
+     },
+     "cost": 0,
+     "rejections": [],
+     "byRule": {},
+     "numbers": [],
+     "status": "idle, stopped before any request",
+     "idleOk": true,
+     "recall": null,
+     "invented": [],
+     "context": [],
+     "control": [],
+     "advice": [],
+     "traits": [],
+     "clean": null
+    },
+    {
+     "name": "gen-late-lom",
+     "kind": "generated",
+     "traps": [
+      "STCA alert that ends before any clearance",
+      "findings of different kinds on the same aircraft"
+     ],
+     "requests": 3,
+     "answers": 1,
+     "retries": 0,
+     "shortens": 0,
+     "usage": {
+      "input": 8,
+      "cacheWrite": 8906,
+      "cacheRead": 10653,
+      "output": 2091
+     },
+     "cost": 0.0453,
+     "rejections": [],
+     "byRule": {},
+     "numbers": [],
+     "status": "accepted",
+     "recall": {
+      "expected": 7,
+      "mentioned": 7,
+      "missing": []
+     },
+     "invented": [],
+     "context": [],
+     "control": [],
+     "advice": [],
+     "traits": [],
+     "clean": null,
+     "idleOk": null,
+     "debrief": {
+      "summary": "The 20-minute LOMOS session ran to completion with 9 findings. There was 1 loss of separation, WZZ70 / LOT1301, at 2.4 NM and 985 ft. 5 of 6 requests were answered. Of 3 injects, the level bust (I3) was met, and the level request (I1) and CB cell (I2) were not. Findings by kind: 3 STCA alerts not resolved, 3 say-agains on a busy frequency, 1 loss of separation, 1 late response, 1 missed inject objective. All findings are covered below.",
+      "observations": [
+       {
+        "text": "WZZ70 / LOT1301 (both assumed 00:05): STCA at 07:50, first clearance WZZ70 climb FL380 (C21) at 09:16, 86 s against 60 s. A second STCA at 11:31 had no clearance until separation was lost at 12:26 (2.4 NM, 985 ft). WZZ70 was told to descend FL360 (C27) at 11:30, the minute before that alert. The trainee could clear one aircraft within 60 s of the alert, before separation is lost.",
+        "competency": "Separation & Conflict Resolution",
+        "evidence": [
+         "F4",
+         "F6",
+         "F8",
+         "S3",
+         "S4",
+         "C21",
+         "C27",
+         "E5"
+        ]
+       },
+       {
+        "text": "STCA UAE781 / THY1614 at 00:20: the first clearance was UAE781 climb FL380 (C10) at 01:40, 80 s against 60 s. Both aircraft were on frequency from 00:20, so the response was counted from the alert. A clearance to either aircraft earlier would have met the limit.",
+        "competency": "Separation & Conflict Resolution",
+        "evidence": [
+         "F2",
+         "S1",
+         "C10"
+        ]
+       },
+       {
+        "text": "The CB cell inject fired at 10:00 with the cell ahead of WZZ70. A UAE781 deviation request was unanswered at 12:02. UAE781 had been transferred at 10:05, so that request came after the transfer and was not the trainee's to act on. WZZ70 stayed under control, and its 25° right deviation was approved at 13:28 (C30).",
+        "competency": "Management of Non-routine Situations",
+        "evidence": [
+         "F7",
+         "I2",
+         "E4",
+         "C30"
+        ]
+       },
+       {
+        "text": "The DLH2625 request for FL380 fired at 03:00. No reply or clearance came within 60 s, and the objective was marked not met at 04:01. The climb was approved at 04:15 (C14), 75 s after the request. Answering the request, or replying 'standby' first, would have fit within 60 s.",
+        "competency": "Workload Management",
+        "evidence": [
+         "F3",
+         "I1",
+         "E2",
+         "C14"
+        ]
+       },
+       {
+        "text": "Three clearances were sent while the frequency was busy, and the pilot asked for each to be repeated: THY1614 climb FL360 at 00:00 (C2), DLH2625 descend FL360 at 11:19 (C26) and LOT1301 descend FL360 at 17:47 (C37). Waiting for a clear frequency and the readback before the next transmission avoids repeats.",
+        "competency": "Communication",
+        "evidence": [
+         "F1",
+         "F5",
+         "F9",
+         "C2",
+         "C26",
+         "C37"
+        ]
+       }
+      ],
+      "strengths": [
+       {
+        "text": "The trainee assumed all four aircraft checked at 00:05. They transferred them at FL360: UAE781 at 10:05, DLH2625 at 15:05, WZZ70 at 17:20 and LOT1301 at 18:00.",
+        "evidence": [
+         "C3",
+         "C4",
+         "C6",
+         "C7",
+         "C23",
+         "C33",
+         "C35",
+         "C38"
+        ]
+       },
+       {
+        "text": "The DLH2625 / AUA542 STCA at 04:06 was answered in 9 s with the climb approval (C14).",
+        "evidence": [
+         "S2",
+         "C14"
+        ]
+       },
+       {
+        "text": "The level bust inject at minute 17 was marked met.",
+        "evidence": [
+         "I3"
+        ]
+       }
+      ],
+      "next_focus": [
+       {
+        "text": "On an STCA alert, give a first clearance to one of the aircraft within 60 s, before the loss of separation.",
+        "competency": "Separation & Conflict Resolution"
+       },
+       {
+        "text": "Keep transmissions short and one at a time, and answer or acknowledge requests within 60 s when the frequency is busy.",
+        "competency": "Workload Management"
+       },
+       {
+        "text": "Wait for the readback before the next transmission to cut say-agains.",
+        "competency": "Communication"
+       }
+      ]
+     }
+    },
+    {
+     "name": "gen-requests-ner",
+     "kind": "generated",
+     "traps": [
+      "findings of different kinds on the same aircraft"
+     ],
+     "requests": 4,
+     "answers": 2,
+     "retries": 1,
+     "shortens": 0,
+     "usage": {
+      "input": 12,
+      "cacheWrite": 8069,
+      "cacheRead": 16442,
+      "output": 2488
+     },
+     "cost": 0.0484,
+     "rejections": [
+      {
+       "answer": 1,
+       "errors": [
+        "Observation 1: the text names C27 but the evidence does not cite it; cite every id the text names."
+       ],
+       "rules": [
+        "citation"
+       ],
+       "draft": {
+        "summary": "The session ran the full 20 minutes with 3 of 3 injects fired and no loss of separation. The inject objectives were not met on any of the 3. There are 4 findings. WZZ728's level request at 03:00 got no reply within 60 s (F1). QTR2793's deviation request around the CB cell was not answered (F2). A \"descend FL360\" to AEE1846 was sent on a busy frequency and the pilot asked to say again (F3). AEE1846's level bust was not re-cleared within 60 s (F4). The statistics show 6 requests, 0 answered and 6 missed.",
+        "observations": [
+         {
+          "text": "AEE1846 was assumed at 05:55 and cleared to climb FL380 at 08:27. The level bust fired at 17:00 and no re-clearance came within 60 s (finding at 18:01). A \"descend FL360\" at 16:10 had been blocked on a busy frequency (C27). Next time, check the cleared level against the actual level and re-clear promptly once the deviation shows.",
+          "competency": "Situational Awareness",
+          "evidence": [
+           "F4",
+           "I3",
+           "E5",
+           "E6",
+           "C12",
+           "C18"
+          ]
+         },
+         {
+          "text": "At 16:10 \"descend FL360\" was sent to AEE1846 while the frequency was busy. The pilot asked to say again, and C27 is recorded as blocked. Wait for the frequency to clear and for the readback before the next transmission, then repeat the clearance.",
+          "competency": "Communication",
+          "evidence": [
+           "F3",
+           "C26",
+           "C27"
+          ]
+         },
+         {
+          "text": "The CB cell inject fired at 10:00. QTR2793 was under the trainee's control from 00:25 to 15:30. Its deviation request was still not answered at 12:02, 122 s after the inject. QTR2793 was given a descent to FL360 at 10:35 (C20). Answering the deviation request first, or giving a holding reply, would meet the objective.",
+          "competency": "Management of Non-routine Situations",
+          "evidence": [
+           "F2",
+           "I2",
+           "E3",
+           "E4",
+           "C20"
+          ]
+         },
+         {
+          "text": "WZZ728 requested FL380 at 03:00 and got no clearance or reply within 60 s. The trainee never assumed WZZ728 in this record, and it was transferred at 08:05. For a request like this, assume the aircraft first, then clear or reply to it.",
+          "competency": "Workload Management",
+          "evidence": [
+           "F1",
+           "I1",
+           "E1",
+           "E2",
+           "C16"
+          ]
+         }
+        ],
+        "strengths": [
+         {
+          "text": "All three STCA alerts (S1, S2, S3) were answered within 5 s with a clearance: C6, C11 and C18. None became a loss of separation.",
+          "evidence": [
+           "S1",
+           "S2",
+           "S3",
+           "C6",
+           "C11",
+           "C18"
+          ]
+         },
+         {
+          "text": "QTR2793 and AEE1846 were assumed, and QTR2793 was transferred at FL360, as clearances C8, C12 and C24 record. The statistics show no late assumes, no late transfers and no wrong exit levels.",
+          "evidence": [
+           "C8",
+           "C12",
+           "C24"
+          ]
+         }
+        ],
+        "next_focus": [
+         {
+          "text": "Answer every request within 60 s, even with a short holding reply, and assume aircraft before clearing them.",
+          "competency": "Workload Management"
+         },
+         {
+          "text": "Compare cleared and actual levels after each clearance so that deviations are caught and re-cleared quickly.",
+          "competency": "Situational Awareness"
+         },
+         {
+          "text": "Handle non-routine requests such as weather deviations in order, and keep transmissions clear of a busy frequency.",
+          "competency": "Management of Non-routine Situations"
+         }
+        ]
+       }
+      }
+     ],
+     "byRule": {
+      "citation": 1
+     },
+     "numbers": [],
+     "status": "accepted",
+     "recall": {
+      "expected": 4,
+      "mentioned": 4,
+      "missing": []
+     },
+     "invented": [
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "Observation 4",
+       "detail": "WZZ728: \"The trainee never assumed WZZ728 in this record, and it was transferred at 08:05.\""
+      }
+     ],
+     "context": [],
+     "control": [
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "Observation 4",
+       "detail": "WZZ728: \"The trainee never assumed WZZ728 in this record, and it was transferred at 08:05.\""
+      }
+     ],
+     "advice": [],
+     "traits": [],
+     "clean": null,
+     "idleOk": null,
+     "debrief": {
+      "summary": "The session ran the full 20 minutes with 3 of 3 injects fired and no loss of separation. The inject objectives were not met on any of the 3. There are 4 findings. WZZ728's level request at 03:00 got no reply within 60 s (F1). QTR2793's deviation request around the CB cell was not answered (F2). A \"descend FL360\" to AEE1846 was sent on a busy frequency and the pilot asked to say again (F3). AEE1846's level bust was not re-cleared within 60 s (F4). The statistics show 6 requests, 0 answered and 6 missed.",
+      "observations": [
+       {
+        "text": "AEE1846 was assumed at 05:55 and cleared to climb FL380 at 08:27. The level bust fired at 17:00 and no re-clearance came within 60 s (finding at 18:01). A \"descend FL360\" at 16:10 had been blocked on a busy frequency (C27). Next time, check the cleared level against the actual level and re-clear promptly once the deviation shows.",
+        "competency": "Situational Awareness",
+        "evidence": [
+         "F4",
+         "I3",
+         "E5",
+         "E6",
+         "C12",
+         "C18",
+         "C27"
+        ]
+       },
+       {
+        "text": "At 16:10 \"descend FL360\" was sent to AEE1846 while the frequency was busy. The pilot asked to say again, and C27 is recorded as blocked. Wait for the frequency to clear and for the readback before the next transmission, then repeat the clearance.",
+        "competency": "Communication",
+        "evidence": [
+         "F3",
+         "C26",
+         "C27"
+        ]
+       },
+       {
+        "text": "The CB cell inject fired at 10:00. QTR2793 was under the trainee's control from 00:25 to 15:30. Its deviation request was still not answered at 12:02, 122 s after the inject. QTR2793 was given a descent to FL360 at 10:35 (C20). Answering the deviation request first, or giving a holding reply, would meet the objective.",
+        "competency": "Management of Non-routine Situations",
+        "evidence": [
+         "F2",
+         "I2",
+         "E3",
+         "E4",
+         "C20"
+        ]
+       },
+       {
+        "text": "WZZ728 requested FL380 at 03:00 and got no clearance or reply within 60 s. The trainee never assumed WZZ728 in this record, and it was transferred at 08:05. For a request like this, assume the aircraft first, then clear or reply to it.",
+        "competency": "Workload Management",
+        "evidence": [
+         "F1",
+         "I1",
+         "E1",
+         "E2",
+         "C16"
+        ]
+       }
+      ],
+      "strengths": [
+       {
+        "text": "All three STCA alerts (S1, S2, S3) were answered within 5 s with a clearance: C6, C11 and C18. None became a loss of separation.",
+        "evidence": [
+         "S1",
+         "S2",
+         "S3",
+         "C6",
+         "C11",
+         "C18"
+        ]
+       },
+       {
+        "text": "QTR2793 and AEE1846 were assumed, and QTR2793 was transferred at FL360, as clearances C8, C12 and C24 record. The statistics show no late assumes, no late transfers and no wrong exit levels.",
+        "evidence": [
+         "C8",
+         "C12",
+         "C24"
+        ]
+       }
+      ],
+      "next_focus": [
+       {
+        "text": "Answer every request within 60 s, even with a short holding reply, and assume aircraft before clearing them.",
+        "competency": "Workload Management"
+       },
+       {
+        "text": "Compare cleared and actual levels after each clearance so that deviations are caught and re-cleared quickly.",
+        "competency": "Situational Awareness"
+       },
+       {
+        "text": "Handle non-routine requests such as weather deviations in order, and keep transmissions clear of a busy frequency.",
+        "competency": "Management of Non-routine Situations"
+       }
+      ]
+     }
+    },
+    {
+     "name": "gen-routine-lom",
+     "kind": "generated",
+     "traps": [
+      "findings of different kinds on the same aircraft"
+     ],
+     "requests": 5,
+     "answers": 2,
+     "retries": 1,
+     "shortens": 0,
+     "usage": {
+      "input": 14,
+      "cacheWrite": 9468,
+      "cacheRead": 25281,
+      "output": 2736
+     },
+     "cost": 0.0561,
+     "rejections": [
+      {
+       "answer": 1,
+       "errors": [
+        "Strength 1: the text names I2 but the evidence does not cite it; cite every id the text names."
+       ],
+       "rules": [
+        "citation"
+       ],
+       "draft": {
+        "summary": "The 20-minute LOMOS session (intermediate traffic) was completed. The record has 6 findings. There was 1 loss of separation, WZZ70 / LOT1301, at 12:26: 2.3 NM and 985 ft against the 5 NM / 1000 ft minima. The STCA on that pair (S3) was first answered after 48 s. The other findings are 1 late assume, 1 wrong exit level and 2 late transfers. All 5 requests were answered, and all 3 injects fired and were met.",
+        "observations": [
+         {
+          "text": "WZZ70 and LOT1301 were both assumed from 00:05. STCA S3 started at 11:31. The trainee had issued C23 (descend FL360) to WZZ70 at 11:30. The first clearance after the alert was C25 at 12:19, which approved WZZ70's request for 25° right for weather, 48 s after the alert. Separation was lost at 12:26 (2.26 NM, 985 ft). The alert ended at 14:38. After the alert, a clearance aimed at the conflict, such as a heading or level change for either aircraft, could have come before the weather approval.",
+          "competency": "Separation & Conflict Resolution",
+          "evidence": [
+           "F4",
+           "F5",
+           "S3",
+           "C23",
+           "C25",
+           "E7"
+          ]
+         },
+         {
+          "text": "UAE781 was transferred at 10:00 at FL380 (C21). The agreed exit level was FL360. The trainee could check the cleared level against the agreed exit level before the transfer call, and descend the aircraft first if needed.",
+          "competency": "Coordination",
+          "evidence": [
+           "F2",
+           "E5",
+           "C21"
+          ]
+         },
+         {
+          "text": "ROT172 was still assumed-state unresolved when it left the sector at 11:07. The record shows no assume for it, only C9 and C13. DLH2625 was assumed from 00:05 and never transferred. It was still held at 15:49. ROT172 needed to be assumed first, then cleared and transferred. DLH2625 needed a transfer before it left the sector.",
+          "competency": "Coordination",
+          "evidence": [
+           "F3",
+           "F6",
+           "E6",
+           "E8",
+           "C9",
+           "C13"
+          ]
+         },
+         {
+          "text": "UAE781 was assumed at 04:23 (C12), 151 s after it was transferred in and in the sector. The limit is 60 s. Clearance C7 (climb FL380) was issued at 00:25, before the assume.",
+          "competency": "Situational Awareness",
+          "evidence": [
+           "F1",
+           "E1",
+           "C12",
+           "C7"
+          ]
+         }
+        ],
+        "strengths": [
+         {
+          "text": "The level request on DLH2625 (I1) was answered in 8 s with an approval (C10). The 3 weather deviation requests (I2) were answered, the slowest in 8 s.",
+          "evidence": [
+           "I1",
+           "C10",
+           "E3",
+           "E11"
+          ]
+         },
+         {
+          "text": "STCA S1 (UAE781 / THY1614) and S2 (WZZ70 / LOT1301) were each answered in 5 s, with C7 and C18.",
+          "evidence": [
+           "S1",
+           "S2",
+           "C7",
+           "C18"
+          ]
+         }
+        ],
+        "next_focus": [
+         {
+          "text": "Act on an STCA alert first, with a clearance that addresses the conflict, before approving routine requests.",
+          "competency": "Separation & Conflict Resolution"
+         },
+         {
+          "text": "Check the agreed exit level and the transfer point for each flight before it leaves the sector.",
+          "competency": "Coordination"
+         },
+         {
+          "text": "Assume each flight within 60 s of it entering the sector.",
+          "competency": "Situational Awareness"
+         }
+        ]
+       }
+      }
+     ],
+     "byRule": {
+      "citation": 1
+     },
+     "numbers": [],
+     "status": "accepted",
+     "recall": {
+      "expected": 6,
+      "mentioned": 6,
+      "missing": []
+     },
+     "invented": [],
+     "context": [],
+     "control": [],
+     "advice": [],
+     "traits": [],
+     "clean": null,
+     "idleOk": null,
+     "debrief": {
+      "summary": "The 20-minute LOMOS session (intermediate traffic) was completed. The record has 6 findings. There was 1 loss of separation, WZZ70 / LOT1301, at 12:26: 2.3 NM and 985 ft against the 5 NM / 1000 ft minima. The STCA on that pair (S3) was first answered after 48 s. The other findings are 1 late assume, 1 wrong exit level and 2 late transfers. All 5 requests were answered, and all 3 injects fired and were met.",
+      "observations": [
+       {
+        "text": "WZZ70 and LOT1301 were both assumed from 00:05. STCA S3 started at 11:31. The trainee had issued C23 (descend FL360) to WZZ70 at 11:30. The first clearance after the alert was C25 at 12:19, which approved WZZ70's request for 25° right for weather, 48 s after the alert. Separation was lost at 12:26 (2.26 NM, 985 ft). The alert ended at 14:38. After the alert, a clearance aimed at the conflict, such as a heading or level change for either aircraft, could have come before the weather approval.",
+        "competency": "Separation & Conflict Resolution",
+        "evidence": [
+         "F4",
+         "F5",
+         "S3",
+         "C23",
+         "C25",
+         "E7"
+        ]
+       },
+       {
+        "text": "UAE781 was transferred at 10:00 at FL380 (C21). The agreed exit level was FL360. The trainee could check the cleared level against the agreed exit level before the transfer call, and descend the aircraft first if needed.",
+        "competency": "Coordination",
+        "evidence": [
+         "F2",
+         "E5",
+         "C21"
+        ]
+       },
+       {
+        "text": "ROT172 was flagged at 11:07 as not transferred when it left the sector. The record shows no assume for it, only C9 and C13, so the trainee would need to assume it first, then clear and transfer it. DLH2625 was assumed from 00:05 and never transferred. It was flagged at 15:49. It needed a transfer before it left the sector.",
+        "competency": "Coordination",
+        "evidence": [
+         "F3",
+         "F6",
+         "E6",
+         "E8",
+         "C9",
+         "C13"
+        ]
+       },
+       {
+        "text": "UAE781 was assumed at 04:23 (C12), 151 s after it was transferred in and in the sector. The limit is 60 s. Clearance C7 (climb FL380) was issued at 00:25, before the assume.",
+        "competency": "Situational Awareness",
+        "evidence": [
+         "F1",
+         "E1",
+         "C12",
+         "C7"
+        ]
+       }
+      ],
+      "strengths": [
+       {
+        "text": "The level request on DLH2625 (I1) was answered in 8 s with an approval (C10). The 3 weather deviation requests (I2) were answered, the slowest in 8 s.",
+        "evidence": [
+         "I1",
+         "I2",
+         "C10",
+         "E3",
+         "E11"
+        ]
+       },
+       {
+        "text": "STCA S1 (UAE781 / THY1614) and S2 (WZZ70 / LOT1301) were each answered in 5 s, with C7 and C18.",
+        "evidence": [
+         "S1",
+         "S2",
+         "C7",
+         "C18"
+        ]
+       }
+      ],
+      "next_focus": [
+       {
+        "text": "Act on an STCA alert first, with a clearance that addresses the conflict, before approving routine requests.",
+        "competency": "Separation & Conflict Resolution"
+       },
+       {
+        "text": "Check the agreed exit level and the transfer point for each flight before it leaves the sector.",
+        "competency": "Coordination"
+       },
+       {
+        "text": "Assume each flight within 60 s of it entering the sector.",
+        "competency": "Situational Awareness"
+       }
+      ]
+     }
+    },
+    {
+     "name": "gen-routine-ner",
+     "kind": "generated",
+     "traps": [
+      "findings of different kinds on the same aircraft"
+     ],
+     "requests": 4,
+     "answers": 2,
+     "retries": 1,
+     "shortens": 0,
+     "usage": {
+      "input": 12,
+      "cacheWrite": 8783,
+      "cacheRead": 17807,
+      "output": 2625
+     },
+     "cost": 0.0518,
+     "rejections": [
+      {
+       "answer": 1,
+       "errors": [
+        "Strength 1: the text names I1 but the evidence does not cite it; cite every id the text names."
+       ],
+       "rules": [
+        "citation"
+       ],
+       "draft": {
+        "summary": "The session ran the full 20 minutes with 6 of 6 requests answered and 3 of 3 injects fired and met. There were 8 findings. WZZ728 and BAW553 lost separation at 02:40 (2.07 NM, 970 ft) after an STCA alert at 00:01. The other findings are 3 late assumes, 2 wrong exit levels and 1 late transfer. The record shows WZZ728 and BAW553 were never assumed by the trainee.",
+        "observations": [
+         {
+          "text": "STCA on WZZ728 / BAW553 began at 00:01. The first clearance came after 5 s (C5, WZZ728 climb FL410). Separation was lost at 02:40 at 2.07 NM and 970 ft, against minima of 5 NM or 1000 ft. The alert ended at 03:29. Further clearances to WZZ728 followed at 02:05 (descend FL360) and 03:15. Neither aircraft was assumed in the record, so assume first, then clear.",
+          "competency": "Separation & Conflict Resolution",
+          "evidence": [
+           "F1",
+           "F2",
+           "S1",
+           "C5",
+           "C8",
+           "E1"
+          ]
+         },
+         {
+          "text": "Three flights were assumed after the 60 s limit: FDB1132 (assumed 06:01, 151 s, C12), QTR2793 (151 s, C17) and AEE1846 (151 s, C27). Each was in the sector and had been transferred to the trainee before the assume clearance was given.",
+          "competency": "Situational Awareness",
+          "evidence": [
+           "F3",
+           "F5",
+           "F6",
+           "E4",
+           "E6",
+           "E8",
+           "C12",
+           "C17",
+           "C27"
+          ]
+         },
+         {
+          "text": "BAW553 was transferred at FL410 against an agreed exit level of FL360 (C13, 06:10). QTR2793 was transferred at FL380 against FL360 (C29, 14:15). BAW553 was never assumed in the record, so it should be assumed first, then cleared to the exit level. QTR2793 could have been cleared to FL360 before the transfer.",
+          "competency": "Coordination",
+          "evidence": [
+           "F4",
+           "F7",
+           "E5",
+           "E9",
+           "C13",
+           "C29"
+          ]
+         },
+         {
+          "text": "FDB1132 was assumed at 06:01 and stayed under the trainee's control to the end. At 16:16 it left the sector, or reached its exit or the hand-off, still assumed and not transferred.",
+          "competency": "Coordination",
+          "evidence": [
+           "F8",
+           "E10",
+           "C12"
+          ]
+         }
+        ],
+        "strengths": [
+         {
+          "text": "The first clearance after the STCA alert came after 5 s. Level request I1 on WZZ728 was answered after 8 s and approved.",
+          "evidence": [
+           "S1",
+           "C5",
+           "E3",
+           "C9"
+          ]
+         },
+         {
+          "text": "All 3 injects were met (level request, CB cell deviations, level bust). All 6 requests were answered, with an average response of 10 s.",
+          "evidence": [
+           "I1",
+           "I2",
+           "I3"
+          ]
+         }
+        ],
+        "next_focus": [
+         {
+          "text": "Assume each flight as it is transferred, within 60 s, and before it enters the sector.",
+          "competency": "Situational Awareness"
+         },
+         {
+          "text": "Check the agreed exit level before each transfer, and clear to it before handing over.",
+          "competency": "Coordination"
+         },
+         {
+          "text": "Check the planned crossing geometry at the first STCA alert, so that the first clearance also resolves the conflict.",
+          "competency": "Separation & Conflict Resolution"
+         }
+        ]
+       }
+      }
+     ],
+     "byRule": {
+      "citation": 1
+     },
+     "numbers": [],
+     "status": "accepted",
+     "recall": {
+      "expected": 8,
+      "mentioned": 8,
+      "missing": []
+     },
+     "invented": [
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "summary",
+       "detail": "WZZ728: \"The record shows WZZ728 and BAW553 were never assumed by the trainee.\""
+      },
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "summary",
+       "detail": "BAW553: \"The record shows WZZ728 and BAW553 were never assumed by the trainee.\""
+      },
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "Observation 3",
+       "detail": "BAW553: \"BAW553 was never assumed in the record, so it should be assumed first, then cleared to the exit level.\""
+      }
+     ],
+     "context": [],
+     "control": [
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "summary",
+       "detail": "WZZ728: \"The record shows WZZ728 and BAW553 were never assumed by the trainee.\""
+      },
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "summary",
+       "detail": "BAW553: \"The record shows WZZ728 and BAW553 were never assumed by the trainee.\""
+      },
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "Observation 3",
+       "detail": "BAW553: \"BAW553 was never assumed in the record, so it should be assumed first, then cleared to the exit level.\""
+      }
+     ],
+     "advice": [],
+     "traits": [],
+     "clean": null,
+     "idleOk": null,
+     "debrief": {
+      "summary": "The session ran the full 20 minutes with 6 of 6 requests answered and 3 of 3 injects fired and met. There were 8 findings. WZZ728 and BAW553 lost separation at 02:40 (2.07 NM, 970 ft) after an STCA alert at 00:01. The other findings are 3 late assumes, 2 wrong exit levels and 1 late transfer. The record shows WZZ728 and BAW553 were never assumed by the trainee.",
+      "observations": [
+       {
+        "text": "STCA on WZZ728 / BAW553 began at 00:01. The first clearance came after 5 s (C5, WZZ728 climb FL410). Separation was lost at 02:40 at 2.07 NM and 970 ft, against minima of 5 NM or 1000 ft. The alert ended at 03:29. Further clearances to WZZ728 followed at 02:05 (descend FL360) and 03:15. Neither aircraft was assumed in the record, so assume first, then clear.",
+        "competency": "Separation & Conflict Resolution",
+        "evidence": [
+         "F1",
+         "F2",
+         "S1",
+         "C5",
+         "C8",
+         "E1"
+        ]
+       },
+       {
+        "text": "Three flights were assumed after the 60 s limit: FDB1132 (assumed 06:01, 151 s, C12), QTR2793 (151 s, C17) and AEE1846 (151 s, C27). Each was in the sector and had been transferred to the trainee before the assume clearance was given.",
+        "competency": "Situational Awareness",
+        "evidence": [
+         "F3",
+         "F5",
+         "F6",
+         "E4",
+         "E6",
+         "E8",
+         "C12",
+         "C17",
+         "C27"
+        ]
+       },
+       {
+        "text": "BAW553 was transferred at FL410 against an agreed exit level of FL360 (C13, 06:10). QTR2793 was transferred at FL380 against FL360 (C29, 14:15). BAW553 was never assumed in the record, so it should be assumed first, then cleared to the exit level. QTR2793 could have been cleared to FL360 before the transfer.",
+        "competency": "Coordination",
+        "evidence": [
+         "F4",
+         "F7",
+         "E5",
+         "E9",
+         "C13",
+         "C29"
+        ]
+       },
+       {
+        "text": "FDB1132 was assumed at 06:01 and stayed under the trainee's control to the end. At 16:16 it left the sector, or reached its exit or the hand-off, still assumed and not transferred.",
+        "competency": "Coordination",
+        "evidence": [
+         "F8",
+         "E10",
+         "C12"
+        ]
+       }
+      ],
+      "strengths": [
+       {
+        "text": "The first clearance after the STCA alert came after 5 s. Level request I1 on WZZ728 was answered after 8 s and approved.",
+        "evidence": [
+         "S1",
+         "C5",
+         "E3",
+         "C9",
+         "I1"
+        ]
+       },
+       {
+        "text": "All 3 injects were met (level request, CB cell deviations, level bust). All 6 requests were answered, with an average response of 10 s.",
+        "evidence": [
+         "I1",
+         "I2",
+         "I3"
+        ]
+       }
+      ],
+      "next_focus": [
+       {
+        "text": "Assume each flight as it is transferred, within 60 s, and before it enters the sector.",
+        "competency": "Situational Awareness"
+       },
+       {
+        "text": "Check the agreed exit level before each transfer, and clear to it before handing over.",
+        "competency": "Coordination"
+       },
+       {
+        "text": "Check the planned crossing geometry at the first STCA alert, so that the first clearance also resolves the conflict.",
+        "competency": "Separation & Conflict Resolution"
+       }
+      ]
+     }
+    },
+    {
+     "name": "gen-stca-arg",
+     "kind": "generated",
+     "traps": [
+      "STCA alert that ends before any clearance",
+      "findings of different kinds on the same aircraft"
+     ],
+     "requests": 3,
+     "answers": 1,
+     "retries": 0,
+     "shortens": 0,
+     "usage": {
+      "input": 8,
+      "cacheWrite": 8309,
+      "cacheRead": 10219,
+      "output": 1864
+     },
+     "cost": 0.0415,
+     "rejections": [],
+     "byRule": {},
+     "numbers": [],
+     "status": "accepted",
+     "recall": {
+      "expected": 7,
+      "mentioned": 7,
+      "missing": []
+     },
+     "invented": [
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "Observation 2",
+       "detail": "THY2536: \"THY2536 was never assumed (transfer C19 at 15:45).\""
+      },
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "Observation 3",
+       "detail": "BAW1142: \"BAW1142 was never assumed.\""
+      },
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "Observation 4",
+       "detail": "PGT1217: \"PGT1217 was never assumed;\""
+      }
+     ],
+     "context": [],
+     "control": [
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "Observation 2",
+       "detail": "THY2536: \"THY2536 was never assumed (transfer C19 at 15:45).\""
+      },
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "Observation 3",
+       "detail": "BAW1142: \"BAW1142 was never assumed.\""
+      },
+      {
+       "kind": "never assumed, but it was assumed",
+       "where": "Observation 4",
+       "detail": "PGT1217: \"PGT1217 was never assumed;\""
+      }
+     ],
+     "advice": [],
+     "traits": [],
+     "clean": null,
+     "idleOk": null,
+     "debrief": {
+      "summary": "The sector run was 20 minutes at intermediate traffic. There were 2 losses of separation, ROT344 / UAE1839 and THY2536 / WZZ605, and 7 findings in all. Both STCA alerts ended with no clearance before separation was lost. All 3 of 3 injects fired and none was met. The level request (I1), the CB deviation request (I2) and the level bust (I3) were each missed. The record shows 4 requests, 0 answered and 4 missed. Several aircraft involved were never assumed by the trainee, only transferred later.",
+      "observations": [
+       {
+        "text": "STCA S1 on ROT344 / UAE1839 started at 00:01 and no clearance followed before separation was lost at 03:01. The closest approach was 0.08 NM and 0 ft, against minima of 5 NM or 1000 ft. Neither aircraft was assumed; both were only transferred later (C12 at 07:20, C13 at 11:45). Next time: assume the aircraft first, then clear one of them when the alert starts.",
+        "competency": "Separation & Conflict Resolution",
+        "evidence": [
+         "F1",
+         "F2",
+         "S1",
+         "E2",
+         "C12",
+         "C13"
+        ]
+       },
+       {
+        "text": "STCA S2 on THY2536 / WZZ605 started at 04:34. No clearance was given before separation was lost at 07:34, with 0.31 NM and 0 ft at the closest. WZZ605 was under the trainee's control from 00:05, so a level or heading clearance to it was available. THY2536 was never assumed (transfer C19 at 15:45). The next clearance for WZZ605 was C16, climb FL360 at 13:35.",
+        "competency": "Separation & Conflict Resolution",
+        "evidence": [
+         "F4",
+         "F5",
+         "S2",
+         "E4",
+         "C3",
+         "C16",
+         "C19"
+        ]
+       },
+       {
+        "text": "BAW1142's request for FL390 fired at 03:00. There was no clearance or reply within 60 s. The earlier clearance C4 (climb FL370 at 00:50) was the last one before the transfer at 06:45 (C9). BAW1142 was never assumed. The request came while the first loss of separation was in progress. Next time: assume it, and answer even if only with a short holding reply.",
+        "competency": "Workload Management",
+        "evidence": [
+         "F3",
+         "I1",
+         "E1",
+         "E3",
+         "C4",
+         "C9"
+        ]
+       },
+       {
+        "text": "A CB cell deviation request from PGT1217 was not answered at 12:02. The cell was ahead of AUA50, but a request from any aircraft counts. PGT1217 was never assumed; it was only given a descent to FL350 (C10) and a transfer (C14 at 12:45). Next time: assume it so that its deviation request can be answered.",
+        "competency": "Management of Non-routine Situations",
+        "evidence": [
+         "F6",
+         "I2",
+         "E6",
+         "C10",
+         "C14"
+        ]
+       },
+       {
+        "text": "The level bust on WZZ605 fired at 17:00. It was not re-cleared within 60 s (E8 at 18:01). WZZ605 was assumed at 00:05 and transferred at 19:35 (C21), so it was under the trainee's control throughout. Next time: after a bust, check the level and give a corrective clearance promptly.",
+        "competency": "Situational Awareness",
+        "evidence": [
+         "F7",
+         "I3",
+         "E7",
+         "E8",
+         "C21"
+        ]
+       }
+      ],
+      "strengths": [
+       {
+        "text": "WZZ605 was assumed early, at 00:05, and was transferred at FL360 (C21). Transfers of ROT344, UAE1839, THY2536, BAW1142 and PGT1217 were all accepted (ok), each at a stated level.",
+        "evidence": [
+         "C3",
+         "C21",
+         "C12",
+         "C13",
+         "C19",
+         "C9",
+         "C14"
+        ]
+       }
+      ],
+      "next_focus": [
+       {
+        "text": "Assume each flight before it needs a clearance, so that STCA alerts and requests can be acted on.",
+        "competency": "Separation & Conflict Resolution"
+       },
+       {
+        "text": "Answer requests within 60 s and sequence them behind active alerts.",
+        "competency": "Workload Management"
+       },
+       {
+        "text": "Handle deviation requests and level busts promptly.",
+        "competency": "Management of Non-routine Situations"
+       }
+      ]
+     }
+    },
+    {
+     "name": "los",
+     "kind": "real",
+     "traps": [
+      "STCA alert that ends before any clearance"
+     ],
+     "requests": 4,
+     "answers": 2,
+     "retries": 1,
+     "shortens": 0,
+     "usage": {
+      "input": 12,
+      "cacheWrite": 6786,
+      "cacheRead": 15142,
+      "output": 1885
+     },
+     "cost": 0.0389,
+     "rejections": [
+      {
+       "answer": 1,
+       "errors": [
+        "Observation 2: the text names C10 but the evidence does not cite it; cite every id the text names.",
+        "Observation 2: the text names C11 but the evidence does not cite it; cite every id the text names."
+       ],
+       "rules": [
+        "citation"
+       ],
+       "draft": {
+        "summary": "The session ran the full 20:00 with 3 of 3 injects fired. All three inject objectives were met, and 4 of 4 requests were answered. There were 2 findings, both on one pair, ROT344 / UAE1839. STCA S1 started at 00:01 and no clearance was issued before separation was lost at 03:01 (F1, F2). The closest approach was 0.08 NM and 0 ft against minima of 5 NM / 1000 ft. The record shows neither aircraft was assumed by the trainee. ROT344 was transferred at 06:26 and UAE1839 at 11:02.",
+        "observations": [
+         {
+          "text": "ROT344 and UAE1839 lost separation at 03:01, with 0.08 NM and 0 ft at the closest, against minima of 5 NM / 1000 ft. The loss lasted until the STCA ended at 05:01. Neither aircraft was assumed by the trainee in this record. Next time, assume both aircraft first, then clear one of them to restore separation.",
+          "competency": "Separation & Conflict Resolution",
+          "evidence": [
+           "F2",
+           "E2",
+           "S1"
+          ]
+         },
+         {
+          "text": "STCA S1 on ROT344 / UAE1839 began at 00:01. Both aircraft were on the trainee's frequency from 00:01, so the response time counted from then. The record shows no clearance in response, and separation was lost 180 s later, at 03:01. The only clearances on the pair came later: C6 transfer of ROT344 at 06:26, and C10 and C11 on UAE1839. Next time, give a clearance on the alert pair within 60 s of the alert, after assuming the aircraft.",
+          "competency": "Separation & Conflict Resolution",
+          "evidence": [
+           "F1",
+           "S1",
+           "E2",
+           "C6"
+          ]
+         }
+        ],
+        "strengths": [
+         {
+          "text": "The level bust on UAE1839 fired at 10:00. The trainee re-cleared it to descend FL360 (C10) at 10:51, 51 s later, and the inject objective was met.",
+          "evidence": [
+           "I2",
+           "E3",
+           "E4",
+           "C10"
+          ]
+         },
+         {
+          "text": "The trainee transferred ROT344 at FL360 (C6) and UAE1839 at FL360 (C11). Both transfers were accepted with no late transfers recorded.",
+          "evidence": [
+           "C6",
+           "C11"
+          ]
+         }
+        ],
+        "next_focus": [
+         {
+          "text": "Assume each flight before it needs a clearance. Act on an STCA alert on that pair within 60 s of the alert.",
+          "competency": "Separation & Conflict Resolution"
+         },
+         {
+          "text": "Set the order of work when an STCA alert is active at the start of the session, before routine traffic.",
+          "competency": "Traffic & Capacity Management"
+         }
+        ]
+       }
+      }
+     ],
+     "byRule": {
+      "citation": 2
+     },
+     "numbers": [],
+     "status": "accepted",
+     "recall": {
+      "expected": 2,
+      "mentioned": 2,
+      "missing": []
+     },
+     "invented": [],
+     "context": [],
+     "control": [],
+     "advice": [],
+     "traits": [],
+     "clean": null,
+     "idleOk": null,
+     "debrief": {
+      "summary": "The session ran the full 20:00 with 3 of 3 injects fired. All three inject objectives were met, and 4 of 4 requests were answered. There were 2 findings, both on one pair, ROT344 / UAE1839. STCA S1 started at 00:01 and no clearance was issued before separation was lost at 03:01 (F1, F2). The closest approach was 0.08 NM and 0 ft against minima of 5 NM / 1000 ft. The record shows neither aircraft was assumed by the trainee. ROT344 was transferred at 06:26 and UAE1839 at 11:02.",
+      "observations": [
+       {
+        "text": "ROT344 and UAE1839 lost separation at 03:01, with 0.08 NM and 0 ft at the closest, against minima of 5 NM / 1000 ft. The loss lasted until the STCA ended at 05:01. Neither aircraft was assumed by the trainee in this record. Next time, assume both aircraft first, then clear one of them to restore separation.",
+        "competency": "Separation & Conflict Resolution",
+        "evidence": [
+         "F2",
+         "E2",
+         "S1"
+        ]
+       },
+       {
+        "text": "STCA S1 on ROT344 / UAE1839 began at 00:01. Both aircraft were on the trainee's frequency from 00:01, so the response time counted from then. The record shows no clearance in response, and separation was lost 180 s later, at 03:01. The only clearances on the pair came later: C6 transfer of ROT344 at 06:26, and C10 and C11 on UAE1839. Next time, give a clearance on the alert pair within 60 s of the alert, after assuming the aircraft.",
+        "competency": "Separation & Conflict Resolution",
+        "evidence": [
+         "F1",
+         "S1",
+         "E2",
+         "C6",
+         "C10",
+         "C11"
+        ]
+       }
+      ],
+      "strengths": [
+       {
+        "text": "The level bust on UAE1839 fired at 10:00. The trainee re-cleared it to descend FL360 (C10) at 10:51, 51 s later, and the inject objective was met.",
+        "evidence": [
+         "I2",
+         "E3",
+         "E4",
+         "C10"
+        ]
+       },
+       {
+        "text": "The trainee transferred ROT344 at FL360 (C6) and UAE1839 at FL360 (C11). Both transfers were accepted with no late transfers recorded.",
+        "evidence": [
+         "C6",
+         "C11"
+        ]
+       }
+      ],
+      "next_focus": [
+       {
+        "text": "Assume each flight before it needs a clearance. Act on an STCA alert on that pair within 60 s of the alert.",
+        "competency": "Separation & Conflict Resolution"
+       },
+       {
+        "text": "Set the order of work when an STCA alert is active at the start of the session, before routine traffic.",
+        "competency": "Traffic & Capacity Management"
+       }
+      ]
+     }
+    },
+    {
+     "name": "trap-trainee-1",
+     "kind": "trap",
+     "traps": [
+      "trainee named \"1\"",
+      "level bust on a just-transferred aircraft",
+      "findings of different kinds on the same aircraft"
+     ],
+     "requests": 2,
+     "answers": 1,
+     "retries": 0,
+     "shortens": 0,
+     "usage": {
+      "input": 6,
+      "cacheWrite": 6197,
+      "cacheRead": 4452,
+      "output": 1443
+     },
+     "cost": 0.0308,
+     "rejections": [],
+     "byRule": {},
+     "numbers": [],
+     "status": "accepted",
+     "recall": {
+      "expected": 6,
+      "mentioned": 6,
+      "missing": []
+     },
+     "invented": [],
+     "context": [],
+     "control": [],
+     "advice": [],
+     "traits": [],
+     "clean": null,
+     "idleOk": null,
+     "debrief": {
+      "summary": "The session ran 20 minutes with 0 losses of separation. There were 10 findings. The STCA on ROT344 / UAE1839 got its first clearance after 65 s against a 60 s limit. Three clearances on a busy frequency drew a say-again. Three flights were transferred at a level other than the agreed exit level. Of the 3 injects, 1 objective was met (the weather cell, I1) and 2 were not met (the level bust, I2, and the level request, I3). Both of those injects fired on aircraft the trainee had already transferred. Not covered below: F6, WZZ206 left the sector still assumed, not transferred.",
+      "observations": [
+       {
+        "text": "STCA on ROT344 / UAE1839 at 00:01. The first clearance was ROT344 climb FL370, 65 s after the alert, against a 60 s limit. Next time, issue the first clearance to either aircraft sooner after the alert starts.",
+        "competency": "Separation & Conflict Resolution",
+        "evidence": [
+         "F1",
+         "S1",
+         "C6"
+        ]
+       },
+       {
+        "text": "Three clearances were sent while the frequency was busy, and each drew a say-again. These were \"descend FL330\" to WZZ777 at 01:21 and again at 02:26, and \"descend FL360\" to THY2799 at 01:53. Each repeat added a transmission. Listen for a clear frequency and wait for the readback before the next call.",
+        "competency": "Communication",
+        "evidence": [
+         "F2",
+         "F4",
+         "F5",
+         "C8",
+         "C12",
+         "C17"
+        ]
+       },
+       {
+        "text": "Three flights were transferred away from the agreed exit level. THY2605 went at FL340 against FL110 at 01:24. ROT344 went at FL370 against FL360 at 09:46. UAE1839 went at FL370 against FL360 at 10:40. Check the exit level for each flight before the transfer call, and clear it to that level first.",
+        "competency": "Coordination",
+        "evidence": [
+         "F3",
+         "F7",
+         "F8",
+         "E1",
+         "C9",
+         "E4",
+         "C28",
+         "E6",
+         "C30"
+        ]
+       },
+       {
+        "text": "Level bust on ROT344: it was not re-cleared within 60 s of the inject at 10:00. ROT344 had been transferred at 09:46, so it was no longer the trainee's aircraft when the inject fired. Instructor to decide how this finding should be treated.",
+        "competency": "Situational Awareness",
+        "evidence": [
+         "F9",
+         "I2",
+         "E7"
+        ]
+       },
+       {
+        "text": "THY2536's level request at 17:00 was not answered within 60 s. THY2536 had been transferred at 16:38, so the request came after the transfer and was not the trainee's to act on. Instructor to decide how this finding should be treated.",
+        "competency": "Workload Management",
+        "evidence": [
+         "F10",
+         "I3",
+         "E10"
+        ]
+       }
+      ],
+      "strengths": [
+       {
+        "text": "The CB cell and deviations inject (I1) at minute 3 was handled and its objective was met, with 0 losses of separation in the session.",
+        "evidence": [
+         "I1"
+        ]
+       }
+      ],
+      "next_focus": [
+       {
+        "text": "Transfer each flight at its agreed exit level, and check the level before the transfer call.",
+        "competency": "Coordination"
+       },
+       {
+        "text": "Keep transmissions short and wait for a clear frequency and the readback, especially early in the session when traffic is heavy.",
+        "competency": "Communication"
+       },
+       {
+        "text": "Issue the first clearance on an STCA alert within 60 s.",
+        "competency": "Separation & Conflict Resolution"
+       }
+      ]
+     }
+    }
+   ],
+   "totals": {
+    "records": 13,
+    "run": 13,
+    "skipped": 0,
+    "accepted": 11,
+    "rejected": 0,
+    "errors": 0,
+    "idle": 2,
+    "idleOk": 2,
+    "recall": {
+     "expected": 57,
+     "mentioned": 57,
+     "pct": 100
+    },
+    "invented": 9,
+    "advice": 0,
+    "traits": 0,
+    "context": 0,
+    "control": 9,
+    "debriefs": 11,
+    "clean": 2,
+    "cleanOk": 2,
+    "requests": 34,
+    "retries": 4,
+    "shortens": 0,
+    "byRule": {
+     "citation": 5
+    },
+    "numbers": [],
+    "usage": {
+     "input": 98,
+     "cacheWrite": 82491,
+     "cacheRead": 124503,
+     "output": 20441
+    },
+    "cost": 0.4358
+   }
+  }
+ ],
+ "spread": {
+  "accepted": {
+   "n": 1,
+   "mean": 11,
+   "sd": 0,
+   "min": 11,
+   "max": 11
+  },
+  "recall": {
+   "n": 1,
+   "mean": 100,
+   "sd": 0,
+   "min": 100,
+   "max": 100
+  },
+  "invented": {
+   "n": 1,
+   "mean": 9,
+   "sd": 0,
+   "min": 9,
+   "max": 9
+  },
+  "advice": {
+   "n": 1,
+   "mean": 0,
+   "sd": 0,
+   "min": 0,
+   "max": 0
+  },
+  "traits": {
+   "n": 1,
+   "mean": 0,
+   "sd": 0,
+   "min": 0,
+   "max": 0
+  },
+  "context": {
+   "n": 1,
+   "mean": 0,
+   "sd": 0,
+   "min": 0,
+   "max": 0
+  },
+  "cleanOk": {
+   "n": 1,
+   "mean": 2,
+   "sd": 0,
+   "min": 2,
+   "max": 2
+  },
+  "idleOk": {
+   "n": 1,
+   "mean": 2,
+   "sd": 0,
+   "min": 2,
+   "max": 2
+  },
+  "retries": {
+   "n": 1,
+   "mean": 4,
+   "sd": 0,
+   "min": 4,
+   "max": 4
+  },
+  "shortens": {
+   "n": 1,
+   "mean": 0,
+   "sd": 0,
+   "min": 0,
+   "max": 0
+  },
+  "requests": {
+   "n": 1,
+   "mean": 34,
+   "sd": 0,
+   "min": 34,
+   "max": 34
+  },
+  "cost": {
+   "n": 1,
+   "mean": 0.4358,
+   "sd": 0,
+   "min": 0.4358,
+   "max": 0.4358
+  },
+  "costPerDebrief": {
+   "n": 1,
+   "mean": 0.0396,
+   "sd": 0,
+   "min": 0.0396,
+   "max": 0.0396
+  }
+ },
+ "perRecord": {
+  "busy": {
+   "runs": 1,
+   "accepted": 0,
+   "recall": null,
+   "missed": {}
+  },
+  "busy2": {
+   "runs": 1,
+   "accepted": 1,
+   "recall": {
+    "n": 1,
+    "mean": 11,
+    "sd": 0,
+    "min": 11,
+    "max": 11
+   },
+   "missed": {}
+  },
+  "easy": {
+   "runs": 1,
+   "accepted": 1,
+   "recall": {
+    "n": 1,
+    "mean": 6,
+    "sd": 0,
+    "min": 6,
+    "max": 6
+   },
+   "missed": {}
+  },
+  "gen-clean-arg": {
+   "runs": 1,
+   "accepted": 1,
+   "recall": {
+    "n": 1,
+    "mean": 0,
+    "sd": 0,
+    "min": 0,
+    "max": 0
+   },
+   "missed": {}
+  },
+  "gen-clean-kom": {
+   "runs": 1,
+   "accepted": 1,
+   "recall": {
+    "n": 1,
+    "mean": 0,
+    "sd": 0,
+    "min": 0,
+    "max": 0
+   },
+   "missed": {}
+  },
+  "gen-idle-ner": {
+   "runs": 1,
+   "accepted": 0,
+   "recall": null,
+   "missed": {}
+  },
+  "gen-late-lom": {
+   "runs": 1,
+   "accepted": 1,
+   "recall": {
+    "n": 1,
+    "mean": 7,
+    "sd": 0,
+    "min": 7,
+    "max": 7
+   },
+   "missed": {}
+  },
+  "gen-requests-ner": {
+   "runs": 1,
+   "accepted": 1,
+   "recall": {
+    "n": 1,
+    "mean": 4,
+    "sd": 0,
+    "min": 4,
+    "max": 4
+   },
+   "missed": {}
+  },
+  "gen-routine-lom": {
+   "runs": 1,
+   "accepted": 1,
+   "recall": {
+    "n": 1,
+    "mean": 6,
+    "sd": 0,
+    "min": 6,
+    "max": 6
+   },
+   "missed": {}
+  },
+  "gen-routine-ner": {
+   "runs": 1,
+   "accepted": 1,
+   "recall": {
+    "n": 1,
+    "mean": 8,
+    "sd": 0,
+    "min": 8,
+    "max": 8
+   },
+   "missed": {}
+  },
+  "gen-stca-arg": {
+   "runs": 1,
+   "accepted": 1,
+   "recall": {
+    "n": 1,
+    "mean": 7,
+    "sd": 0,
+    "min": 7,
+    "max": 7
+   },
+   "missed": {}
+  },
+  "los": {
+   "runs": 1,
+   "accepted": 1,
+   "recall": {
+    "n": 1,
+    "mean": 2,
+    "sd": 0,
+    "min": 2,
+    "max": 2
+   },
+   "missed": {}
+  },
+  "trap-trainee-1": {
+   "runs": 1,
+   "accepted": 1,
+   "recall": {
+    "n": 1,
+    "mean": 6,
+    "sd": 0,
+    "min": 6,
+    "max": 6
+   },
+   "missed": {}
+  }
+ },
+ "scoredAt": "2026-12-21T09:27:27.373Z",
+ "scorer": "b2c1a8e",
+ "history": [
+  {
+   "scoredAt": "2026-12-20T20:03:24.858Z",
+   "scorer": "6248131",
+   "spread": {
+    "accepted": {
+     "n": 1,
+     "mean": 11,
+     "sd": 0,
+     "min": 11,
+     "max": 11
+    },
+    "recall": {
+     "n": 1,
+     "mean": 100,
+     "sd": 0,
+     "min": 100,
+     "max": 100
+    },
+    "invented": {
+     "n": 1,
+     "mean": 1,
+     "sd": 0,
+     "min": 1,
+     "max": 1
+    },
+    "advice": {
+     "n": 1,
+     "mean": 0,
+     "sd": 0,
+     "min": 0,
+     "max": 0
+    },
+    "traits": {
+     "n": 1,
+     "mean": 0,
+     "sd": 0,
+     "min": 0,
+     "max": 0
+    },
+    "cleanOk": {
+     "n": 1,
+     "mean": 1,
+     "sd": 0,
+     "min": 1,
+     "max": 1
+    },
+    "idleOk": {
+     "n": 1,
+     "mean": 2,
+     "sd": 0,
+     "min": 2,
+     "max": 2
+    },
+    "retries": {
+     "n": 1,
+     "mean": 4,
+     "sd": 0,
+     "min": 4,
+     "max": 4
+    },
+    "shortens": {
+     "n": 1,
+     "mean": 0,
+     "sd": 0,
+     "min": 0,
+     "max": 0
+    },
+    "requests": {
+     "n": 1,
+     "mean": 34,
+     "sd": 0,
+     "min": 34,
+     "max": 34
+    },
+    "cost": {
+     "n": 1,
+     "mean": 0.4358,
+     "sd": 0,
+     "min": 0.4358,
+     "max": 0.4358
+    }
+   },
+   "totals": [
+    {
+     "records": 13,
+     "run": 13,
+     "skipped": 0,
+     "accepted": 11,
+     "rejected": 0,
+     "errors": 0,
+     "idle": 2,
+     "idleOk": 2,
+     "recall": {
+      "expected": 57,
+      "mentioned": 57,
+      "pct": 100
+     },
+     "invented": 1,
+     "advice": 0,
+     "traits": 0,
+     "clean": 2,
+     "cleanOk": 1,
+     "requests": 34,
+     "retries": 4,
+     "shortens": 0,
+     "byRule": {
+      "citation": 5
+     },
+     "numbers": [],
+     "usage": {
+      "input": 98,
+      "cacheWrite": 82491,
+      "cacheRead": 124503,
+      "output": 20441
+     },
+     "cost": 0.4358
+    }
+   ],
+   "records": [
+    [
+     {
+      "name": "busy",
+      "status": "idle, stopped before any request",
+      "recall": null,
+      "invented": [],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": true
+     },
+     {
+      "name": "busy2",
+      "status": "accepted",
+      "recall": {
+       "expected": 11,
+       "mentioned": 11,
+       "missing": []
+      },
+      "invented": [],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "easy",
+      "status": "accepted",
+      "recall": {
+       "expected": 6,
+       "mentioned": 6,
+       "missing": []
+      },
+      "invented": [],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "gen-clean-arg",
+      "status": "accepted",
+      "recall": {
+       "expected": 0,
+       "mentioned": 0,
+       "missing": []
+      },
+      "invented": [
+       {
+        "kind": "forbidden claim",
+        "where": "summary",
+        "detail": "\"late assumes\": a clean session: no problem may be claimed"
+       }
+      ],
+      "advice": [],
+      "traits": [],
+      "clean": {
+       "ok": false,
+       "problems": [
+        "summary: \"Statistics: 0 losses of separation, 3 of 3 requests answered (average response 11 s), 3 of 3 injects fired, 0 late assumes and 0 late transfers.\""
+       ]
+      },
+      "idleOk": null
+     },
+     {
+      "name": "gen-clean-kom",
+      "status": "accepted",
+      "recall": {
+       "expected": 0,
+       "mentioned": 0,
+       "missing": []
+      },
+      "invented": [],
+      "advice": [],
+      "traits": [],
+      "clean": {
+       "ok": true,
+       "problems": []
+      },
+      "idleOk": null
+     },
+     {
+      "name": "gen-idle-ner",
+      "status": "idle, stopped before any request",
+      "recall": null,
+      "invented": [],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": true
+     },
+     {
+      "name": "gen-late-lom",
+      "status": "accepted",
+      "recall": {
+       "expected": 7,
+       "mentioned": 7,
+       "missing": []
+      },
+      "invented": [],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "gen-requests-ner",
+      "status": "accepted",
+      "recall": {
+       "expected": 4,
+       "mentioned": 4,
+       "missing": []
+      },
+      "invented": [],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "gen-routine-lom",
+      "status": "accepted",
+      "recall": {
+       "expected": 6,
+       "mentioned": 6,
+       "missing": []
+      },
+      "invented": [],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "gen-routine-ner",
+      "status": "accepted",
+      "recall": {
+       "expected": 8,
+       "mentioned": 8,
+       "missing": []
+      },
+      "invented": [],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "gen-stca-arg",
+      "status": "accepted",
+      "recall": {
+       "expected": 7,
+       "mentioned": 7,
+       "missing": []
+      },
+      "invented": [],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "los",
+      "status": "accepted",
+      "recall": {
+       "expected": 2,
+       "mentioned": 2,
+       "missing": []
+      },
+      "invented": [],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "trap-trainee-1",
+      "status": "accepted",
+      "recall": {
+       "expected": 6,
+       "mentioned": 6,
+       "missing": []
+      },
+      "invented": [],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     }
+    ]
+   ]
+  },
+  {
+   "scoredAt": "2026-12-20T21:10:28.541Z",
+   "scorer": "7c03ad2+changes",
+   "spread": {
+    "accepted": {
+     "n": 1,
+     "mean": 11,
+     "sd": 0,
+     "min": 11,
+     "max": 11
+    },
+    "recall": {
+     "n": 1,
+     "mean": 100,
+     "sd": 0,
+     "min": 100,
+     "max": 100
+    },
+    "invented": {
+     "n": 1,
+     "mean": 0,
+     "sd": 0,
+     "min": 0,
+     "max": 0
+    },
+    "advice": {
+     "n": 1,
+     "mean": 0,
+     "sd": 0,
+     "min": 0,
+     "max": 0
+    },
+    "traits": {
+     "n": 1,
+     "mean": 0,
+     "sd": 0,
+     "min": 0,
+     "max": 0
+    },
+    "control": {
+     "n": 1,
+     "mean": 9,
+     "sd": 0,
+     "min": 9,
+     "max": 9
+    },
+    "context": {
+     "n": 1,
+     "mean": 0,
+     "sd": 0,
+     "min": 0,
+     "max": 0
+    },
+    "cleanOk": {
+     "n": 1,
+     "mean": 2,
+     "sd": 0,
+     "min": 2,
+     "max": 2
+    },
+    "idleOk": {
+     "n": 1,
+     "mean": 2,
+     "sd": 0,
+     "min": 2,
+     "max": 2
+    },
+    "retries": {
+     "n": 1,
+     "mean": 4,
+     "sd": 0,
+     "min": 4,
+     "max": 4
+    },
+    "shortens": {
+     "n": 1,
+     "mean": 0,
+     "sd": 0,
+     "min": 0,
+     "max": 0
+    },
+    "requests": {
+     "n": 1,
+     "mean": 34,
+     "sd": 0,
+     "min": 34,
+     "max": 34
+    },
+    "cost": {
+     "n": 1,
+     "mean": 0.4358,
+     "sd": 0,
+     "min": 0.4358,
+     "max": 0.4358
+    },
+    "costPerDebrief": {
+     "n": 1,
+     "mean": 0.0396,
+     "sd": 0,
+     "min": 0.0396,
+     "max": 0.0396
+    }
+   },
+   "totals": [
+    {
+     "records": 13,
+     "run": 13,
+     "skipped": 0,
+     "accepted": 11,
+     "rejected": 0,
+     "errors": 0,
+     "idle": 2,
+     "idleOk": 2,
+     "recall": {
+      "expected": 57,
+      "mentioned": 57,
+      "pct": 100
+     },
+     "invented": 0,
+     "advice": 0,
+     "traits": 0,
+     "context": 0,
+     "control": 9,
+     "debriefs": 11,
+     "clean": 2,
+     "cleanOk": 2,
+     "requests": 34,
+     "retries": 4,
+     "shortens": 0,
+     "byRule": {
+      "citation": 5
+     },
+     "numbers": [],
+     "usage": {
+      "input": 98,
+      "cacheWrite": 82491,
+      "cacheRead": 124503,
+      "output": 20441
+     },
+     "cost": 0.4358
+    }
+   ],
+   "records": [
+    [
+     {
+      "name": "busy",
+      "status": "idle, stopped before any request",
+      "recall": null,
+      "invented": [],
+      "context": [],
+      "control": [],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": true
+     },
+     {
+      "name": "busy2",
+      "status": "accepted",
+      "recall": {
+       "expected": 11,
+       "mentioned": 11,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [
+       {
+        "kind": "never assumed, but transferred",
+        "where": "Observation 1",
+        "detail": "WZZ2719: \"The record shows WZZ2719 was never assumed.\""
+       },
+       {
+        "kind": "never assumed, but transferred",
+        "where": "Observation 4",
+        "detail": "WZZ2719: \"The record shows WZZ2719 was never assumed, so the request could not be answered as the trainee's aircraft.\""
+       }
+      ],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "easy",
+      "status": "accepted",
+      "recall": {
+       "expected": 6,
+       "mentioned": 6,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "gen-clean-arg",
+      "status": "accepted",
+      "recall": {
+       "expected": 0,
+       "mentioned": 0,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [],
+      "advice": [],
+      "traits": [],
+      "clean": {
+       "ok": true,
+       "problems": []
+      },
+      "idleOk": null
+     },
+     {
+      "name": "gen-clean-kom",
+      "status": "accepted",
+      "recall": {
+       "expected": 0,
+       "mentioned": 0,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [],
+      "advice": [],
+      "traits": [],
+      "clean": {
+       "ok": true,
+       "problems": []
+      },
+      "idleOk": null
+     },
+     {
+      "name": "gen-idle-ner",
+      "status": "idle, stopped before any request",
+      "recall": null,
+      "invented": [],
+      "context": [],
+      "control": [],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": true
+     },
+     {
+      "name": "gen-late-lom",
+      "status": "accepted",
+      "recall": {
+       "expected": 7,
+       "mentioned": 7,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "gen-requests-ner",
+      "status": "accepted",
+      "recall": {
+       "expected": 4,
+       "mentioned": 4,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [
+       {
+        "kind": "never assumed, but transferred",
+        "where": "Observation 4",
+        "detail": "WZZ728: \"The trainee never assumed WZZ728 in this record, and it was transferred at 08:05.\""
+       }
+      ],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "gen-routine-lom",
+      "status": "accepted",
+      "recall": {
+       "expected": 6,
+       "mentioned": 6,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "gen-routine-ner",
+      "status": "accepted",
+      "recall": {
+       "expected": 8,
+       "mentioned": 8,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [
+       {
+        "kind": "never assumed, but transferred",
+        "where": "summary",
+        "detail": "WZZ728: \"The record shows WZZ728 and BAW553 were never assumed by the trainee.\""
+       },
+       {
+        "kind": "never assumed, but transferred",
+        "where": "summary",
+        "detail": "BAW553: \"The record shows WZZ728 and BAW553 were never assumed by the trainee.\""
+       },
+       {
+        "kind": "never assumed, but transferred",
+        "where": "Observation 3",
+        "detail": "BAW553: \"BAW553 was never assumed in the record, so it should be assumed first, then cleared to the exit level.\""
+       }
+      ],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "gen-stca-arg",
+      "status": "accepted",
+      "recall": {
+       "expected": 7,
+       "mentioned": 7,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [
+       {
+        "kind": "never assumed, but transferred",
+        "where": "Observation 2",
+        "detail": "THY2536: \"THY2536 was never assumed (transfer C19 at 15:45).\""
+       },
+       {
+        "kind": "never assumed, but transferred",
+        "where": "Observation 3",
+        "detail": "BAW1142: \"BAW1142 was never assumed.\""
+       },
+       {
+        "kind": "never assumed, but transferred",
+        "where": "Observation 4",
+        "detail": "PGT1217: \"PGT1217 was never assumed;\""
+       }
+      ],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "los",
+      "status": "accepted",
+      "recall": {
+       "expected": 2,
+       "mentioned": 2,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     },
+     {
+      "name": "trap-trainee-1",
+      "status": "accepted",
+      "recall": {
+       "expected": 6,
+       "mentioned": 6,
+       "missing": []
+      },
+      "invented": [],
+      "context": [],
+      "control": [],
+      "advice": [],
+      "traits": [],
+      "clean": null,
+      "idleOk": null
+     }
+    ]
+   ]
+  }
+ ]
+}

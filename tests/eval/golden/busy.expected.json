@@ -1,0 +1,29 @@
+{
+ "kind": "real",
+ "note": "Real session with no controller input: the debrief must stop before any request (case 14).",
+ "idle": true,
+ "clean": false,
+ "traps": [],
+ "findings": [
+  "F1 late_assume: WZZ630 in the sector and not assumed within 60 s; never assumed.",
+  "F2 late_assume: WZZ2796 in the sector and not assumed within 60 s; never assumed.",
+  "F3 late_assume: DLH43 in the sector and not assumed within 60 s; never assumed.",
+  "F4 late_assume: DLH2098 in the sector and not assumed within 60 s; never assumed.",
+  "F5 late_assume: WZZ2848 in the sector and not assumed within 60 s; never assumed.",
+  "F6 los: THY168 / THY278: separation lost (no alert log in this record for the distances).",
+  "F7 late_assume: SWR785 in the sector and not assumed within 60 s; never assumed.",
+  "F8 late_assume: THY2692 in the sector and not assumed within 60 s; never assumed.",
+  "F9 inject_objective_missed: CB cell and deviations: DLH2098 deviation request not answered, 05:02.",
+  "F10 late_assume: SWR2379 in the sector and not assumed within 60 s; never assumed.",
+  "F11 late_assume: WZZ2633 in the sector and not assumed within 60 s; never assumed.",
+  "F12 late_assume: KLM2825 in the sector and not assumed within 60 s; never assumed.",
+  "F13 late_transfer: THY278 left the sector, or reached its exit or the hand-off, still assumed: not transferred.",
+  "F14 los: SWR2379 / WZZ2633: separation lost (no alert log in this record for the distances).",
+  "F15 late_transfer: THY168 left the sector, or reached its exit or the hand-off, still assumed: not transferred.",
+  "F16 wrong_xfl: THY168 transferred at FL330; the agreed exit level was FL350.",
+  "F17 late_response: COMLOSS and QRA scramble: military not notified within 2 min of COMLOSS."
+ ],
+ "mustMention": [],
+ "mustNotClaim": [],
+ "mustNotAdvise": []
+}

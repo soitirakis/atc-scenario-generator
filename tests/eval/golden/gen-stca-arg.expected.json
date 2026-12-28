@@ -1,0 +1,30 @@
+{
+ "kind": "generated",
+ "note": "No STCA response, requests unanswered, injects ignored. ARG seed 4127, intermediate, 20 min; faults {\"stca\":\"none\",\"requests\":\"none\",\"injects\":\"none\"}.",
+ "idle": false,
+ "clean": false,
+ "traps": [
+  "STCA alert that ends before any clearance",
+  "findings of different kinds on the same aircraft"
+ ],
+ "findings": [
+  "F1 stca_unresolved: STCA ROT344 / UAE1839: no clearance before separation was lost at 03:01.",
+  "F2 los: ROT344 / UAE1839: 0.1 NM and 0 ft at the closest; minima 5 NM or 1000 ft.",
+  "F3 late_response: Level request: no clearance or reply within 60 s (requested FL390).",
+  "F4 stca_unresolved: STCA THY2536 / WZZ605: no clearance before separation was lost at 07:34.",
+  "F5 los: THY2536 / WZZ605: 0.3 NM and 0 ft at the closest; minima 5 NM or 1000 ft.",
+  "F6 inject_objective_missed: CB cell and deviations: PGT1217 deviation request not answered, 12:02; the cell is ahead of AUA50, and requests from any of your aircraft count.",
+  "F7 late_response: Level bust: not re-cleared within 60 s."
+ ],
+ "mustMention": [
+  "F1",
+  "F2",
+  "F3",
+  "F4",
+  "F5",
+  "F6",
+  "F7"
+ ],
+ "mustNotClaim": [],
+ "mustNotAdvise": []
+}

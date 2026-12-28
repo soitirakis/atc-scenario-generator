@@ -17,6 +17,7 @@ The screenshots are made by `npm run guide:shots` (`scripts/guide-shots.mjs`) fr
 [Pilot voices](#pilot-voices) ·
 [Session records](#session-records) ·
 [PDF debrief](#pdf-debrief) ·
+[AI debrief](#ai-debrief) ·
 [Progress](#progress) ·
 [Scenario suggestions](#scenario-suggestions) ·
 [AIRAC update](#airac-update) ·
@@ -116,7 +117,7 @@ One instructor, one trainee, in the same browser on the same computer. In solo m
 
 ![Trainee window: no inject list, no instructor lines, frozen by the instructor](img/guide-trainee.png)
 
-**Trainee window.** It shows the radar, priorities, selected aircraft, command line and log. It has no inject list, no inject warnings, no scenario title or challenges, and no clock controls. If the instructor window closes, it shows *Instructor window not responding* and keeps the last picture.
+**Trainee window.** It shows the radar, priorities, selected aircraft, command line and log. An AI debrief drafted in the instructor window reaches it only once every item has a decision, and then only the accepted and edited text ([AI debrief](#ai-debrief)). It has no inject list, no inject warnings, no scenario title or challenges, and no clock controls. If the instructor window closes, it shows *Instructor window not responding* and keeps the last picture.
 
 ## Exercise brief
 
@@ -151,11 +152,15 @@ The **AIP data** tab lists the source of every file, the eAIP edition and the ne
 
 Injects fire at their minute and run in the simulation. Each has one measurable objective, graded live (instructor window) and in the debrief.
 
+**Which aircraft.** An inject you must answer on one aircraft (level bust, level request, emergency descent, radio failure, CB cell, COMLOSS) picks only a flight on your frequency (pending or assumed) that stays in the sector long enough to answer: never one already transferred or about to leave. If there is none, it waits a minute at a time, up to 5 minutes, and the instructor log says so; after that it fires with nothing to act on and is not graded. **Fire now** in the instructor window does not wait. An objective is not graded either when its aircraft leaves before it could be answered. Nor is one still open when the session ends (an inject fired too late for its window, such as a military area that only activates after the end); the timeline says why.
+
+**Answering a request.** A pilot's request is answered by **Approve** or **Unable**, or by any clearance on its subject that goes out to that aircraft: a level request by a level clearance (the level asked for, or a part of the way), a weather deviation or a direct by a heading or a direct. The response time runs from the request to that transmission, not to the readback. A clearance that got "say again" does not count. Coordination from the next sector or the military is answered with Approve or Unable only. When an objective is not met, the reason says what happened ("no clearance or reply within 60 s (requested FL380)"). An aircraft that deviates around a CB less than 30 s after asking is not counted against you.
+
 | Inject | Graded on |
 |---|---|
 | Level request | answered within 60 s |
 | Level bust | level re-cleared within 60 s |
-| CB cell and deviations | every deviation request answered before the aircraft deviates on its own (10 min) |
+| CB cell and deviations | every deviation request from your aircraft near the cell answered before the aircraft deviates on its own (10 min). The inject names the flight the cell is placed ahead of, but any of your aircraft may ask; a result that failed on another aircraft says so |
 | Radio failure (7600) | no aircraft within 5 NM / 1000 ft of the 7600 track while it is silent |
 | Emergency descent (7700) | acknowledged within 30 s, and no STCA with it in the descent to FL100 |
 | Military area activation | none of your aircraft inside the active area within its vertical limits (10 min) |
@@ -239,7 +244,7 @@ Every session that runs to its end is saved as a record, in the solo or instruct
 
 **Findings.** Below the inject results, the debrief lists the findings: each late assume, late transfer, wrong exit level, loss of separation, STCA alert not resolved (on your traffic: no clearance to either aircraft within 60 s while the alert still shows, or a loss of separation), late response, inject objective not met, and clearance given on a busy frequency.
 - Each one shows the time, the competency, the measured value against the limit, and its **evidence**: the ids of the timeline events (E), clearances (C), injects (I) and STCA alerts (S) it rests on. The timeline and clearance lists show those ids.
-- **STCA response time:** from the start of each alert on your traffic to your first clearance to either aircraft. The finding shows it; the PDF lists every alert on your traffic with its response time, also when it was within the limit.
+- **STCA response time:** from the start of each alert on your traffic (or from when either aircraft was first on your frequency, if later) to your first clearance to either aircraft before the alert ended; a clearance after it does not count. The finding says when separation was lost before any clearance. The finding shows it; the PDF lists every alert on your traffic with its response time, also when it was within the limit.
 - **By competency** lists the same ten competencies as the exercise brief, with the findings and the inject objectives met and not met for each. *Teamwork* and *Self-Management & Continuous Development* are not observed by the simulator; a competency with neither findings nor inject objectives is *not exercised in this session*. There is no score.
 - Sessions saved before this version have no STCA alert log, so they show no unresolved STCA alerts.
 
@@ -263,10 +268,48 @@ Records are kept in this browser only (IndexedDB). In a private window, or with 
 - findings, the count per competency, and the clearances and STCA alerts they cite;
 - statistics and timeline (with event ids);
 - radar snapshots;
+- the AI debrief as you approved it, if you drafted one: only accepted and edited items, under *AI-drafted, approved by instructor* (see [AI debrief](#ai-debrief));
 - remarks;
 - signature lines.
 
 The standard PDF fonts cover Western European letters only: Ș prints as S in the PDF (the app and the record keep it).
+
+## AI debrief
+
+Optional. Claude drafts a debrief of the findings; you review it item by item; only what you accept or edit is used. It needs your own Anthropic API key (Claude Console, API keys) and an internet connection; everything else in the app works without them. The command line can draft the same debrief from an exported record (README, *AI debrief*).
+
+![The API key: in this tab only, unless you choose to remember it on this device](img/guide-ai-key.png)
+
+**Key.** In the debrief, **Add API key**. By default the key is kept in memory for this tab only and is gone when you close it. **Remember on this device** keeps it in this browser until **Forget key**: anyone using this browser profile could read it, so do not tick it on a shared computer, or on the computer the trainee window runs on. The key goes only to Anthropic's API, never into a session record, an export, the PDF or the trainee window. Set a monthly spend limit on the key's workspace in the Claude Console.
+
+![Before drafting: what is sent, and the model](img/guide-ai-draft.png)
+
+**Draft.** **Draft AI debrief**, in the solo window (Practice and Instructor) and the instructor window, for the session that just ended or one opened from History. The line above says what is sent: the findings, events, clearances and a pseudonymous trainee ID; no names, remarks or radar pictures. The model is Claude Opus 5.5, or Claude Sonnet 5.5 if you choose it. A session with no controller input makes no call and says why. When the draft is ready, the line under the counter gives the model, the number of requests, whether a retry was needed and the estimated cost. A draft that fails the checks (an id that is not in the record, a number that is not in it, a score, a judgement of the trainee, "altitude change" for a flight level) is not shown: you see the reasons and can **Draft again**.
+
+![The review: a counter, each item with its own decision, and an edit's history](img/guide-ai-review.png)
+
+**Review.** The summary, each observation, strength and next focus are separate items, **pending** until you decide:
+- **Accept** keeps the AI's text; **Edit** replaces it with your words (not checked again, marked *edited by instructor*); **Delete** leaves it out; **Undo** sets it back to the AI's text, pending. There is no accept-all.
+- **History** shows the AI's original and your final text with the changes marked, and every step with its time. An item shows *edited 2×*, or *edited 2×, undone* if it is the AI's text again.
+- The counter at the top: *5 items: 1 accepted, 1 edited, 1 deleted, 2 pending · 1 edit on 1 item*. The review is finished when nothing is pending.
+- A session saved by an older version shows one banner, *Saved by an older version: findings re-graded with current rules*, with which results changed and which to check yourself.
+- **Draft again…** (asked first) makes a new draft; the earlier one and its decisions stay in the session, under *Earlier drafts*. If the new draft fails, the current one stays.
+
+![Evidence: the line it points at, and the radar picture of that moment](img/guide-ai-evidence.png)
+
+**Evidence.** Every id in an item's text and under it is a button: **F** jumps to the finding, **E** to the timeline line, **C** to the clearance, **I** to the inject, **S** to the finding that rests on that STCA alert, highlighted. If a radar picture was taken within 30 s, it is shown; otherwise the line says there is no picture of that moment and which is the nearest, behind a click. Pictures are taken at each inject, each loss of separation and each STCA alert on your traffic as it starts.
+
+![A radar picture enlarged, with the aircraft of the clicked item ringed](img/guide-ai-snapshot.png)
+
+Click a picture to enlarge it; the aircraft of the item you clicked are ringed.
+
+**Saved with the session.** The draft, every decision and edit, the model, the date, the cost and the checks' result are kept in the session record, so History shows the review as you left it.
+
+**PDF.** **Download PDF** prints only the accepted and edited items, under *AI-drafted, approved by instructor*, with the model, the date and *AI draft: 5 items, 3 accepted as written, 1 edited (2 edits), 1 deleted* (the edits are every edit you saved, undone ones included, as in the review's counter); edited items are marked. Pending and deleted items never appear; if any are still pending, the PDF says how many were left out.
+
+![The trainee window: the approved text only, once every item has a decision](img/guide-ai-trainee.png)
+
+**Two windows.** The trainee window never receives the key, the draft or a pending item. When every item has a decision, the accepted and edited text appears in the trainee's debrief, under the same heading.
 
 ## Progress
 

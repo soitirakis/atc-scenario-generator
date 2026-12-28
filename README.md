@@ -194,16 +194,16 @@ In the instructor window, **Instructor → Exercise brief → Check exercise** d
 
 Every session that runs to its end is saved as a **session record** in the solo or instructor window. The trainee window keeps none, because it has no simulator. Trainee and instructor names are optional and are asked on the start overlay.
 
-A record (`schemaVersion: 3`, defined and checked in `src/records.js`; version 1 and 2 files still import) holds:
+A record (`schemaVersion: 5`, defined and checked in `src/records.js`; versions 1 to 4 still import) holds:
 - the scenario file, which includes the seed, country and sector, plus the band of a sector layer;
 - the trainee and instructor names;
 - the per-inject grading results;
 - the timeline;
 - the debrief statistics;
-- the full clearance log: every transmission, assume, transfer and answer, with how it ended (`ok`, `blocked` on a busy frequency, `no reply`, `unable`, `say again`);
-- the **STCA alert log** (version 3): each alert from its first prediction to its end, with the time separation was lost, the closest distance while it was lost, and whether either aircraft was on our frequency. The Sim only records it (`Sim.logAlerts`); nothing in the simulation reads it;
+- the full clearance log: every transmission, assume, transfer and answer, with how it ended (`ok`, `blocked` on a busy frequency, `no reply`, `unable`, `say again`). From version 5 it also lists the traffic in the sector when the session started, which is assumed then: an entry "assumed at start" at 00:00 marked `by: "system"`, not a controller action (`startControl: "logged"`). Older records open with `startControl: "not logged"`: which aircraft were assumed at the start is not known, and the AI debrief tools infer it and say so;
+- the **STCA alert log** (version 3): each alert from its first prediction to its end, with the time separation was lost, the closest distance while it was lost, and whether either aircraft was on our frequency. The Sim only records it (`Sim.logAlerts`); nothing in the simulation reads it; From version 4 each alert also has `clearableAt`: the first moment the trainee could clear either aircraft (an older record has none, and its response times count from the alert's start).
 - an **id** on every timeline event (`E1`, `E2`, ...), clearance (`C1`, ...), inject (`I1`, ...) and STCA alert (`S1`, ...), so findings can point at them (version 3; older records get ids by position and no alert log);
-- **radar snapshots** taken during the session at each inject and each loss of separation: the radar as drawn at that moment, at most 800 px wide as JPEG, up to 24 per session;
+- **radar snapshots** taken during the session at each inject, each loss of separation and (version 6) each STCA alert on your traffic as it starts: the radar as drawn at that moment, at most 800 px wide as JPEG, up to 24 per session, at most 8 of them STCA; from version 6 each keeps where the aircraft were in it, so one can be ringed when the picture is enlarged;
 - **instructor remarks**, typed in the debrief and saved as you type.
 
 Records stay in the browser's IndexedDB (`src/store.js`): no login, no server, nothing leaves the computer unless you export it. On the **History** tab:
@@ -225,7 +225,7 @@ If the browser gives the page no storage (a private window, blocked site data), 
 - the instructor remarks, and signature lines for trainee and instructor.
 
 **Findings.** The debrief (and its PDF) lists what the record shows the trainee did outside the limits, built by `src/findings.js` (no DOM) from the record alone:
-- **Types:** late assume, late transfer, wrong exit level, loss of separation, STCA alert not resolved (on our traffic: no clearance to either aircraft within 60 s of the alert's start while it still shows, or a loss of separation whatever the response; an alert that ends on its own before 60 s is not one), late response (an inject graded on a response time, answered after the limit or not at all), inject objective not met (any other reason), and a clearance given on a busy frequency (the pilot's "say again"; the pseudo-pilot's own "say again" is not counted).
+- **Types:** late assume, late transfer, wrong exit level, loss of separation, STCA alert not resolved (on our traffic: no clearance to either aircraft within 60 s while the alert still shows, counted from the alert's start or from when the trainee could first clear either aircraft if that is later, and only a clearance before the alert ended counts, or a loss of separation whatever the response; an alert that ends on its own before 60 s is not one), late response (an inject graded on a response time, answered after the limit or not at all), inject objective not met (any other reason), and a clearance given on a busy frequency (the pilot's "say again"; the pseudo-pilot's own "say again" is not counted).
 - **Each finding** has an id, a time, the ids of the record entries it rests on, the aircraft, the measured value against the limit (from `GRADING`, `ROUTINE`, `SEPARATION` or `CIVMIL`; none where the record holds no number), and one competency. `validateFindings` checks that every id exists in the record and that each entry names the finding's aircraft.
 - **STCA response time:** for each STCA alert on our traffic, the time from the alert's start to the first clearance to either aircraft that went through and moves an aircraft (not an assume, a transfer or an acknowledgement). It is in the finding, and the PDF lists every alert on our traffic with its response time, also those within the limit.
 - **Competencies** use the ICAO ATCO competency names (see Exercise brief); a finding's competency comes from `FINDINGS.competency`, or for an inject from `FINDINGS.injectCompetency`, always one of the competencies that inject type exercises.
@@ -289,6 +289,8 @@ src/
   exercise.js         exercise brief: a headless run of a scenario, its traffic, conflicts, injects, warnings and hints (no DOM)
   recommend.js        suggest the next scenario from a trainee's records, with reasons (no DOM)
   findings.js         findings from a session record, each with the record ids it rests on, and the count per competency (no DOM)
+  debrief-schema.js   AI debrief: the answer's JSON schema and validateDebrief (no DOM, no network)
+  debrief-tools.js    AI debrief: the read-only tools over a record, and what is never sent (no DOM, no network)
   competencies.js     the ICAO ATCO competency names and the competencies each inject type exercises
   phraseology.js      pilot transmissions as spoken ICAO phraseology (no DOM)
   voice.js            speaks them with the browser's speech synthesis, in their radio slots, at 1× only
@@ -304,6 +306,8 @@ scripts/
   performance-lib.mjs WRAP table parser and unit conversion (unit tested)
   screenshots.mjs     regenerate the README screenshot and GIF in docs/img/ (Playwright)
   guide-shots.mjs     regenerate the user guide's screenshots, docs/img/guide-*.png (Playwright)
+  debrief.mjs         optional AI debrief of a session record (Claude API, key from ANTHROPIC_API_KEY)
+  debrief-lib.mjs     the debrief agent loop, with the client passed in (unit tested with a mock)
   coverage-badge.mjs  coverage summary -> shields.io badge JSON, published with the site
   test-counts.mjs     test counts in docs/TEST-STRATEGY.md from the test runners (CI checks them)
 tests/
@@ -437,7 +441,16 @@ npm run airac                                    # current cycle, report only
 npm run airac -- --edition 2026-10-29            # a specific eAIP edition
 npm run airac -- --write                         # apply, then run npm test and commit
 npm run airac -- --status-file status.json       # also write the result as JSON
+node scripts/airac-check.mjs                     # the weekly check: what issues it would open
 ```
+
+**Weekly check.** `.github/workflows/airac-check.yml` runs every Monday (and by hand from the Actions tab). It runs the report, never `--write`, for the edition in force by the AIRAC calendar and for the next one, and opens an issue when:
+- `data/RO` is behind the edition in force (an older edition, a change in points, VOR/DMEs or military areas, or a stale amendment label);
+- the next edition is published and differs from `data/RO` (skipped while an open pull request names that edition);
+- a point of a closed gate moved, changed role or is no longer published;
+- the report fails (the eAIP is down, or its layout changed).
+
+It does not open an issue that is already open with the same title. On a pull request that touches the AIRAC scripts it runs the same report without opening issues.
 
 - **Source:** the ROMATSA eAIP, as PDF: ENR 4.1, ENR 4.4 and ENR 5.2. There is a new edition every AIRAC cycle.
 - **New points added by `--write`:** entry/exit points only (`E`, `X`, `EX`); the point set is curated.
@@ -534,7 +547,67 @@ What the script does and doesn't do:
 
 When the page runs inside a claude.ai artifact, **Generate with Claude** writes a scenario from the instructor's objective. It uses the viewer's own Claude account through the artifact runtime, and the injects it picks run in the simulator.
 
-Outside claude.ai the button stays hidden and the local builder is used. A standalone deployment that wants this would need a small backend holding an API key. Never put a key in browser code.
+Outside claude.ai the button stays hidden and the local builder is used. A standalone deployment that wants this would need a small backend holding an API key. Never put a key in browser code. The optional AI debrief is a command-line script for the same reason (see AI debrief).
+
+## AI debrief (optional)
+
+Claude can draft a **debrief** of a saved session **in the app** (the debrief of a session, or any session opened from History) or **on the command line** (`npm run debrief -- <session-record.json> [--out <debrief.json>]`). Both use the same agent, prompt, checks and model settings (`src/debrief-core.js`), with your own Anthropic API key. It is a drafting aid: the AI drafts, the findings decide, the instructor approves. In the app nothing reaches the PDF or the trainee until the instructor has accepted or edited it, item by item.
+
+**In the app** ([user guide](docs/USER-GUIDE.md#ai-debrief)):
+- **Your key, kept in the browser.** Paste it in *Add API key*: by default it is kept in memory for this tab only and is gone when the tab closes. *Remember on this device* keeps it in this browser's storage until *Forget key*; anyone using this browser profile could read it, so do not remember it on a shared computer, or on the computer the trainee window runs on. The page sends it only to the Anthropic API (`api.anthropic.com`), with each request, and it is never in a session record, an export, the PDF, the trainee window or a log. Requests go straight from the browser (with the header the API requires for that).
+- **Drafting.** *Draft AI debrief* beside the findings, in the solo window (Practice and Instructor) and the instructor window, never the trainee window. Before: what is sent and the model (Opus 5.5 by default, Sonnet 5.5 as an option). After: the model, requests, retry and estimated cost. A session with no controller input makes no call and says why; a draft that fails the checks shows only the reasons. *Draft again* (asked first) keeps the earlier draft and its decisions in the record.
+- **Review.** The summary, each observation, strength and next focus are separate items, pending until you accept, edit or delete each one (there is no accept-all). An edit is your own text: it is not checked again, it is marked *edited by instructor*, and every version is kept with its time (*History* shows the AI's original and your text with the changes marked). Record ids in the text and the evidence buttons jump to that line of the findings, timeline or clearances, and show the radar picture of that moment (or say which picture is the nearest). A counter at the top says how many items are accepted, edited, deleted and pending, and the number of edits. A session saved by an older version shows one banner saying which results were re-graded.
+- **Saved with the session.** The draft, every decision and edit, the model, date, cost and the checks' result are kept in the session record (version 6), so History shows the review as it was left. Never the key.
+- **PDF.** Only accepted and edited items, under *AI-drafted, approved by instructor*, with the model, the date and the line *AI draft: N items, X accepted as written, Y edited (Z edits), W deleted* (Z counts every edit saved in the review, undone ones included, as the review's counter does); edited items are marked. Pending and deleted items never appear; if any item is still pending, the PDF says how many were left out.
+- **Two windows.** The trainee window never receives the key, the draft or a pending item. Once you have decided every item, the approved text appears in the trainee's debrief under the same heading.
+
+**On the command line**, the debrief goes to `--out`, or to the terminal without it.
+
+**Both:**
+
+- **The command line's key** comes from `ANTHROPIC_API_KEY` in your shell; it is never stored. Without it the script sends nothing and says how to set it.
+- **Pinned model.** `DEBRIEF.model` in `src/debrief-core.js` is `claude-opus-5-5`, effort `medium`; every request uses it (in the app you may pick Sonnet 5.5 instead), and the output and the record keep it. There is no fallback model: if Claude declines, the run stops with a clear message, writes no debrief, and does not try another model.
+- **What it does.** An agent (`src/debrief-core.js`, the same in the app and on the command line) reads the record through five read-only tools (`src/debrief-tools.js`): `list_findings`, `get_events(from, to)`, `get_clearances(callsign)`, `get_aircraft(callsign)` and `get_grading(inject)`. It answers in the JSON of `src/debrief-schema.js`: a `summary`, `observations` (text, competency, evidence ids), `strengths` (text, evidence ids) and `next_focus` (text, competency).
+- **It explains the findings; it adds none and scores nothing.** `validateDebrief` checks the answer before anything is printed:
+  - every observation cites at least one finding (`F...`) and only ids that exist in the record, and takes the competency of a finding it cites;
+  - at most 5 observations, ordered by safety impact (losses of separation, then STCA alerts, then the rest), and the findings they have no room for named in the summary (every id the summary names must exist); findings of different kinds (a level bust and a late answer to a request) are not grouped in one observation unless they concern the same aircraft; no words that characterise the trainee ("loses the picture", "struggled"): observations describe what happened;
+  - no text has a score, rating or grade, a percentage, an "x/10" or "x/100", or a person's name;
+  - every number is one the record holds (a time, a measured value, a limit, a level); a count written "N of M" or "N/M" must be one of the session's (requests answered, injects fired, objectives met or not met, findings of a type out of all findings).
+  A session with no controller input (no clearance, assume, transfer or reply) stops before anything is sent (exit 3). Times in the answer (mm:ss) must be times of the record, and advice is only for aircraft the trainee had assumed (for one never assumed: assume it first).
+  A record saved by an older version of the simulator is **re-graded with the current rules** where the record allows it: an inject that fired on an aircraft already transferred is not graded, an objective still open at the end is not graded, and a level request is answered by any level clearance or reply to it (a busy2 request cleared to FL380 14 s after it, stored as "not answered", is met). The debrief uses these results, and the command line lists them for the instructor, with the stored result. Results the record cannot be re-graded from (the CB cell, coordination) are kept and marked as graded by an older engine, by the version the record was saved as. The instructor is told once, above the draft; the draft itself does not repeat it.
+  A rejected answer gets one retry with the reasons; an answer rejected only for length (a text, the summary or a list too long) gets up to 2 more attempts that only ask to shorten, naming the field and how many characters it is over. A run makes 12 requests at most. If the last attempt is rejected too, no debrief is written (nothing on the terminal, no `--out` file); the last draft, the validator errors and every rejected answer before it go to `<output>.rejected.json` (`debrief.rejected.json` for `--out debrief.json`, or `session.rejected.json` beside the record without it; gitignored) so the failed run can be inspected. The prompt states each length limit in characters: the summary 1200, each observation, strength and focus text 600, at most 5 observations and 12 strengths or focus items. The output says it is a draft by Claude and a training aid, not an official assessment, and whether a retry was needed (`"retry"`).
+- **At the end of every run** (written, refused, rejected or failed) the script prints one line: the model, the number of requests, whether a retry happened, the input tokens (with cache reads and writes) and output tokens, and the estimated cost at the model's list prices.
+- **What is sent to Anthropic's API:** the session overview (country, sector, traffic level, length, seed, objective and criteria, the debrief statistics, the injects and their results, the per-competency counts) and what the agent asks for through the tools: the findings, timeline events, clearances, STCA alerts and inject grading. Each request also carries the system prompt, the tool definitions and the answer schema.
+- **What is not sent:** the trainee's and instructor's names, the instructor remarks, the radar snapshots, the scenario title, the record id and the date.
+- **How names are kept out.** Pseudonymisation is structural: the trainee field carries the pseudonymous id, and ids, callsigns, numbers and times are sent as they are, never searched or rewritten. The only text searched for a name is the objective and the criteria the instructor typed, and only for whole words in any case: a name of 2 characters or more that is not all digits is replaced by the pseudonymous id; a shorter or numeric name ("1", "A") cannot be told from ordinary text, so an objective or criterion holding it as a word is left out, and the overview says so. The validator's name check works the same way (whole words, never the pseudonym), and the prompt tells Claude to write "the trainee", never the id.
+- **Pseudonymous trainee id.** The trainee is `T-` and 8 hex digits, a salted hash of the name, so the same trainee gets the same id from one run to the next. The salt is `DEBRIEF_SALT` if you set it; otherwise the first run creates `.debrief-salt` in the project folder (32 random bytes, readable by you only, gitignored) and later runs reuse it. There is no built-in default salt. Keep the file (or your `DEBRIEF_SALT`) private and backed up: with it and a list of names, the ids can be matched to people; without it, new ids are made and old ones no longer match. The id is pseudonymous, not anonymous. In the app the salt is random for each draft and never stored: the id only has to hold within one request.
+- **Cost per session.** Claude Opus 5.5 is US$4 per million input tokens and US$20 per million output tokens (cache reads US$0.20). A debrief takes a few requests, each resending the conversation (cached after the first). A session record of 20 to 45 minutes gives about 8 000 to 20 000 characters of overview, findings and events (measured on ARGES sessions with no controller input, foundational to advanced) plus about 4 500 of fixed prompt, so a debrief is estimated at **about US$0.10 to US$0.40**. That is an estimate from these sizes, not a measured run; the line at the end of every run gives the real figures.
+- **Eval plan.** `docs/DEBRIEF-EVAL.md` lists what every real run is checked for, the evaluation suite below, (true to the findings, no characterisation of the trainee, at most 5 observations by safety impact, no grouping of different kinds of finding), the cases found so far, and a log of runs.
+- **Set a spend limit.** Use a separate API key for this script, in a workspace with a monthly spend limit set in the Claude Console, so a mistake (a loop over many records, a shared key) cannot cost more than you chose. The script itself caps a run at 12 requests, one retry and two attempts to shorten.
+- **Data handling.** Requests go to Anthropic's API under your API account's terms. The SDK (`@anthropic-ai/sdk`, Apache-2.0) is a development dependency for the command line only; the app calls the API with the browser's `fetch` and has no SDK in its build.
+
+### How the AI debrief is evaluated
+
+`npm run eval:debrief` runs the debrief on a **golden set** of session records (`tests/eval/golden/`) and scores every answer. It uses your `ANTHROPIC_API_KEY` and never runs in CI or in `npm test`; the scoring itself is unit-tested with canned answers.
+
+- **The golden set:** 4 real sessions (names, remarks and radar snapshots removed), a copy of one with the trainee named "1", and 9 generated sessions played by a scripted controller with faults switched on (`npm run eval:golden` regenerates them exactly). Together they cover every finding type at least twice, 2 clean sessions with no findings and 2 idle sessions with no controller input, and the known traps: a trainee named "1", a level bust on an aircraft just transferred, a request answered by a matching clearance, an STCA alert that ended before any clearance, and findings of different kinds on one aircraft. Each record has an `expected.json`: the findings the debrief must mention, claims it must not make and advice it must not give.
+- **What is measured:** recall of the expected findings; invented claims (evidence that does not exist, an aircraft that neither the evidence nor anything in the record at that time concerns, a forbidden claim); uncited context, reported apart; statements that an aircraft was never assumed when the record shows it was, counted as invented claims; forbidden advice (including clearances for aircraft the trainee never assumed); trait words that got past the validator; whether clean sessions stay clean and idle ones stop before any request; every validator rejection by rule, with the sentence and the likely source of each number "not in the record"; tokens and cost per record, per run and per debrief. `npm run eval:rescore` scores saved runs again with the current scorer, from their saved debriefs, without any request, and keeps the old scores in each report's history.
+- **Options:** Opus 5.5 is the pinned default; `--model claude-sonnet-5-5` compares Sonnet 5.5 on the same set (both at effort `medium`). `--repeat N` runs every record N times and reports the mean, standard deviation and range of each measure, and per record how often each finding was missed, so a one-off difference can be told from a real one. `--only <name>` runs one record; `--max-usd` caps the whole run (default US$3): it stops before a request or a record could pass it, and says which records it skipped.
+- **Output:** one report per model and run, `eval/report-<model>-<date>.md` and `.json` (`-2`, `-3`... for another run the same day, `-<record>` for `--only`); no run overwrites another. Each records the commit it ran on (`+changes` when the debrief or eval code had local changes). A full run also rebuilds the comparison table below and the one in `docs/DEBRIEF-EVAL.md` from every full-run report in `eval/`.
+- **Limits of the method:** claims and advice are checked with patterns and simple rules, not by reading: a wrong statement in words no pattern covers is not caught, and the "never assumed" check only looks at advising sentences that name a callsign. Recall counts a finding as mentioned when it is cited, not whether it is explained well. Without `--repeat` each record runs once, so a model's variation between runs is not measured. 14 records cannot cover every situation; the instructor's own review of real debriefs (the cases in `docs/DEBRIEF-EVAL.md`) remains the main check.
+
+Runs so far (with `--repeat`, the mean and the range):
+
+<!-- eval:readme -->
+| Model | Date | Code | Runs | Records | Accepted | Recall | Invented claims | Forbidden advice | Trait words | Uncited context | Clean sessions clean | Idle stopped | Retries + shortenings | Requests | Cost per run | Cost per debrief |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| claude-opus-5-5 | 2026-12-19 | 41a46c8 | 1 | 13 of 13 | 11 | 96.5% (55/57) | 22 | 1 | 0 | 0 | 2 of 2 | 2 of 2 | 4 + 0 | 47 | US$1.3696 | US$0.1245 |
+| claude-sonnet-5-5 | 2026-12-20 | 6248131 | 1 | 13 of 13 | 11 | 100% (57/57) | 9 | 0 | 0 | 0 | 2 of 2 | 2 of 2 | 4 + 0 | 34 | US$0.4358 | US$0.0396 |
+| claude-opus-5-5 | 2026-12-20 | 7c03ad2 | 3 | 14 of 14 | 12 (all runs) | 100% (all runs) | 17.33 (15–19) | 0 (all runs) | 0 (all runs) | 2.33 (2–3) | 2 (all runs) of 2 | 2 (all runs) of 2 | 1 (0–2) + 1 (0–2) | 49.67 (48–52) | US$1.2007 (US$1.0737–US$1.2658) | US$0.1001 (US$0.0895–US$0.1055) |
+| claude-sonnet-5-5 | 2026-12-20 | 7c03ad2 | 3 | 14 of 14 | 12 (all runs) | 100% (all runs) | 9.67 (8–11) | 0 (all runs) | 0 (all runs) | 1.67 (1–2) | 2 (all runs) of 2 | 2 (all runs) of 2 | 1.67 (1–3) + 0 (all runs) | 35.67 (35–37) | US$0.3286 (US$0.2450–US$0.4486) | US$0.0274 (US$0.0204–US$0.0374) |
+<!-- /eval:readme -->
+
+Every run is scored with the current scorer (`npm run eval:rescore`, cases 19 to 21), against the golden records as they were at its commit; each report keeps its earlier scores in its history. Invented claims include every sentence saying an aircraft was never assumed when the record shows it was (Opus about 17 a run, Sonnet about 9): the debrief tools told both models so until version 5 records and the tools fix (case 21), so on runs before it they measure the tools more than the models. The next `--repeat 3` runs of both models show whether the fix removed them. The two single runs are on older code. Uncited context is an aircraft named in an observation as background (in an STCA alert or event at that time) without citing it: not an invention.
 
 ## Status
 

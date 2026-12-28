@@ -109,7 +109,9 @@ describe('COMLOSS escalation', () => {
   });
 
   it('joins the silent aircraft, contact is restored, the fighters return to base', () => {
-    const sim = fresh([at('COMLOSS')]);
+    // in DINSI, near the QRA base (LRCK): the F-16 reaches the silent flight before it leaves the area.
+    // (In ARGES the flight the inject picks is 130 NM away and flying off; the fighters cannot catch it.)
+    const sim = fresh([at('COMLOSS')], RC, 'DIN');
     const g = toQra(sim), q = g.qra, a = g.ac;
     sim.answer(q.id, true);
     for (let i = 0; i < 1500 && q.oat.phase === 'intercept' && sim.get(a.id); i++) sim.step();

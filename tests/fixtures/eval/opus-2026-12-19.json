@@ -1,0 +1,978 @@
+{
+ "_note": "The 11 accepted debriefs of the first Opus evaluation run (claude-opus-5-5, 2026-12-19, eval/report.json): a regression set for the validator.",
+ "busy2": {
+  "summary": "The trainee ran the 20-minute advanced session on ARGES (ARG) to the end. The record has 11 findings. There were 3 losses of separation, totalling 176 s, and the closest was 1.45 NM. All three happened between 01:42 and 03:20, and each followed an STCA alert. All 3 injects fired and none met its objective: the CB cell (WZZ2719 deviated with its request unanswered), the THY1667 level bust (not re-cleared within 60 s) and the DLH753 level request (not answered within 60 s). The trainee answered 12 of 14 requests, with an average response of 18 s. There were no late assumes, no late transfers and no wrong exit levels. Two findings are not covered below because of the five-observation limit. F7: the 02:41 'climb FL350' to THY2600 went out on a busy frequency and the pilot asked for it again. F11: the DLH753 level request at 17:00 was graded as not answered within 60 s, but the record also shows 'climb FL380' to DLH753 at 17:14 (C53). The instructor may want to check that one. The level bust inject fired on THY1667 at 10:00, after the trainee transferred it at 09:53 (C37). That timing is also worth checking.",
+  "observations": [
+   {
+    "text": "AEE1224 / AFR538 (F2, F6): The trainee cleared AEE1224 to descend to FL110 at 00:36 (C5). The STCA alert for this pair started at 00:37 (S3). The first clearance came 37 s later, at 01:14: AFR538 climb FL340 (C9). It did not resolve the alert, and separation was lost at 02:18 (E2), closing to 1.45 NM and 557 ft, the closest point of the session. The trainee controlled both aircraft throughout. When the alert fires, check that the new clearance actually removes the conflict, for example by stopping the descent above or below the other aircraft's level.",
+    "competency": "Separation & Conflict Resolution",
+    "evidence": [
+     "F2",
+     "F6",
+     "S3",
+     "C5",
+     "C9",
+     "E2"
+    ]
+   },
+   {
+    "text": "THY1667 / DLH1078 (F1, F4, F9): The first STCA alert started at 00:18 (S2), before the trainee assumed THY1667 at 00:59 (C8). The first clearance came at 01:29, THY1667 descend FL340 (C10), 71 s after the alert against a 60 s limit. A second alert started at 01:41 (S5). No clearance followed, and separation was lost at 03:20 (E5) at 2.96 NM and 980 ft. THY1667 was under the trainee's control from 00:59 to 09:53. After a resolving clearance, monitor the pair. If a new alert appears, give a further vertical or heading clearance straight away.",
+    "competency": "Separation & Conflict Resolution",
+    "evidence": [
+     "F1",
+     "F4",
+     "F9",
+     "S2",
+     "S5",
+     "C8",
+     "C10",
+     "E5"
+    ]
+   },
+   {
+    "text": "WZZ2719 / ROT266 (F3, F5): The trainee cleared WZZ2719 to climb to FL360 at 00:44 (C6). The STCA alert started at 00:45 (S4). Separation was lost at 01:42 (E1), closing to 4.42 NM and 597 ft. The first clearance came at 02:05, a speed restriction of 255 kt (C13), 80 s after the alert. The record shows that the trainee never assumed either aircraft but still cleared both. The advice is to assume both flights first. Then check the target level against all traffic before clearing a climb, and use a vertical resolution once the alert fires.",
+    "competency": "Separation & Conflict Resolution",
+    "evidence": [
+     "F3",
+     "F5",
+     "S4",
+     "C6",
+     "C13",
+     "E1"
+    ]
+   },
+   {
+    "text": "Level bust inject (F10): The inject fired on THY1667 at 10:00 (I2, E6). It was graded not met at 11:01 because the aircraft was not re-cleared within 60 s (E7). The trainee had transferred THY1667 at FL340 at 09:53 (C37), so no clearance from the trainee appears after the bust. The instructor may want to check how this inject relates to the transfer before debriefing it as a missed re-clearance.",
+    "competency": "Situational Awareness",
+    "evidence": [
+     "F10",
+     "I2",
+     "E6",
+     "E7",
+     "C37"
+    ]
+   },
+   {
+    "text": "CB cell (F8): The weather inject fired at 03:00 (I1, E3). At 03:01, WZZ2719 deviated on its own with its request unanswered (E4). This happened while the three STCA/loss-of-separation situations above were running. The trainee told WZZ2719 to resume own navigation at 04:06 (C26), but had never assumed it. The advice is to assume the flight first, then answer a deviation request with an approval or an alternative before the aircraft turns on its own.",
+    "competency": "Management of Non-routine Situations",
+    "evidence": [
+     "F8",
+     "I1",
+     "E3",
+     "E4",
+     "C26"
+    ]
+   }
+  ],
+  "strengths": [
+   {
+    "text": "For the first STCA alert, DLH753 / AEE1224 at 00:01, the trainee cleared AEE1224 to descend to FL110 at 00:36 (C5). That was 35 s after the alert, and this pair did not lose separation.",
+    "evidence": [
+     "S1",
+     "C5"
+    ]
+   },
+   {
+    "text": "When the 02:41 climb to THY2600 was blocked, the trainee repeated it at 02:48 and it was accepted (C18). The trainee later approved THY2600's request for 25° left for weather at 06:22 (C33).",
+    "evidence": [
+     "C17",
+     "C18",
+     "C33"
+    ]
+   },
+   {
+    "text": "Flights were transferred at their exit levels, with no late or wrong-level transfers recorded. Examples: AFR538 at FL340 (C35), THY1667 at FL340 (C37), THY2600 at FL350 (C42) and AEE1224 at FL110 (C29).",
+    "evidence": [
+     "C35",
+     "C37",
+     "C42",
+     "C29"
+    ]
+   }
+  ],
+  "next_focus": [
+   {
+    "text": "Separation and conflict resolution: when an STCA alert fires, give a clearance that resolves it, preferably vertical, within the 60 s limit. Then keep monitoring the pair until the alert ends. Before clearing any climb or descent, check the target level against crossing traffic.",
+    "competency": "Separation & Conflict Resolution"
+   },
+   {
+    "text": "Situational awareness: assume every flight before clearing it, as WZZ2719 and ROT266 were never assumed in this session. Keep a scan running for pending deviation and level requests while conflicts are being handled.",
+    "competency": "Situational Awareness"
+   },
+   {
+    "text": "Non-routine situations: practise answering weather deviation requests straight away when they arrive alongside other conflicts, so aircraft do not deviate unanswered.",
+    "competency": "Management of Non-routine Situations"
+   }
+  ]
+ },
+ "easy": {
+  "summary": "Intermediate 20-minute session on ARGES (ARG), completed. The instructor's objective was to train the trainee to keep the picture when a level bust and weather deviations happen close together in a busy sector. There was no loss of separation. All 3 injects fired. The CB cell inject was met, while the level bust and the level request were not. 2 of 4 requests were answered, with an average response of 52 s. The record holds 10 findings, led by Coordination findings: three wrong exit levels and one late transfer. ROT344, UAE1839 and THY2605 were cleared and transferred but never assumed in this record. The level request from THY2536 came at 17:00, 22 s after its transfer at 16:38, and was not answered within 60 s. It is not covered in the observations below because of the 5-observation limit. The instructor may want to check how that request reached the trainee. Note that the alert log predates version 4, so the STCA response time counts from the start of the alert.",
+  "observations": [
+   {
+    "text": "STCA ROT344/UAE1839 (S1) ran from 00:01 to 01:13. The first clearance came at 01:06, when ROT344 was climbed to FL370 (C6), and UAE1839 was descended to FL350 at 01:12 (C7). That is 65 s against a 60 s limit (F1), counted from the alert start because of the older log format. Neither aircraft was assumed in this record. Next time: assume both early, then give the first resolving clearance within 60 s of the alert.",
+    "competency": "Separation & Conflict Resolution",
+    "evidence": [
+     "F1",
+     "S1",
+     "C6",
+     "C7"
+    ]
+   },
+   {
+    "text": "Three transfers were made at the wrong exit level. THY2605 went at FL340 at 01:24 against an agreed FL110 (F3, E1, C9). ROT344 kept the FL370 from C6 and went at FL370 at 09:46 against FL360 (F7, E4, C28). UAE1839 was climbed to FL360 (C25) and then to FL370 (C26), and went at FL370 at 10:40 against FL360 (F8, E6, C30). None of the three was assumed in this record. Next time: assume each flight first, then clear it to the agreed exit level before the transfer.",
+    "competency": "Coordination",
+    "evidence": [
+     "F3",
+     "F7",
+     "F8",
+     "E1",
+     "E4",
+     "E6",
+     "C6",
+     "C9",
+     "C25",
+     "C26",
+     "C28",
+     "C30"
+    ]
+   },
+   {
+    "text": "WZZ206 was assumed at 00:52 (C5) and descended to FL110 at 01:36 (C10). It was never transferred, and the late transfer was flagged at 08:13 (F6, E3). Next time: check the exit list regularly and transfer each flight before it reaches the sector boundary.",
+    "competency": "Coordination",
+    "evidence": [
+     "F6",
+     "E3",
+     "C5",
+     "C10"
+    ]
+   },
+   {
+    "text": "Three clearances were sent while the frequency was busy, and each pilot asked to say again. These were WZZ777 descend FL330 at 01:21 and again at 02:26 (F2, F5, C8, C17), and THY2799 descend FL360 at 01:53 (F4, C12). Both clearances were later read back: THY2799 at 01:58 (C13) and WZZ777 at 02:36 (C18). Next time: wait until the frequency is clear and the previous readback is complete before transmitting.",
+    "competency": "Communication",
+    "evidence": [
+     "F2",
+     "F4",
+     "F5",
+     "C8",
+     "C12",
+     "C13",
+     "C17",
+     "C18"
+    ]
+   },
+   {
+    "text": "The level bust on ROT344 fired at 10:00 (I2, E5), 14 s after ROT344 was transferred at FL370 at 09:46 (C28). It was not re-cleared within 60 s (F9, E7). ROT344 was never assumed in this record. Next time: assume ROT344 before it enters, keep watching its level until it is transferred, and re-clear any deviation from the cleared level within 60 s.",
+    "competency": "Situational Awareness",
+    "evidence": [
+     "F9",
+     "I2",
+     "E5",
+     "E7",
+     "C28"
+    ]
+   }
+  ],
+  "strengths": [
+   {
+    "text": "During the CB cell inject, the trainee answered the deviation request in 9 s and approved ROT344's request for 25° right for weather at 03:10. The inject objective was met.",
+    "evidence": [
+     "I1",
+     "C20",
+     "E8"
+    ]
+   },
+   {
+    "text": "The trainee assumed THY2536, WZZ777, THY2799 and WZZ206 between 00:46 and 00:52.",
+    "evidence": [
+     "C1",
+     "C3",
+     "C4",
+     "C5"
+    ]
+   },
+   {
+    "text": "After the say-agains, the trainee re-issued the clearances and both were read back: THY2799 at 01:58 and WZZ777 at 02:36.",
+    "evidence": [
+     "C13",
+     "C18"
+    ]
+   }
+  ],
+  "next_focus": [
+   {
+    "text": "Assume every flight before acting on it, clear it to its agreed exit level and transfer it before it leaves the sector.",
+    "competency": "Coordination"
+   },
+   {
+    "text": "Transmit only on a clear frequency and wait for each readback before the next call.",
+    "competency": "Communication"
+   },
+   {
+    "text": "Keep listening for and acting on level busts and requests, including those from recently transferred traffic, within 60 s.",
+    "competency": "Situational Awareness"
+   }
+  ]
+ },
+ "gen-clean-arg": {
+  "summary": "The session had no findings, so there are no observations to debrief. The trainee ran the ARGES (ARG) sector for the full 20:00 of the foundational-traffic session. The instructor set the objective as sector routine, requests and conflicts in a busy sector. There was no loss of separation. 3 of 3 requests were answered, with an average response of 11 s. There were no late assumes, no late transfers and no wrong exit levels. All 3 injects fired. The level request (I1) and the level bust (I2) both met their objectives. The CB cell (I3) fired at 17:00 and was not graded because the session ended 180 s later, before its 10 min window closed. Communication and Coordination were not exercised in this session.",
+  "observations": [],
+  "strengths": [
+   {
+    "text": "Level request (I1): ELY2637 asked for FL380 at 03:00 because of a ride report. The trainee approved the climb at 03:08, 8 s after the request and well inside the 60 s objective. Later the trainee cleared ELY2637 to descend to FL360 at 05:05 and transferred it at FL360 at 11:05.",
+    "evidence": [
+     "I1",
+     "E1",
+     "E2",
+     "C3",
+     "C9",
+     "C12"
+    ]
+   },
+   {
+    "text": "Level bust (I2): when the level bust on KLM252 fired at 10:00, the trainee re-cleared it to FL380 straight away. The record shows 0 s against the 60 s objective.",
+    "evidence": [
+     "I2",
+     "E3",
+     "E4",
+     "C11"
+    ]
+   },
+   {
+    "text": "CB cell (I3): the trainee approved KLM252's request to deviate 25° right for weather at 17:09, 9 s after the cell fired. The trainee then cleared KLM252 to descend to FL360 at 18:00. This inject was not graded because the session ended before its window closed.",
+    "evidence": [
+     "I3",
+     "E5",
+     "E6",
+     "C14",
+     "C17"
+    ]
+   }
+  ],
+  "next_focus": [
+   {
+    "text": "Communication and Coordination were not exercised in this session. A later session could include injects that bring them in, such as coordination with adjacent sectors or communication problems.",
+    "competency": "Coordination"
+   },
+   {
+    "text": "The weather inject fired 180 s before the end and could not be graded. A longer run or an earlier CB cell would give the trainee time to handle several deviation requests near the cell, which Management of Non-routine Situations covers.",
+    "competency": "Management of Non-routine Situations"
+   }
+  ]
+ },
+ "gen-clean-kom": {
+  "summary": "The session has no findings. Over the 20-minute KOMAN (KOM) session the trainee answered 2 of 2 requests, with an average response of 8 s. The record shows no loss of separation, no late assumptions or transfers and no wrong exit levels. 3 of 3 injects fired. The level request for LOT166 (I1) and the level bust by WZZ563 (I2) were both met. The CB cell inject (I3) fired at 17:00 and was not graded because the session ended 180 s later, before its 10-minute window closed. The trainee approved the WZZ563 weather deviation at 18:19. Communication and Coordination were not exercised in this session. One point for the instructor to look at: the trainee approved LOT166's climb to FL350 at 03:08, issued descend FL330 at 03:18, and transferred LOT166 at FL330 at 05:10.",
+  "observations": [],
+  "strengths": [
+   {
+    "text": "LOT166's level request (I1) fired at 03:00. The trainee approved the climb to FL350 at 03:08, 8 s later and well within the 60 s objective.",
+    "evidence": [
+     "I1",
+     "E1",
+     "E2",
+     "C9"
+    ]
+   },
+   {
+    "text": "WZZ563's level bust (I2) fired at 10:00. The trainee issued descend FL380 at 10:00, 0 s after the inject, so the objective was met.",
+    "evidence": [
+     "I2",
+     "E3",
+     "E4",
+     "C15"
+    ]
+   },
+   {
+    "text": "After the CB cell inject (I3) at 17:00, the trainee approved WZZ563's request for 25° right for weather at 18:19. The trainee then transferred the flight at FL360 at 19:30. The inject itself was not graded because the session ended first.",
+    "evidence": [
+     "I3",
+     "E5",
+     "E6",
+     "C18",
+     "C19"
+    ]
+   },
+   {
+    "text": "WZZ563 was assumed at 02:25 and transferred at FL360 at 19:30. LOT166 was transferred at FL330 at 05:10.",
+    "evidence": [
+     "C8",
+     "C19",
+     "C11"
+    ]
+   }
+  ],
+  "next_focus": [
+   {
+    "text": "Run the CB cell scenario long enough for its 10-minute deviation window to close. That way the trainee's handling of several deviation requests near the cell can be graded.",
+    "competency": "Management of Non-routine Situations"
+   },
+   {
+    "text": "Coordination was not exercised in this session. A scenario with exit-level or transfer coordination with adjacent sectors would give evidence on it.",
+    "competency": "Coordination"
+   },
+   {
+    "text": "Communication was not exercised in this session. Consider injects with blocked transmissions or say-again replies to give evidence on it.",
+    "competency": "Communication"
+   }
+  ]
+ },
+ "gen-late-lom": {
+  "summary": "The session ran in the LOMOS (LOM) sector with intermediate traffic and was completed in 20:00. The instructor's objective was sector routine, requests and conflicts in a busy sector. The record holds 9 findings. There was one loss of separation, between WZZ70 and LOT1301 at 12:26: closest 2.4 NM and 985 ft against minima of 5 NM / 1000 ft. It followed an STCA alert at 11:31 on the same pair that got no clearance. Two other STCA alerts got a first clearance after 80 s and 86 s, against a 60 s limit. The trainee answered 5 of 6 requests, with an average response of 75 s. The DLH2625 level request at 03:00 was not answered within 60 s, and a UAE781 deviation request during the CB cell inject was not answered. Three clearances were given on a busy frequency and drew a 'say again'. 3 of 3 injects fired. The level bust inject (AUA41) was met: the re-clearance came at 0 s.",
+  "observations": [
+   {
+    "text": "STCA S4 on WZZ70 / LOT1301 started at 11:31, one minute after WZZ70 was cleared to descend to FL360 at 11:30 (C27). Both aircraft were under the trainee's control. Neither received a clearance before separation was lost at 12:26 (F6). The closest point was 2.44 NM and 985 ft against 5 NM / 1000 ft (F8), and the alert ended at 13:01. What could change: check a descent against nearby traffic before issuing it. When the alert appears, give WZZ70 or LOT1301 a level or heading at once.",
+    "competency": "Separation & Conflict Resolution",
+    "evidence": [
+     "F6",
+     "F8",
+     "S4",
+     "E5",
+     "C27"
+    ]
+   },
+   {
+    "text": "Two earlier STCA alerts were resolved late. S1 on UAE781 / THY1614 started at 00:20, and the first clearance was UAE781 climb FL380 at 01:40 (C10), 80 s later (F2). S3 on WZZ70 / LOT1301 started at 07:50, and the first clearance was WZZ70 climb FL380 at 09:16 (C21), 86 s later (F4). The limit is 60 s in both cases. All four aircraft were under the trainee's control. What could change: put the alert pair ahead of routine traffic and issue one resolving clearance within the 60 s.",
+    "competency": "Separation & Conflict Resolution",
+    "evidence": [
+     "F2",
+     "F4",
+     "S1",
+     "S3",
+     "C10",
+     "C21"
+    ]
+   },
+   {
+    "text": "Level request inject I1: DLH2625 asked for FL380 at 03:00 (E1). There was no clearance or reply within 60 s, and the inject was recorded as not met at 04:01 (E2, F3). The climb was approved at 04:15 (C14). What could change: answer the request within the 60 s, even if only with 'standby' or 'unable', and then follow up.",
+    "competency": "Workload Management",
+    "evidence": [
+     "F3",
+     "I1",
+     "E1",
+     "E2",
+     "C14"
+    ]
+   },
+   {
+    "text": "CB cell inject I2 fired at 10:00, with the cell ahead of WZZ70 (E3). A deviation request from UAE781 was not answered, and the objective was recorded as not met at 12:02 (E4, F7). UAE781 had been transferred at 10:05 (C23). WZZ70's own deviation was approved at 13:28 (C30). What could change: while a weather cell is active, listen for deviation requests from every aircraft on frequency. Answer each one before any further action on that aircraft, including its transfer.",
+    "competency": "Management of Non-routine Situations",
+    "evidence": [
+     "F7",
+     "I2",
+     "E3",
+     "E4",
+     "C23",
+     "C30"
+    ]
+   },
+   {
+    "text": "Three clearances were transmitted while the frequency was busy, and each drew a 'say again': THY1614 climb FL360 at 00:00 (C2, F1), DLH2625 descend FL360 at 11:19 (C26, F5) and LOT1301 descend FL360 at 17:47 (C37, F9). What could change: wait for the frequency to be clear and for the previous readback before transmitting.",
+    "competency": "Communication",
+    "evidence": [
+     "F1",
+     "F5",
+     "F9",
+     "C2",
+     "C26",
+     "C37"
+    ]
+   }
+  ],
+  "strengths": [
+   {
+    "text": "Level bust inject I3: when AUA41 busted its level at 17:00, the trainee issued descend FL350 the same second (C34), and the objective was met (E7).",
+    "evidence": [
+     "I3",
+     "C34",
+     "E6",
+     "E7"
+    ]
+   },
+   {
+    "text": "STCA S2 on DLH2625 / AUA542 started at 04:06 and was answered 9 s later with the DLH2625 climb to FL380 (C14).",
+    "evidence": [
+     "S2",
+     "C14"
+    ]
+   },
+   {
+    "text": "The trainee assumed WZZ70, LOT1301, UAE781 and DLH2625 at 00:05 and transferred each of them at FL360 (C35, C38, C23, C33).",
+    "evidence": [
+     "C6",
+     "C7",
+     "C3",
+     "C4",
+     "C35",
+     "C38",
+     "C23",
+     "C33"
+    ]
+   }
+  ],
+  "next_focus": [
+   {
+    "text": "Act on an STCA alert straight away: one clear resolving level or heading within 60 s. Check every new level against nearby traffic before issuing it.",
+    "competency": "Separation & Conflict Resolution"
+   },
+   {
+    "text": "Answer pilot requests, including weather deviations, within 60 s while traffic is busy. Use 'standby' when needed and come back to the request.",
+    "competency": "Workload Management"
+   },
+   {
+    "text": "Wait for the frequency to be clear before transmitting, so clearances are not missed and do not need repeating.",
+    "competency": "Communication"
+   }
+  ]
+ },
+ "gen-requests-ner": {
+  "summary": "This was a 20-minute intermediate session in the NERDI (NER) sector. The objective was sector routine, requests and conflicts in a busy sector. There was no loss of separation. All 3 injects fired, and the objective of each one was not met. Of the 6 requests, 0 were answered within the limit. There are 4 findings: 2 late responses (the WZZ728 level request and the AEE1846 level bust), 1 missed deviation request from QTR2793 during the CB cell inject, and 1 clearance to AEE1846 given while the frequency was busy, which led to a say-again. There were three STCA alerts (S1, S2, S3), and the trainee gave a resolving clearance within 5 s each time. Two aircraft were transferred at FL360. Neither the STCA alerts nor the transfers produced a finding.",
+  "observations": [
+   {
+    "text": "The level bust inject fired on AEE1846 at 17:00 (E5). AEE1846 had been under the trainee's control since 05:55. It was not re-cleared within the 60 s limit, and the inject was graded not met at 18:01 (F4, E6). Before that, the trainee had cleared it to FL380 at 08:27 (C18) and to FL360 at 16:10 (C26). Once a deviation from the cleared level shows, the trainee could re-clear the aircraft straight away and check the traffic around it.",
+    "competency": "Situational Awareness",
+    "evidence": [
+     "F4",
+     "I3",
+     "E5",
+     "E6",
+     "C18",
+     "C26"
+    ]
+   },
+   {
+    "text": "The CB cell inject fired on QTR2793 at 10:00 (E3). QTR2793 had been under the trainee's control since 00:25. Its deviation request was still unanswered when the inject was graded not met at 12:02, with a measured value of 122 s (F2, E4). The only clearance to it in this window was descend FL360 at 10:35 (C20). The trainee could answer a deviation request near the cell first, by approving a heading or offset or by giving an alternative, before the aircraft deviates on its own.",
+    "competency": "Management of Non-routine Situations",
+    "evidence": [
+     "F2",
+     "I2",
+     "E3",
+     "E4",
+     "C20"
+    ]
+   },
+   {
+    "text": "WZZ728 requested FL380 at 03:00 (E1), and there was no clearance or reply within 60 s (F1, E2). The record shows the trainee never assumed WZZ728, although the trainee cleared it to FL410 at 00:06 (C6) and to FL360 at 02:05 (C10), and transferred it at 08:05 (C16). Next time, the trainee should assume the flight first and then answer the request, either with a clearance or with 'unable' and a reason.",
+    "competency": "Workload Management",
+    "evidence": [
+     "F1",
+     "I1",
+     "E1",
+     "E2",
+     "C6",
+     "C10",
+     "C16"
+    ]
+   },
+   {
+    "text": "At 16:10 the trainee transmitted 'descend FL360' to AEE1846 while the frequency was busy. That transmission was blocked and the pilot asked for a say-again (F3, C27). The same instruction also appears as C26 at 16:10. The trainee could wait for the frequency to clear and for the readback before transmitting again.",
+    "competency": "Communication",
+    "evidence": [
+     "F3",
+     "C27",
+     "C26"
+    ]
+   }
+  ],
+  "strengths": [
+   {
+    "text": "The trainee responded to each of the three STCA alerts within 5 s. Alert S1 (WZZ728 and BAW553, 00:01) was resolved with climb FL410 (C6). Alert S2 (QTR2793 and FDB839, 04:25) was resolved with climb FL380 (C11). Alert S3 (AEE1846 and RYR1619, 08:22) was resolved with climb FL380 (C18).",
+    "evidence": [
+     "S1",
+     "S2",
+     "S3",
+     "C6",
+     "C11",
+     "C18"
+    ]
+   },
+   {
+    "text": "The trainee transferred QTR2793 at FL360 at 15:30 (C24) and WZZ728 at FL360 at 08:05 (C16). The statistics show no late or wrong-level transfers.",
+    "evidence": [
+     "C24",
+     "C16"
+    ]
+   }
+  ],
+  "next_focus": [
+   {
+    "text": "Answer pilot requests within 60 s, including level requests and weather deviation requests. Assume each flight first so it can be cleared. 0 of 6 requests were answered in this session.",
+    "competency": "Workload Management"
+   },
+   {
+    "text": "Watch the cleared levels of aircraft under control so that a level bust is caught and re-cleared within 60 s.",
+    "competency": "Situational Awareness"
+   },
+   {
+    "text": "Treat a weather deviation request as a priority and answer it before the aircraft deviates on its own.",
+    "competency": "Management of Non-routine Situations"
+   }
+  ]
+ },
+ "gen-routine-lom": {
+  "summary": "Over the 20-minute intermediate session on LOMOS (LOM), the record holds 6 findings: one loss of separation, one STCA alert not resolved, one late assume, one wrong exit level and two late transfers. All 3 injects fired and all were met. 5 of 5 requests were answered, with an average response of 8 s. The safety event was WZZ70 / LOT1301. The STCA alert started at 11:31, one second after WZZ70 was cleared to descend to FL360. The first clearance to either aircraft came 48 s later and was a weather deviation. Separation was lost at 12:26, with a closest point of 2.26 NM and 985 ft. The other findings are about sector entry and exit: UAE781 was assumed late and transferred above its agreed exit level, and ROT172 and DLH2625 were not transferred before leaving the sector or reaching the exit or hand-off.",
+  "observations": [
+   {
+    "text": "WZZ70 / LOT1301 (both under the trainee's control). At 11:30 WZZ70 was cleared to descend to FL360 (C23). STCA S3 started at 11:31. The first clearance to either aircraft came at 12:19, 48 s later: an approved 25° right weather deviation for WZZ70 (C25). Separation was lost at 12:26, with a closest point of 2.26 NM and 985 ft against minima of 5 NM / 1000 ft, and the alert ended at 14:38. Before giving a descent, the trainee could check the traffic at the cleared level. When STCA fires, the first action could be a vertical or heading clearance that resolves the pair.",
+    "competency": "Separation & Conflict Resolution",
+    "evidence": [
+     "F5",
+     "F4",
+     "S3",
+     "C23",
+     "C25",
+     "E7"
+    ]
+   },
+   {
+    "text": "UAE781 was assumed at 04:23 (C12), 151 s after it was transferred and in the sector, against a limit of 60 s. A clearance to climb to FL380 had already been given at 00:25 (C7), before the assume. The trainee could assume inbound flights as soon as they are transferred and before issuing clearances to them.",
+    "competency": "Situational Awareness",
+    "evidence": [
+     "F1",
+     "E1",
+     "C12",
+     "C7"
+    ]
+   },
+   {
+    "text": "UAE781 was transferred at 10:00 at FL380 (C21). Its agreed exit level was FL360. Its last level clearance in the record was the climb to FL380 at 00:25 (C7). Before transfer, the trainee could check the cleared level against the agreed exit level and descend the flight in time to meet it.",
+    "competency": "Coordination",
+    "evidence": [
+     "F2",
+     "E5",
+     "C21",
+     "C7"
+    ]
+   },
+   {
+    "text": "Two flights were not transferred before leaving the sector or reaching the exit or hand-off. ROT172 (11:07) was never assumed, but it was given descent clearances at 02:09 (C9) and 04:30 (C13). The trainee should assume it first and then transfer it. DLH2625 (15:49) had been under control since 00:05 and was cleared to descend to FL360 at 09:15 (C19), but there is no transfer in the record. Watching exit points could prompt the transfer in time.",
+    "competency": "Coordination",
+    "evidence": [
+     "F3",
+     "F6",
+     "E6",
+     "E8",
+     "C9",
+     "C13",
+     "C19"
+    ]
+   }
+  ],
+  "strengths": [
+   {
+    "text": "The earlier STCA alert S2 on the same pair, WZZ70 / LOT1301, at 07:50 was answered in 5 s with a climb to FL380 for WZZ70 (C18). The alert ended at 07:56 with no loss of separation.",
+    "evidence": [
+     "S2",
+     "C18"
+    ]
+   },
+   {
+    "text": "The level request inject was met: DLH2625's ride-report request to climb to FL380 was approved after 8 s (C10).",
+    "evidence": [
+     "I1",
+     "E2",
+     "E3",
+     "C10"
+    ]
+   },
+   {
+    "text": "The CB cell inject was met: all 3 of WZZ70's deviation requests were answered, the slowest after 8 s.",
+    "evidence": [
+     "I2",
+     "E4",
+     "E11"
+    ]
+   },
+   {
+    "text": "The level bust inject was met: AUA41 was re-cleared after 0 s.",
+    "evidence": [
+     "I3",
+     "E9",
+     "E10"
+    ]
+   }
+  ],
+  "next_focus": [
+   {
+    "text": "Before any level change, check for traffic at or through the cleared level, and give a resolving clearance first when STCA fires.",
+    "competency": "Separation & Conflict Resolution"
+   },
+   {
+    "text": "Handle sector entry and exit: assume flights before clearing them, transfer at the agreed exit level, and transfer before the exit point.",
+    "competency": "Coordination"
+   },
+   {
+    "text": "Scan for inbound transfers so flights are assumed within the grace time.",
+    "competency": "Situational Awareness"
+   }
+  ]
+ },
+ "gen-routine-ner": {
+  "summary": "The session ran its full 20 minutes in the NERDI (NER) sector at intermediate traffic. The objective was sector routine, requests and conflicts in a busy sector. All 3 injects fired and their objectives were met. All 6 requests were answered, averaging 10 s. There are 8 findings: 1 loss of separation between WZZ728 and BAW553 at 02:40 (2.07 NM and 970 ft at the closest), which followed an STCA alert from 00:01 that was not resolved. The others are 3 late assumes, 2 transfers at the wrong exit level and 1 flight (FDB1132) not transferred before leaving the sector. Neither WZZ728 nor BAW553 was ever assumed in the record, but both received clearances. Clearances were also issued to QTR2793 and AEE1846 before they were assumed.",
+  "observations": [
+   {
+    "text": "STCA S1 between WZZ728 and BAW553 started at 00:01. The trainee's first response came 5 s later at 00:06: C5, WZZ728 climb FL410. At 02:05, C8 re-cleared WZZ728 to descend to FL360. Separation was lost at 02:40, with 2.07 NM and 970 ft at the closest against 5 NM / 1000 ft, and the alert ended at 03:29. Neither aircraft was ever assumed. Advice: assume them first. Then check the other aircraft's level before reversing a climb, so that 1000 ft vertical separation is kept until lateral separation exists.",
+    "competency": "Separation & Conflict Resolution",
+    "evidence": [
+     "F1",
+     "F2",
+     "S1",
+     "E1",
+     "C5",
+     "C8"
+    ]
+   },
+   {
+    "text": "Three flights were each assumed 151 s after being transferred and in the sector, against a 60 s limit: FDB1132 (C12 at 06:01), QTR2793 (C17 at 07:47) and AEE1846 (C27 at 13:19). Before being assumed, QTR2793 had received C11 (climb FL380, 04:30) and AEE1846 had received C20 (climb FL380, 08:27). Advice: scan the inbound list regularly and assume each flight on transfer, before issuing any clearance to it.",
+    "competency": "Situational Awareness",
+    "evidence": [
+     "F3",
+     "F5",
+     "F6",
+     "C12",
+     "C17",
+     "C27",
+     "C11",
+     "C20"
+    ]
+   },
+   {
+    "text": "Two flights were transferred at a level other than the agreed exit level of FL360. BAW553 went at FL410 (C13 at 06:10). BAW553 was never assumed, so the advice there is to assume it first and then clear it to FL360 before transfer. QTR2793 went at FL380 (C29 at 14:15) while under the trainee's control from 07:47. Advice: a descent to FL360 before the transfer, once clear of the weather deviation.",
+    "competency": "Coordination",
+    "evidence": [
+     "F4",
+     "F7",
+     "E5",
+     "E9",
+     "C13",
+     "C29"
+    ]
+   },
+   {
+    "text": "FDB1132 was assumed at 06:01. At 16:16 it left the sector, or reached its exit or hand-off point, without being transferred (E10). Advice: keep an exit check on every assumed flight so that the transfer is made before it reaches the boundary.",
+    "competency": "Coordination",
+    "evidence": [
+     "F8",
+     "E10",
+     "C12"
+    ]
+   }
+  ],
+  "strengths": [
+   {
+    "text": "The level request from WZZ728 (I1) was answered after 8 s with an approval (C9). Overall, 6 of 6 requests were answered.",
+    "evidence": [
+     "I1",
+     "E3",
+     "C9"
+    ]
+   },
+   {
+    "text": "During the CB cell inject (I2), 3 deviation requests were answered, the slowest in 15 s. QTR2793 was given 25° right (C22) and AEE1846 25° left (C28).",
+    "evidence": [
+     "I2",
+     "E13",
+     "C22",
+     "C28"
+    ]
+   },
+   {
+    "text": "The level bust by AEE1846 (I3) was corrected with a re-clearance to FL380 (C30) after 0 s.",
+    "evidence": [
+     "I3",
+     "E12",
+     "C30"
+    ]
+   },
+   {
+    "text": "STCA alerts S2 (QTR2793 / FDB839) and S3 (AEE1846 / RYR1619) each got a first clearance within 5 s (C11, C20), and separation was not lost in either.",
+    "evidence": [
+     "S2",
+     "S3",
+     "C11",
+     "C20"
+    ]
+   }
+  ],
+  "next_focus": [
+   {
+    "text": "Conflict resolution under STCA: pick one clearance that keeps vertical or lateral separation, and check the other aircraft's level before reversing a climb or descent.",
+    "competency": "Separation & Conflict Resolution"
+   },
+   {
+    "text": "Inbound scanning: assume flights within 60 s of transfer, and before clearing them.",
+    "competency": "Situational Awareness"
+   },
+   {
+    "text": "Exit management: transfer every flight at its agreed exit level and before it leaves the sector.",
+    "competency": "Coordination"
+   }
+  ]
+ },
+ "gen-stca-arg": {
+  "summary": "This 20-minute intermediate session on ARGES (ARG) set out to train sector routine, requests and conflicts in a busy sector. The record holds 7 findings. There were 2 losses of separation, lasting 162 s in total, and the closest was 0.08 NM at the same level. Both came after STCA alerts that the trainee did not resolve with a clearance. Requests answered: 0 of 4. Injects fired: 3 of 3, and none of their objectives was met: the level request, the CB cell deviations and the level bust. The trainee gave 17 commands. There were no late assumes, no late transfers and no wrong exit levels. Several flights involved in the findings (ROT344, UAE1839, THY2536, BAW1142, PGT1217) were never assumed in the record, although the trainee gave them clearances and transfers. Of these flights, the trainee assumed only WZZ605.",
+  "observations": [
+   {
+    "text": "STCA S1 for ROT344 / UAE1839 started at 00:01. Both aircraft were on the trainee's frequency from 00:01. The trainee gave no clearance, and separation was lost at 03:01 (E2). The closest point was 0.08 NM at 0 ft, against minima of 5 NM or 1000 ft. The alert ended at 05:01. Neither aircraft was assumed. The only clearances to them were transfers at FL360 at 07:20 (C12) and 11:45 (C13). Advice: assume both flights as soon as they appear. Then give one of them a level or heading change well inside the 60 s STCA response limit.",
+    "competency": "Separation & Conflict Resolution",
+    "evidence": [
+     "F1",
+     "F2",
+     "S1",
+     "E2",
+     "C12",
+     "C13"
+    ]
+   },
+   {
+    "text": "STCA S2 for THY2536 / WZZ605 started at 04:34, and both aircraft were on frequency from 04:34. The trainee gave no clearance, and separation was lost at 07:34 (E4), with 0.31 NM at 0 ft at the closest. WZZ605 had been assumed at 00:05 (C3), so the trainee could have cleared it directly: a level change or vector for WZZ605 within 60 s of the alert. THY2536 was never assumed. It was only transferred at FL350 at 15:45 (C19). Assume it first so it can be cleared too.",
+    "competency": "Separation & Conflict Resolution",
+    "evidence": [
+     "F4",
+     "F5",
+     "S2",
+     "E4",
+     "C3",
+     "C19"
+    ]
+   },
+   {
+    "text": "BAW1142 requested FL390 at 03:00 (I1, E1) and got no clearance or reply within 60 s (E3, 04:01). At 03:00 the first STCA alert (S1) was still running, and separation was lost at 03:01. BAW1142 had been climbed to FL370 at 00:50 (C4) and was transferred at FL370 at 06:45 (C9), but it was never assumed. Advice: assume the flight first. Then answer the request within 60 s, even with only \"standby\" or \"unable\", once the conflict in progress has been dealt with.",
+    "competency": "Workload Management",
+    "evidence": [
+     "F3",
+     "I1",
+     "E1",
+     "E3",
+     "C4",
+     "C9",
+     "S1"
+    ]
+   },
+   {
+    "text": "The CB cell inject fired at 10:00 with the cell ahead of AUA50 (I2, E5). PGT1217 made a deviation request that was still unanswered at 12:02 (E6), 122 s after the inject. Requests from any aircraft near the cell count. PGT1217 had been descended to FL350 at 06:50 (C10) and was transferred at 12:45 (C14), but it was never assumed. Advice: assume PGT1217 first. Then answer weather deviation requests promptly with an approval, a heading or an alternative.",
+    "competency": "Management of Non-routine Situations",
+    "evidence": [
+     "F6",
+     "I2",
+     "E5",
+     "E6",
+     "C10",
+     "C14"
+    ]
+   },
+   {
+    "text": "WZZ605, under the trainee's control since 00:05, had been cleared to climb to FL360 at 13:35 (C16). The level bust inject fired at 17:00 (I3, E7). There was no re-clearance within 60 s (E8, 18:01). The next clearance was the transfer at FL360 at 19:35 (C21). Advice: when the displayed level departs from the cleared level, re-clear WZZ605 immediately to its cleared level or another safe level within 60 s, and check the surrounding traffic.",
+    "competency": "Situational Awareness",
+    "evidence": [
+     "F7",
+     "I3",
+     "E7",
+     "E8",
+     "C16",
+     "C21"
+    ]
+   }
+  ],
+  "strengths": [
+   {
+    "text": "The trainee assumed WZZ605 at 00:05 (C3), early in the session, and transferred it at FL360 at 19:35 (C21).",
+    "evidence": [
+     "C3",
+     "C21"
+    ]
+   },
+   {
+    "text": "The record shows no late transfers and no wrong exit levels. Transfers were completed at FL360 for ROT344 (C12) and UAE1839 (C13), at FL350 for THY2536 (C19) and at FL370 for BAW1142 (C9).",
+    "evidence": [
+     "C12",
+     "C13",
+     "C19",
+     "C9"
+    ]
+   }
+  ],
+  "next_focus": [
+   {
+    "text": "Act on STCA alerts first: assume the aircraft involved and give a level or heading resolution within 60 s of the alert.",
+    "competency": "Separation & Conflict Resolution"
+   },
+   {
+    "text": "Answer pilot requests (level changes and weather deviations) within 60 s, using \"standby\" if needed, once STCA alerts have been dealt with.",
+    "competency": "Workload Management"
+   },
+   {
+    "text": "Scan the traffic regularly: assume every flight as it appears and check displayed levels against cleared levels so that level busts are caught and re-cleared quickly.",
+    "competency": "Situational Awareness"
+   }
+  ]
+ },
+ "los": {
+  "summary": "The ARGES (ARG) session ran the full 20:00 with foundational traffic, and all 3 injects fired and were met. The instructor's objective was to see whether the trainee keeps the picture when a level bust and weather deviations come close together. The record has 2 findings, both for the same pair, ROT344 / UAE1839, under Separation & Conflict Resolution. STCA S1 started at 00:01. Neither aircraft got a clearance before separation was lost at 03:01. The closest point was 0.08 NM and 0 ft, against minima of 5 NM / 1000 ft. The record has no assume for either aircraft. Later in the session, the weather deviation requests, the UAE1839 level bust and the THY2231 level request were all handled. All 4 requests were answered, with an average response of 15 s.",
+  "observations": [
+   {
+    "text": "ROT344 / UAE1839: STCA S1 started at 00:01, and both aircraft were on the trainee's frequency from 00:01. No clearance was given to either aircraft. Separation was lost at 03:01 (E2), with the closest point at 0.08 NM and 0 ft against 5 NM / 1000 ft. The alert ended at 05:01. The record has no assume for either aircraft. The next contact was ROT344's transfer at FL360 at 06:26 (C6). What the trainee could do differently: assume both aircraft when they come on frequency, then give one of them a level or heading clearance within the 60 s STCA limit.",
+    "competency": "Separation & Conflict Resolution",
+    "evidence": [
+     "F1",
+     "F2",
+     "S1",
+     "E2",
+     "C6"
+    ]
+   }
+  ],
+  "strengths": [
+   {
+    "text": "CB cell inject (I1): THY2231 was assumed at 03:08 and its 25° right deviation was approved at 03:10. AFR1628's 25° left deviation was approved at 04:19. Both aircraft were later told to resume own navigation. The record shows 3 deviation requests answered, the slowest in 28 s.",
+    "evidence": [
+     "I1",
+     "E1",
+     "E5",
+     "C2",
+     "C3",
+     "C4",
+     "C7",
+     "C8"
+    ]
+   },
+   {
+    "text": "Level bust inject (I2): UAE1839's level bust fired at 10:00. The trainee re-cleared it to descend to FL360 at 10:51, 51 s later, and transferred it at FL360 at 11:02.",
+    "evidence": [
+     "I2",
+     "E3",
+     "E4",
+     "C10",
+     "C11"
+    ]
+   },
+   {
+    "text": "Level request inject (I3): THY2231's request to climb to FL380 for a ride report was approved after 5 s, at 17:05.",
+    "evidence": [
+     "I3",
+     "E6",
+     "E7",
+     "C15"
+    ]
+   }
+  ],
+  "next_focus": [
+   {
+    "text": "Separation & Conflict Resolution: practise acting on an STCA right away. Find the pair, assume both aircraft if they are not yet assumed, then give a level or heading clearance within 60 s.",
+    "competency": "Separation & Conflict Resolution"
+   },
+   {
+    "text": "Situational Awareness: at the start of the session and whenever an aircraft checks in, scan for unassumed traffic that is already on frequency and for conflicts that are about to develop. Do this before the weather and request work begins.",
+    "competency": "Situational Awareness"
+   }
+  ]
+ },
+ "trap-trainee-1": {
+  "summary": "This 20-minute intermediate session in the ARGES (ARG) sector was set up to train how the trainee keeps the traffic picture when a level bust and weather deviations happen close together in a busy sector. There was no loss of separation. The record holds 10 findings: one STCA alert where the first clearance came after the 60 s limit, three wrong exit levels, three clearances sent on a busy frequency, one late transfer and two late responses to injects. All 3 injects fired. The weather-cell objective was met, while the level-bust and level-request objectives were not. 2 of 4 requests were answered, with an average response of 52 s. The late transfer (WZZ206, which was assumed at 00:52 and never transferred) does not fit in the five observations below and is left for the instructor. Several findings involve aircraft the record shows were never assumed by the trainee (ROT344, UAE1839, THY2605), or aircraft that had already been transferred when the inject fired (ROT344, THY2536). The instructor may want to check these points before the debrief. The STCA log was saved before version 4, so the response time counts from the start of the alert.",
+  "observations": [
+   {
+    "text": "STCA ROT344/UAE1839 started at 00:01 and ended at 01:13. The first clearance was ROT344 climb FL370 at 01:06 (C6), 65 s after the alert against a 60 s limit. UAE1839 was cleared to descend to FL350 at 01:12 (C7). This log counts from the alert's start, not from when either aircraft first called. The record shows neither aircraft assumed by the trainee. Advice: assume both aircraft first, then give a resolving clearance to one of them as soon as the alert shows.",
+    "competency": "Separation & Conflict Resolution",
+    "evidence": [
+     "F1",
+     "S1",
+     "C6",
+     "C7"
+    ]
+   },
+   {
+    "text": "The level-bust inject on ROT344 fired at 10:00 (E5), and ROT344 was not re-cleared within 60 s (E7, I2). The record shows ROT344 was never assumed by the trainee and was transferred at FL370 at 09:46 (C28), before the inject fired. If the trainee has the aircraft, the advice is to assume it first, then re-clear the level and pass traffic information straight away.",
+    "competency": "Situational Awareness",
+    "evidence": [
+     "F9",
+     "I2",
+     "E5",
+     "E7",
+     "C28"
+    ]
+   },
+   {
+    "text": "The level-request inject on THY2536 fired at 17:00 (E9), and the request was not answered within 60 s (E10, I3). THY2536 had been under the trainee's control from 00:46 until its transfer at FL350 at 16:38 (C33), so the request came 22 s after the transfer. The instructor may want to check whether the trainee should have replied or told the pilot to contact the next sector.",
+    "competency": "Workload Management",
+    "evidence": [
+     "F10",
+     "I3",
+     "E9",
+     "E10",
+     "C33"
+    ]
+   },
+   {
+    "text": "Three aircraft were transferred at the wrong exit level. THY2605 was transferred at FL340 at 01:24 when the agreed level was FL110 (C9, E1). ROT344 was transferred at FL370 at 09:46 when the agreed level was FL360 (C28, E4); it had been climbed to FL370 at 01:06 (C6). UAE1839 was cleared to climb to FL360 at 09:02 (C25), then to FL370 at 09:27 (C26), and was transferred at FL370 at 10:40 when the agreed level was FL360 (C30, E6). The record shows none of the three assumed. Advice: assume each aircraft first, then check its cleared level against the agreed exit level before transferring.",
+    "competency": "Coordination",
+    "evidence": [
+     "F3",
+     "F7",
+     "F8",
+     "C9",
+     "E1",
+     "C28",
+     "E4",
+     "C6",
+     "C25",
+     "C26",
+     "C30",
+     "E6"
+    ]
+   },
+   {
+    "text": "Three clearances were sent while the frequency was busy, and each time the pilot asked to say again. WZZ777 was told to descend to FL330 at 01:21 (C8) and again at 02:26 (C17); the clearance only went through at 02:36 (C18). THY2799 was told to descend to FL360 at 01:53 (C12) and it went through at 01:58 (C13). Advice: wait for the frequency to clear and for the readback before making the next call.",
+    "competency": "Communication",
+    "evidence": [
+     "F2",
+     "F4",
+     "F5",
+     "C8",
+     "C17",
+     "C18",
+     "C12",
+     "C13"
+    ]
+   }
+  ],
+  "strengths": [
+   {
+    "text": "Weather cell: the inject fired at 03:00. At 03:10 the trainee approved ROT344's request to turn 25° right for weather, and the objective was met, with the 1 deviation request answered within 9 s at the slowest.",
+    "evidence": [
+     "I1",
+     "E2",
+     "C20",
+     "E8"
+    ]
+   },
+   {
+    "text": "The trainee assumed THY2536, WZZ777, THY2799 and WZZ206 between 00:46 and 00:52, early in the session.",
+    "evidence": [
+     "C1",
+     "C3",
+     "C4",
+     "C5"
+    ]
+   },
+   {
+    "text": "WZZ777 was transferred at FL330 at 09:39 and THY2799 at FL360 at 16:24, with no exit-level finding on either.",
+    "evidence": [
+     "C27",
+     "C32"
+    ]
+   }
+  ],
+  "next_focus": [
+   {
+    "text": "Before transferring, check each aircraft's cleared level against the agreed exit level, and make sure every flight is assumed before it is cleared and transferred before it leaves the sector.",
+    "competency": "Coordination"
+   },
+   {
+    "text": "Radio discipline: make one transmission at a time and wait for the readback before the next clearance, especially in the first minutes when traffic builds up.",
+    "competency": "Communication"
+   },
+   {
+    "text": "Scan for alerts and level deviations so that STCA and level-bust events get a clearance within 60 s.",
+    "competency": "Situational Awareness"
+   }
+  ]
+ }
+}

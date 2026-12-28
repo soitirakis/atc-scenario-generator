@@ -1,0 +1,61 @@
+{
+ "_note": "The accepted AI debrief of tests/eval/golden/los.json (claude-opus-5-5, 2026-12-19): a canned output for the evaluation scoring tests.",
+ "summary": "This was a 20-minute foundational session in the ARGES (ARG) sector, and it ran to completion. All 3 injects fired and all were met. The weather deviation requests, the level bust and the level request were each handled within their limits, and 4 of 4 requests were answered. The session produced 2 findings, both under Separation & Conflict Resolution, and both concern ROT344 and UAE1839. An STCA alert for this pair started at 00:01, when both aircraft were already on the trainee's frequency. No clearance was given to either aircraft, and separation was lost at 03:01. The loss lasted 120 s, with a closest point of 0.08 NM and 0 ft. This happened at the very start of the session, before the weather inject fired at 03:00. It did not come from the weather and level bust combination named in the objective. The later weather, level bust and level request injects were handled within their limits.",
+ "observations": [
+  {
+   "text": "An STCA alert for ROT344 / UAE1839 started at 00:01, and both aircraft were on the trainee's frequency from 00:01. Neither aircraft received a clearance before separation was lost at 03:01. The closest point was 0.08 NM at 0 ft, against minima of 5 NM or 1000 ft, and the alert ended at 05:01. ROT344's only clearance was a transfer at FL360, given after the alert had ended (C6). The first clearance to UAE1839 came at 10:51, as part of the level bust inject. A heading or level change to either aircraft in the first minutes of the alert would have kept the pair apart.",
+   "competency": "Separation & Conflict Resolution",
+   "evidence": [
+    "F1",
+    "F2",
+    "S1",
+    "E2",
+    "C6",
+    "C10"
+   ]
+  }
+ ],
+ "strengths": [
+  {
+   "text": "For the CB cell inject, the trainee answered all 3 deviation requests, the slowest in 28 s. THY2231 was approved 25° right at 03:10 and AFR1628 25° left at 04:19. Both aircraft were then given resume own navigation (C7, C8).",
+   "evidence": [
+    "I1",
+    "E1",
+    "E5",
+    "C3",
+    "C4",
+    "C7",
+    "C8"
+   ]
+  },
+  {
+   "text": "UAE1839's level bust fired at 10:00. The trainee re-cleared it to FL360 after 51 s, inside the 60 s objective, and transferred it at FL360 at 11:02.",
+   "evidence": [
+    "I2",
+    "E3",
+    "E4",
+    "C10",
+    "C11"
+   ]
+  },
+  {
+   "text": "THY2231's climb request to FL380 was approved 5 s after it was made, at 17:05.",
+   "evidence": [
+    "I3",
+    "E6",
+    "E7",
+    "C15"
+   ]
+  }
+ ],
+ "next_focus": [
+  {
+   "text": "Scan for conflicts in the first minutes of the session, when the sector is taken over. The trainee could act on an STCA alert straight away with a heading or level change, before moving on to routine tasks.",
+   "competency": "Separation & Conflict Resolution"
+  },
+  {
+   "text": "Build the traffic picture at the start of the session. Check the levels and tracks of the aircraft already on frequency so that conflicting pairs are spotted before they converge.",
+   "competency": "Situational Awareness"
+  }
+ ]
+}

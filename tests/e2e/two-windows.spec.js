@@ -122,7 +122,7 @@ test('a fired inject shows its result in the instructor list, live; the trainee 
   await step(instructor, 61); // nobody answers the request
   await expect(row.locator('.grade')).toHaveAttribute('data-grade', /^(met|fail)$/);
   await expect(row.locator('.grade')).toContainText('Not met');
-  await expect(row.locator('.grade')).toContainText('not answered within 60 s');
+  await expect(row.locator('.grade')).toContainText(/no clearance or reply within 60 s \(requested FL\d{3}\)/);
 
   await traineeSees(trainee, () => window.__sim.t).toBeGreaterThan(60);
   await expect(trainee.locator('.grade')).toHaveCount(0);

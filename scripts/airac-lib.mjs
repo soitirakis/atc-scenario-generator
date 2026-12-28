@@ -303,3 +303,30 @@ export function diffAreas(stored, parsed) {
     added: parsed.filter(a => !old.has(a.id)).map(a => ({ id: a.id, pos: a.circle ? a.circle.centre : a.lateral[0], role: `${a.upper || 'NOTAM'}/${a.lower || 'NOTAM'}` }))
   };
 }
+
+/**
+ * Issues the weekly AIRAC check opens, from the reports on the current edition (by the AIRAC
+ * calendar) and the next one: { edition, code, status (the --status-file JSON, or null), output }.
+ * code: 0 report done, 3 edition not published yet, anything else the report failed.
+ * Returns [{ title, body }]; the title is the key the workflow uses to skip one already open.
+ */
+export function airacIssues({ current, next }, code = 'RO') {
+  const issues = [];
+  const tail = r => '```\n' + String(r.output || '').trim().split('\n').slice(-25).join('\n') + '\n```';
+  const summary = s => [
+    `data/${code} is on edition ${s.dataEdition}.`,
+    `Points: ${s.points.changed.length} changed, ${s.points.removed.length} removed, ${s.points.added.length} new. VOR/DME: ${s.navaids.changed.length} changed, ${s.navaids.removed.length} removed, ${s.navaids.added.length} new. Military areas: ${s.areas.changed.length} changed, ${s.areas.removed.length} removed, ${s.areas.added.length} new.`,
+    ...s.amendments.map(a => `${a.doc}: the edition is at ${a.edition}; data/${code} says ${a.data}.`),
+    ...s.closedGates.filter(g => !g.ok).map(g => `Closed gate ${g.gate} (${g.label}): ${g.points.filter(p => p.status !== 'same').map(p => `${p.id} ${p.status}`).join(', ')}. Check the closure in traffic.json still fits.`)
+  ].join('\n\n');
+  const failed = r => issues.push({ title: `AIRAC check failed for ${code} edition ${r.edition}`, body: `The weekly report could not run (exit code ${r.code}). The eAIP may be down, or its layout may have changed.\n\n${tail(r)}` });
+
+  if (current.code === 3) issues.push({ title: `AIRAC: ${code} edition ${current.edition} is not on the eAIP`, body: `Edition ${current.edition} is in force by the AIRAC calendar, but the eAIP does not publish it.\n\n${tail(current)}` });
+  else if (current.code !== 0) failed(current);
+  else if (current.status.behind) issues.push({ title: `AIRAC: data/${code} is behind edition ${current.edition}`, body: `Edition ${current.edition} is in force.\n\n${summary(current.status)}\n\nRun \`npm run airac -- --edition ${current.edition}\`, then with \`--write\`, and open a PR.` });
+
+  if (next.code === 0 && next.status.behind && next.status.dataEdition < next.edition) issues.push({ title: `AIRAC: ${code} edition ${next.edition} is published`, body: `Edition ${next.edition} is on the eAIP and takes effect on ${next.edition}.\n\n${summary(next.status)}\n\nPrepare it with \`npm run airac -- --edition ${next.edition} --write\` as a PR, and merge it on or after ${next.edition}.` });
+  else if (next.code !== 0 && next.code !== 3) failed(next);
+  return issues;
+}
+
