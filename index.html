@@ -152,11 +152,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     </div>
     <div class="ctl">
       <label for="difficulty">Traffic</label>
-      <select id="difficulty">
-        <option value="foundational">Foundational</option>
-        <option value="intermediate" selected>Intermediate</option>
-        <option value="advanced">Advanced</option>
-      </select>
+      <div class="ctl-row">
+        <button class="btn help-btn" id="diffHelp" type="button" aria-label="What the traffic levels mean" aria-haspopup="dialog" aria-controls="diffDlg" aria-expanded="false" title="What the traffic levels mean">?</button>
+        <select id="difficulty">
+          <option value="foundational">Foundational</option>
+          <option value="intermediate" selected>Intermediate</option>
+          <option value="advanced">Advanced</option>
+        </select>
+      </div>
     </div>
     <div class="clock" id="clock" aria-live="off">00:00 <small>/ 30:00</small></div>
     <div class="seg not-trainee" id="speedSeg" role="group" aria-label="Simulation speed">
@@ -432,6 +435,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     <div class="snap-scroll"><div class="snap-wrap" id="snapWrap"></div></div>
     <p class="note" id="snapNote"></p>
     <div class="row-btns"><button class="btn" id="snapClose">Close</button></div>
+  </div>
+</div>
+
+<div class="modal" id="diffDlg" hidden>
+  <div class="modal-card diff-card" role="dialog" aria-modal="true" aria-labelledby="diffTitle">
+    <h3 id="diffTitle">Traffic levels</h3>
+    <div id="diffBody" aria-live="polite"></div>
+    <div class="row-btns"><button class="btn" id="diffClose">Close</button></div>
   </div>
 </div>
 

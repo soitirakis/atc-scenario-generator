@@ -28,6 +28,7 @@ import { DEBRIEF, MODELS, runDebrief, idleReason, pseudonymOf } from './debrief-
 import { keyStore } from './ai-key.js';
 import { browserClient, apiErrorText } from './ai-transport.js';
 import { approvedForTrainee, approvedOf, reviewFromRun, decide, itemLabel, evidenceTarget, snapshotFor, reviewStats, reviewLine, editsOf, wordDiff, regradeBanner } from './ai-review.js';
+import { allLevelFacts, sampleTrace, sectorTraffic, difficultyHelpHtml, LEVELS, SAMPLE } from './difficulty-help.js';
 import PERF from '../data/performance.json';
 
 const $ = id => document.getElementById(id);
@@ -48,7 +49,7 @@ let C = countryData(COUNTRIES.find(c => !c.planned).code);
 const link = ROLE === 'solo' ? null : new Link(new BroadcastChannel(CHANNEL_NAME), ROLE);
 const sim = ROLE === 'trainee' ? new SimView(link, countryData) : new Sim(C);
 const R = new Renderer($('scope'), sim);
-const ui = { lastRecord: null, viewRecord: null, snaps: [], tlSeen: 0, alertsSnapped: new Set(), histView: 'sessions', progKey: null, pdfProgress: false, running: false, speed: 1, debriefShown: false, acBoxFor: null, acBoxSig: '', lastPanel: 0, toastT: 0, session: 0, lastPub: 0, editInj: null, ppFor: null, ppSig: '', ex: null };
+const ui = { lastRecord: null, viewRecord: null, snaps: [], tlSeen: 0, alertsSnapped: new Set(), histView: 'sessions', progKey: null, pdfProgress: false, running: false, speed: 1, debriefShown: false, acBoxFor: null, acBoxSig: '', lastPanel: 0, toastT: 0, session: 0, lastPub: 0, editInj: null, ppFor: null, ppSig: '', ex: null, diffRun: 0, diffTraffic: {} };
 // session records (src/records.js) in IndexedDB (src/store.js); the trainee window has no Sim, so it keeps none
 let records = null;
 const recordsReady = ROLE === 'trainee' ? Promise.resolve(null) : openRecords().then(s => { records = s; return s; });
@@ -1275,9 +1276,46 @@ function bindInput() {
   for (const b of $('modeSeg').children) { b.setAttribute('aria-pressed', b.dataset.m === document.body.dataset.mode); b.onclick = () => setMode(b.dataset.m); }
   $('exBuild').onclick = buildBrief;
   $('exPdf').onclick = exportBrief;
+  initDiffHelp();
   document.addEventListener('keydown', e => {
-    if (ROLE === 'trainee' || e.target.matches('input,textarea,select')) return;
+    // Space is Start/Pause, except in a form field, on a button that opens a panel, or inside one
+    if (ROLE === 'trainee' || e.target.matches('input,textarea,select,[aria-haspopup]') || e.target.closest('.modal')) return;
     if (e.code === 'Space') { e.preventDefault(); $('playBtn').click(); }
+  });
+}
+
+/* ---------- traffic levels explained (src/difficulty-help.js) ---------- */
+// The in-sector counts come from sample sessions flown headless, one per tick so the page stays responsive;
+// kept per country, sector and session length.
+async function openDiffHelp() {
+  const cfg = readCfg(), key = `${C.meta.code}|${cfg.sector}|${cfg.duration}`, run = ++ui.diffRun, facts = allLevelFacts();
+  const traffic = ui.diffTraffic[key] || (ui.diffTraffic[key] = {});
+  const show = () => { $('diffBody').innerHTML = difficultyHelpHtml({ facts, traffic, sectorName: C.sectors[cfg.sector].name, duration: cfg.duration, current: $('difficulty').value }); };
+  show();
+  $('diffDlg').hidden = false; $('diffHelp').setAttribute('aria-expanded', 'true');
+  $('diffClose').focus();
+  for (const level of LEVELS) {
+    if (traffic[level]) continue;
+    const traces = [];
+    for (const seed of SAMPLE.seeds) {
+      await new Promise(r => setTimeout(r));
+      if (run !== ui.diffRun || $('diffDlg').hidden) return;
+      traces.push(sampleTrace(C, { ...cfg, difficulty: level }, seed));
+    }
+    traffic[level] = sectorTraffic(traces);
+    show();
+  }
+}
+function closeDiffHelp() {
+  $('diffDlg').hidden = true; $('diffHelp').setAttribute('aria-expanded', 'false'); $('diffHelp').focus();
+}
+function initDiffHelp() {
+  $('diffHelp').onclick = openDiffHelp;
+  $('diffClose').onclick = closeDiffHelp;
+  $('diffDlg').onclick = e => { if (e.target.id === 'diffDlg') closeDiffHelp(); };
+  $('diffDlg').addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.preventDefault(); closeDiffHelp(); }
+    if (e.key === 'Tab') { e.preventDefault(); $('diffClose').focus(); } // the only control in the panel
   });
 }
 
