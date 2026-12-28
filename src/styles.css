@@ -199,6 +199,21 @@ body[data-role="solo"][data-mode="practice"] .not-practice { display: none !impo
 #rpBody { display: flex; flex-direction: column; gap: 8px; }
 .rp-stage { height: min(56vh, 560px); min-height: 260px; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
 .rp-stage canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+.rp-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.rp-main.comparing { grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); }
+@media (max-width: 900px) { .rp-main.comparing { grid-template-columns: minmax(0, 1fr); } }
+.rp-cmp { font-size: 12.5px; display: flex; flex-direction: column; gap: 6px; max-height: min(56vh, 560px); overflow-y: auto; }
+.rp-cmp h5 { margin: 0; font-size: 13px; }
+.rp-cmp .note { margin: 0; }
+.rp-cmp table { width: 100%; border-collapse: collapse; }
+.rp-cmp th, .rp-cmp td { text-align: left; vertical-align: top; padding: 3px 4px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.rp-cmp th { font-weight: 600; color: var(--muted); font-size: 11.5px; }
+.rp-cmp tr.item-h td { padding-top: 8px; border-bottom: 0; }
+.rp-cmp tr.sel .item-b { border-color: var(--accent); color: var(--accent); }
+.rp-cmp .run-k { display: inline-block; width: 14px; height: 3px; vertical-align: middle; margin-right: 5px; }
+.rp-runs { display: flex; flex-direction: column; gap: 2px; }
+.rp-ref { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.rp-ref .note { margin: 0; }
 .rp-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .rp-clock { font-family: var(--f-data); font-variant-numeric: tabular-nums; }
 .rp-track { position: relative; padding-top: 26px; }

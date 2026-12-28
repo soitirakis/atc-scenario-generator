@@ -260,6 +260,13 @@ Every session that runs to its end is saved as a record, in the solo or instruct
 - Sessions saved before replay was added, or that the current version no longer reproduces exactly (for example after an airspace data update), say so and offer no replay.
 - In two-window sessions the trainee window sends its view to the instructor window; the instructor's own radar is not logged.
 
+**Reference run.** Below the replay radar:
+- **Mark as reference run** (Instructor mode) makes this session the reference for its scenario and seed. **Unmark** clears it. The choice is kept in this browser.
+- On another session of the same scenario and seed (for example after **Run again (same seed)**), **Compare with reference** plays both runs again. The replay radar zooms to the chosen conflict and draws both runs' trajectories as the replay plays: this session solid blue, the reference dashed green, with the reference aircraft marked REF.
+- The table beside it lists each built-in conflict and STCA alert pair found in both runs: when the alert started, the closest point (lateral, with the vertical distance then), the aircraft each controller manoeuvred, the clearances (level, heading, direct or speed, with the direction), the greatest distance off the original route, and the first action after the alert. Click a conflict to show it; the replay goes to 30 s before it. It is factual: there is no score.
+- **All runs** (with 3 or more sessions on the scenario) overlays every run's resolution of the chosen conflict, one colour per run, with a legend.
+- A session of another scenario or seed is never compared. Sessions saved before replay was added cannot be compared.
+
 ![History tab: saved sessions with Open, Download PDF, Export, Delete](img/guide-history.png)
 
 **History tab.**

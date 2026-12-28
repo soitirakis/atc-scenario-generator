@@ -30,6 +30,7 @@ import { browserClient, apiErrorText } from './ai-transport.js';
 import { approvedForTrainee, approvedOf, reviewFromRun, decide, itemLabel, evidenceTarget, evidenceTime, snapshotFor, reviewStats, reviewLine, editsOf, wordDiff, regradeBanner } from './ai-review.js';
 import { Replay, checkReplay, REPLAY } from './replay.js';
 import { ViewLog, viewOf, viewAt, dwellOf, alertViews } from './views.js';
+import { scenarioKey, sampleRun, compareRuns, resolutionOf, resolutionText, trailsOf, runsOfScenario, referenceStore, COMPARE } from './compare.js';
 import PERF from '../data/performance.json';
 
 const $ = id => document.getElementById(id);
@@ -66,6 +67,7 @@ window.__views = () => ui.views.list;
 // e2e: the replay's trainee view rectangle, whether its radar is fitted to it, and the debrief of an edited record
 window.__rpView = () => (ui.rp && ui.rp.R ? ui.rp.R.viewBox : null);
 window.__rpFollowing = () => { const rp = ui.rp, v = rp && rp.R && rp.R.viewBox; return !!(v && rp.follow && Math.abs(rp.R.V.cx - v.cx) < 0.5 && Math.abs(rp.R.V.cy - v.cy) < 0.5); };
+window.__rpTrails = () => (ui.rp && ui.rp.R && ui.rp.R.trails ? ui.rp.R.trails.map(t => ({ color: t.color, label: t.label, pts: t.pts })) : null);
 window.__showRecord = edit => showDebrief(edit(structuredClone(ui.lastRecord)));
 window.__stepCapture = n => { for (let k = 0; k < n && !sim.ended; k++) { sim.step(); captureEvents(); } };
 
@@ -915,7 +917,8 @@ function initReplay(rec) {
   $('debCard').classList.remove('replaying');
   $('rpBody').hidden = true; $('rpOpen').hidden = true; $('rpFollow').checked = false; $('rpPlay').textContent = 'Play';
   if (!rec || ROLE === 'trainee') { ui.rp = null; $('rpBox').hidden = true; return; }
-  ui.rp = { rec, check: null, alerts: null, views: (upgradeRecord(rec).views || []), replay: null, R: null, playing: false, speed: 1, acc: 0, last: 0, raf: 0, follow: false, logT: -1 };
+  $('rpCmp').hidden = true; $('rpCmp').innerHTML = ''; $('rpMain').classList.remove('comparing'); $('rpRef').innerHTML = '';
+  ui.rp = { rec, check: null, alerts: null, cmp: null, all: null, ref: null, records: [], views: (upgradeRecord(rec).views || []), replay: null, R: null, playing: false, speed: 1, acc: 0, last: 0, raf: 0, follow: false, logT: -1 };
   $('rpBox').hidden = false;
   $('rpState').textContent = 'Checking that the record replays exactly…';
   const mine = ui.rp;
@@ -928,6 +931,7 @@ function initReplay(rec) {
       ? `Every action is in the record: the replay is the session as it happened.${mine.views.length ? '' : " The trainee's view was not logged in this session."}`
       : mine.check.reason;
     $('rpOpen').hidden = !mine.check.ok;
+    if (mine.check.ok) renderRef();
     $('debFindings').innerHTML = debriefFindings(rec);
     if ($('aiReplayFrom')) $('aiReplayFrom').innerHTML = '';
   }, 30);
@@ -982,6 +986,7 @@ function rpFrame(now) {
 function rpShow() {
   const rp = ui.rp, t = rp.replay.t, v = viewAt(rp.views, t);
   rp.R.viewBox = v;
+  rp.R.trails = compareTrails(t);
   if (rp.follow && v) rp.R.fitBox(v.cx - v.hw, v.cy - v.hh, v.cx + v.hw, v.cy + v.hh, 12);
   rp.R.draw();
   $('rpClock').textContent = `${fmtT(t)} / ${fmtT(rp.replay.end)}`;
@@ -1020,6 +1025,9 @@ function initReplayUi() {
   $('rpPlay').onclick = () => rpPlay(!ui.rp.playing);
   $('rpSlider').oninput = () => rpSeek(Number($('rpSlider').value));
   $('rpFollow').onchange = () => { ui.rp.follow = $('rpFollow').checked; if (!ui.rp.follow) ui.rp.R.fitSector(); rpShow(); };
+  $('rpRef').onclick = refClick;
+  $('rpRef').onchange = e => { if (e.target.id === 'rpAll') toggleAllRuns(e.target.checked); };
+  $('rpCmp').onclick = e => { const b = e.target.closest('[data-cmp-sel]'); if (b) selectItem(Number(b.dataset.cmpSel)); };
   $('rpSpeed').onclick = e => {
     const b = e.target.closest('[data-rps]'); if (!b) return;
     ui.rp.speed = Number(b.dataset.rps);
@@ -1036,6 +1044,140 @@ function initReplayUi() {
   cv.addEventListener('pointerup', () => { drag = null; });
   new ResizeObserver(() => { if (ui.rp && ui.rp.R) { ui.rp.R.resize(); rpShow(); } }).observe(cv);
 }
+/* ---------- reference run (src/compare.js): the same scenario and seed, compared run by run ---------- */
+// The reference run of each scenario is the instructor's choice, kept in this browser (referenceStore),
+// never in a record. Both runs are played again on their own Sims; the replay and the live Sim are not touched.
+const refs = referenceStore(ROLE === 'trainee' ? null : (() => { try { return globalThis.localStorage; } catch { return null; } })());
+const RUN_COLORS = { trainee: '#4fc3f7', reference: '#7ee08a', all: ['#4fc3f7', '#7ee08a', '#ffb454', '#f27da6', '#b39dff', '#e8e36b', '#5fd3c4', '#ff8a65'] };
+const runLabel = r => `${fmtDate(r.savedAt)}${r.trainee ? ` · ${r.trainee}` : ''}`;
+async function renderRef() {
+  const rp = ui.rp; if (!rp || !rp.check || !rp.check.ok) return;
+  const key = scenarioKey(rp.rec), list = (await (await recordsReady).list()).map(upgradeRecord);
+  if (ui.rp !== rp) return;
+  rp.key = key;
+  rp.records = list.filter(r => r.id !== rp.rec.id && scenarioKey(r) === key);
+  const refId = refs.get(key), isRef = refId === rp.rec.id;
+  rp.ref = !isRef && refId ? rp.records.find(r => r.id === refId) || null : null;
+  const n = rp.records.length + 1, parts = [];
+  parts.push(isRef ? '<span class="tag" id="rpIsRef">Reference run for this scenario</span><button class="btn sm not-practice" data-ref-act="unmark">Unmark</button>'
+    : '<button class="btn sm not-practice" data-ref-act="mark">Mark as reference run</button>');
+  if (rp.ref) parts.push(`<button class="btn sm${rp.cmp ? '' : ' primary'}" data-ref-act="${rp.cmp ? 'stop' : 'compare'}">${rp.cmp ? 'Stop comparing' : 'Compare with reference'}</button><span class="note">Reference: ${esc(runLabel(rp.ref))}</span>`);
+  else if (!isRef) parts.push(`<span class="note">${rp.records.length ? 'No reference run is marked for this scenario and seed.' : 'No other session on this scenario and seed to compare with.'}</span>`);
+  if (rp.cmp && n >= 3) parts.push(`<label class="check"><input type="checkbox" id="rpAll"${rp.all ? ' checked' : ''}> All runs (${Math.min(n, COMPARE.maxRuns)})</label>`);
+  $('rpRef').innerHTML = parts.join('');
+}
+function refClick(e) {
+  const b = e.target.closest('[data-ref-act]'); if (!b) return;
+  const rp = ui.rp, act = b.dataset.refAct;
+  if (act === 'mark') { refs.set(rp.key, rp.rec.id); toast('Marked as the reference run for this scenario and seed.'); stopCompare(); renderRef(); }
+  else if (act === 'unmark') { refs.clear(rp.key); stopCompare(); renderRef(); }
+  else if (act === 'compare') startCompare();
+  else if (act === 'stop') { stopCompare(); renderRef(); rpShow(); }
+}
+function stopCompare() {
+  const rp = ui.rp; if (!rp) return;
+  rp.cmp = null; rp.all = null;
+  $('rpCmp').hidden = true; $('rpCmp').innerHTML = ''; $('rpMain').classList.remove('comparing');
+}
+/** Play both runs again and compare them (both must replay exactly, as the replay itself). */
+function startCompare() {
+  const rp = ui.rp, C2 = availableCountries()[rp.rec.country], cs = availableCountries();
+  $('rpCmp').hidden = false; $('rpMain').classList.add('comparing');
+  $('rpCmp').innerHTML = '<p class="note">Playing both runs again…</p>';
+  setTimeout(() => {
+    if (ui.rp !== rp) return;
+    const chk = checkReplay(C2, rp.ref, cs);
+    if (!chk.ok) { $('rpCmp').innerHTML = `<p class="note">The reference run cannot be compared: ${esc(chk.reason)}</p>`; return; }
+    const trainee = sampleRun(C2, rp.rec, cs), reference = sampleRun(C2, rp.ref, cs);
+    rp.cmp = { trainee, reference, rows: compareRuns(trainee, reference), sel: 0 };
+    renderCompare(); renderRef();
+    if (rp.cmp.rows.length) selectItem(0); else rpShow();
+  }, 30);
+}
+const startOf = res => (res.alert ? res.alert.t : res.closest ? Math.max(0, res.closest.t - 90) : 0);
+function selectItem(k) {
+  const rp = ui.rp; rp.cmp.sel = k;
+  const row = rp.cmp.rows[k];
+  if (rp.all) for (const x of rp.all.runs) x.missing = !x.run.tracks.has(row.item.pair[0]) || !x.run.tracks.has(row.item.pair[1]);
+  renderCompare();
+  rpSeek(Math.max(0, Math.min(startOf(row.trainee), startOf(row.reference)) - REPLAY.leadS));
+  fitItem();
+}
+/** The replay radar fitted to the chosen item's trajectories, in every run shown. */
+function fitItem() {
+  const rp = ui.rp, c = rp.cmp, row = c && c.rows[c.sel]; if (!row) return;
+  const runs = rp.all ? rp.all.runs.filter(x => !x.missing).map(x => x.run) : [c.trainee, c.reference], b = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const run of runs) {
+    const res = resolutionOf(run, row.item);
+    for (const tr of trailsOf(run, row.item.pair, res.window[0], res.window[1] + COMPARE.offRouteAfterS)) for (const p of tr.pts) { b[0] = Math.min(b[0], p[0]); b[1] = Math.min(b[1], p[1]); b[2] = Math.max(b[2], p[0]); b[3] = Math.max(b[3], p[1]); }
+  }
+  if (!Number.isFinite(b[0])) return;
+  unfollow();
+  rp.R.fitBox(b[0] - 15, b[1] - 15, b[2] + 15, b[3] + 15);
+  rpShow();
+}
+function renderCompare() {
+  const rp = ui.rp, c = rp.cmp; if (!c) return;
+  const key = color => `<span class="run-k" style="background:${color}"></span>`;
+  const when = res => (res.alert ? `${fmtT(res.alert.t)}${res.alert.losAt !== null ? `, separation lost ${fmtT(res.alert.losAt)}` : ''}` : 'none');
+  const close = res => (res.closest ? `${res.closest.nm.toFixed(1)} NM, ${res.closest.ft} ft apart, at ${fmtT(res.closest.t)}` : '—');
+  const rows = c.rows.map((row, k) => {
+    const T = resolutionText(row.trainee), R = resolutionText(row.reference);
+    const line = (label, a, b) => `<tr><th scope="row">${label}</th><td>${esc(a)}</td><td>${esc(b)}</td></tr>`;
+    return `<tr class="item-h${k === c.sel ? ' sel' : ''}"><td colspan="3"><button class="btn sm item-b" data-cmp-sel="${k}" aria-pressed="${k === c.sel}">${esc(row.item.id)} ${esc(row.item.pair.join(' / '))}</button> ${row.item.kind === 'conflict' ? 'built-in conflict' : 'STCA alert'}</td></tr>`
+      + line('STCA alert', when(row.trainee), when(row.reference)) + line('Closest (lateral)', close(row.trainee), close(row.reference))
+      + line('Aircraft manoeuvred', T.manoeuvred, R.manoeuvred) + line('Clearances', T.clearances, R.clearances)
+      + line('Off route (max)', T.offRoute, R.offRoute) + line('First action after the alert', T.first, R.first);
+  }).join('');
+  const legend = rp.all
+    ? `<div class="rp-runs">${rp.all.runs.map(x => `<span>${key(x.color)}<b>${esc(x.tag)}</b> ${esc(runLabel(x.record))}${x.record.id === rp.rec.id ? ' (this session)' : x.record.id === (rp.ref && rp.ref.id) ? ' (reference)' : ''}${x.missing ? ' · this conflict not in this run' : ''}</span>`).join('')}${rp.all.skipped ? `<span class="note">${rp.all.skipped} run(s) cannot be replayed exactly and are left out.</span>` : ''}</div>`
+    : `<p class="note">${key(RUN_COLORS.trainee)}This session · ${key(RUN_COLORS.reference)}Reference, ${esc(runLabel(rp.ref))}</p>`;
+  $('rpCmp').innerHTML = `<h5>${rp.all ? 'All runs of this scenario' : 'Compared with the reference run'}</h5>${legend}`
+    + (c.rows.length ? `<table><thead><tr><th></th><th>This session</th><th>Reference</th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="note">No conflict or STCA alert is in both runs.</p>')
+    + '<p class="note">Clearances to either aircraft from 5 min before the alert to its end; without an alert, up to 1 min after the pair\'s closest point. Off route: the greatest distance from the route each aircraft had when it first appeared, for any reason (weather deviations included). Facts only, no score.</p>';
+}
+/** Trajectories for the radar: the chosen item's aircraft in both runs up to now, or every run's resolution of it. */
+function compareTrails(t) {
+  const rp = ui.rp, c = rp && rp.cmp; if (!c || !c.rows.length) return null;
+  const row = c.rows[c.sel], pair = row.item.pair, out = [];
+  if (rp.all) {
+    for (const x of rp.all.runs) {
+      if (x.missing) continue;
+      const res = resolutionOf(x.run, row.item);
+      for (const tr of trailsOf(x.run, pair, res.window[0], res.window[1] + COMPARE.offRouteAfterS)) {
+        const now = x.run.tracks.get(tr.cs) && x.run.tracks.get(tr.cs).pts.get(t);
+        out.push({ color: x.color, pts: tr.pts, head: now ? [now[0], now[1]] : null, label: `${x.tag} ${tr.cs}` });
+      }
+    }
+    return out;
+  }
+  const from = Math.min(row.trainee.window[0], row.reference.window[0]);
+  for (const [run, color, ref] of [[c.trainee, RUN_COLORS.trainee, false], [c.reference, RUN_COLORS.reference, true]]) {
+    for (const tr of trailsOf(run, pair, from, t)) {
+      const now = run.tracks.get(tr.cs) && run.tracks.get(tr.cs).pts.get(t);
+      out.push({ color, pts: tr.pts, dash: ref ? [7, 4] : null, head: ref && now ? [now[0], now[1]] : null, label: ref ? `REF ${tr.cs}` : '' });
+    }
+  }
+  return out;
+}
+/** Every run of the scenario (at most COMPARE.maxRuns), played again, each in its colour. */
+function toggleAllRuns(on) {
+  const rp = ui.rp;
+  if (!on) { rp.all = null; renderCompare(); rpShow(); return; }
+  const C2 = availableCountries()[rp.rec.country], cs = availableCountries(), item = rp.cmp.rows[rp.cmp.sel] && rp.cmp.rows[rp.cmp.sel].item;
+  $('rpCmp').insertAdjacentHTML('afterbegin', '<p class="note" id="rpAllBusy">Playing every run again…</p>');
+  setTimeout(() => {
+    if (ui.rp !== rp) return;
+    let skipped = 0;
+    const runs = runsOfScenario(rp.rec, rp.records).map(record => {
+      if (record.id !== rp.rec.id && !checkReplay(C2, record, cs).ok) { skipped++; return null; }
+      return { record, run: record.id === rp.rec.id ? rp.cmp.trainee : record.id === rp.ref.id ? rp.cmp.reference : sampleRun(C2, record, cs) };
+    }).filter(Boolean).map((x, k) => ({ ...x, tag: `R${k + 1}`, color: RUN_COLORS.all[k % RUN_COLORS.all.length], missing: item ? !x.run.tracks.has(item.pair[0]) || !x.run.tracks.has(item.pair[1]) : true }));
+    rp.all = { runs, skipped };
+    renderCompare(); fitItem();
+  }, 30);
+}
+
 function unfollow() { if (ui.rp && ui.rp.follow) { ui.rp.follow = false; $('rpFollow').checked = false; } }
 
 /* ---------- AI debrief draft (src/debrief-core.js, the same agent as the command line) ---------- */

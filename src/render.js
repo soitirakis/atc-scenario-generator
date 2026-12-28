@@ -23,6 +23,7 @@ export class Renderer {
     this.layers = { sectors: true, mil: false, points: 'ex', navaids: true, airports: true, labels: true, vec: 2 };
     this.tools = { mode: null, first: null, rbl: [], sep: [] }; // owned by main.js; drawn here, never changed
     this.sel = null; this.col = {};
+    this.trails = null; // replay comparison (src/compare.js): [{ color, pts: [[x, y]], dash, label, head: [x, y] | null }], set by main.js; drawn here
     this.viewBox = null; // the replay's trainee view ({ cx, cy, hw, hh }, src/views.js), set by main.js; drawn here
     // label state per aircraft id: { slot, user: [dx, dy] | null, box: [x, y, w, h] | null }
     this.lab = new Map(); this.labSig = '';
@@ -428,7 +429,27 @@ export class Renderer {
       ctx.fillStyle = color; ctx.globalAlpha = 0.85; ctx.fillText(String(Math.round(a.gs / 10)).padStart(2, '0') + ' ' + a.type, lx, ly + 36); ctx.globalAlpha = 1;
     }
     this.drawTools();
+    if (this.trails) this.drawTrails(this.trails);
     if (this.viewBox) this.drawViewBox(this.viewBox);
+  }
+
+  /** Trajectories of a comparison: a line per aircraft and run, its position now as a diamond with a label. */
+  drawTrails(trails) {
+    const { ctx } = this;
+    ctx.save(); ctx.lineWidth = 2; ctx.font = `11px ${MONO}`;
+    for (const tr of trails) {
+      if (tr.pts.length > 1) {
+        ctx.strokeStyle = tr.color; ctx.globalAlpha = 0.9; ctx.setLineDash(tr.dash || []);
+        ctx.beginPath(); tr.pts.forEach((p, k) => (k ? ctx.lineTo(this.sx(p), this.sy(p)) : ctx.moveTo(this.sx(p), this.sy(p)))); ctx.stroke();
+      }
+      ctx.setLineDash([]); ctx.globalAlpha = 1;
+      if (tr.head) {
+        const X = this.sx(tr.head), Y = this.sy(tr.head);
+        ctx.fillStyle = tr.color; ctx.beginPath(); ctx.moveTo(X, Y - 5); ctx.lineTo(X + 5, Y); ctx.lineTo(X, Y + 5); ctx.lineTo(X - 5, Y); ctx.closePath(); ctx.fill();
+        if (tr.label) { const w = ctx.measureText(tr.label).width + 6; ctx.fillStyle = 'rgba(9,14,20,0.85)'; ctx.fillRect(X + 7, Y - 18, w, 14); ctx.fillStyle = tr.color; ctx.fillText(tr.label, X + 10, Y - 7); }
+      }
+    }
+    ctx.restore();
   }
 
   /** The trainee's view in a replay: a dashed rectangle with its label. */
