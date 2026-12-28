@@ -19,7 +19,7 @@ test('export, reload, import: the same callsigns and positions after 120 simulat
   const file = info.outputPath('exported.json');
   await download.saveAs(file);
   const json = JSON.parse(fs.readFileSync(file, 'utf8'));
-  expect(json).toMatchObject({ schemaVersion: 1, country: 'RO', sector: 'ARG', seed: 7781 });
+  expect(json).toMatchObject({ schemaVersion: 2, aiBrief: null, country: 'RO', sector: 'ARG', seed: 7781 });
   for (const k of ['difficulty', 'duration', 'objective', 'conflicts', 'wind', 'injects']) expect(json, k).toHaveProperty(k);
   expect(json.injects[0]).toHaveProperty('objective');
 

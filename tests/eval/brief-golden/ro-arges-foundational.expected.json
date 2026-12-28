@@ -1,0 +1,19 @@
+{
+ "kind": "library",
+ "note": "The library scenario data/scenarios/ro-arges-foundational.json.",
+ "injects": [
+  "I1 06:00 Level request · WZZ129",
+  "I2 14:00 Level bust · AFR631",
+  "I3 20:00 Level request · ELY516"
+ ],
+ "conflicts": [
+  "K1 THY690 / WZZ129"
+ ],
+ "peak": "P1 06:00, 6 flights",
+ "mustMention": [
+  "I1",
+  "I2",
+  "I3",
+  "P1"
+ ]
+}

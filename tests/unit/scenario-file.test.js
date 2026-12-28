@@ -64,7 +64,7 @@ describe('scenario export', () => {
 
 describe('scenario file validation errors', () => {
   it('wrong schema version', () => {
-    expect(errorsOf(file({ schemaVersion: 2 }))).toEqual(['Schema version 2 is not supported. This simulator reads schemaVersion 1.']);
+    expect(errorsOf(file({ schemaVersion: 3 }))).toEqual(['Schema version 3 is not supported. This simulator reads schemaVersion 1 or 2.']);
   });
   it('missing schema version: not a scenario file', () => {
     const { schemaVersion, ...rest } = file();

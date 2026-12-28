@@ -1,0 +1,20 @@
+{
+ "kind": "generated",
+ "note": "A short, quiet session in KOM2: few injects. KOM2 seed 5001, foundational, 20 min.",
+ "injects": [
+  "I1 03:00 Level request · THY410",
+  "I2 10:00 Level bust · SWR2475",
+  "I3 17:00 CB cell and deviations · none: nothing to act on in the run"
+ ],
+ "conflicts": [
+  "K1 THY410 / WZZ657",
+  "K2 DLH584 / SWR2475"
+ ],
+ "peak": "P1 11:00, 4 flights",
+ "mustMention": [
+  "I1",
+  "I2",
+  "I3",
+  "P1"
+ ]
+}

@@ -37,6 +37,30 @@ const fmtSaved = iso => `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;
  * @param o    { countryName, compress (default true) }
  * @returns the jsPDF document (save with doc.output('blob') or doc.output('arraybuffer'))
  */
+/**
+ * An AI draft as the instructor approved it (approvedOf, src/ai-review.js), under "AI-drafted, approved
+ * by instructor": the model and date, the approval line, and the accepted and edited items only, edited
+ * ones marked; a note for items still pending. Nothing when there is no draft. stale: the draft was made
+ * for an earlier version of what it describes, so it is left out and the note says so.
+ */
+function printApproved(review, { heading, para, room, gap }, { what = 'item', stale = null } = {}) {
+  const ai = approvedOf(review);
+  if (!ai) return;
+  heading(ai.heading);
+  if (stale) { para(stale, 9.5, 'bold', WARN); return; }
+  para(`${MODELS[ai.model] ? MODELS[ai.model].label : ai.model}, drafted ${fmtSaved(ai.date)}. The instructor reviewed each ${what}: only the accepted and edited ones are printed, edited ones marked.`, 8.5, 'italic', MUTED);
+  gap(1);
+  para(ai.line + '.', 10, 'bold');
+  if (ai.pending) para(`${ai.pending} item${ai.pending === 1 ? ' was' : 's were'} still pending when this PDF was made, and ${ai.pending === 1 ? 'is' : 'are'} left out. Finish the review in the app to include ${ai.pending === 1 ? 'it' : 'them'}.`, 9.5, 'bold', WARN);
+  if (!ai.items.length) para('No item was approved.', 10, 'italic', MUTED);
+  for (const it of ai.items) {
+    room(16);
+    gap(2);
+    para(`${it.label}${it.competency ? ` · ${it.competency}` : ''}${it.edited ? ' · edited by instructor' : ''}`, 9.5, 'bold', it.edited ? WARN : INK);
+    para(it.text, 10);
+  }
+}
+
 export function buildDebriefPdf(rec, o = {}) {
   const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: o.compress !== false });
   doc.setProperties({ title: pdfText(`Session debrief: ${rec.scenario.title}`), subject: TRAINING_MARK, creator: 'ATC Scenario Generator' });
@@ -200,21 +224,7 @@ export function buildDebriefPdf(rec, o = {}) {
   }
 
   // the AI debrief as the instructor approved it: accepted and edited items only, never a pending or deleted one
-  const ai = approvedOf(rec.aiDebrief);
-  if (ai) {
-    heading(ai.heading);
-    para(`${MODELS[ai.model] ? MODELS[ai.model].label : ai.model}, drafted ${fmtSaved(ai.date)}. The instructor reviewed each item: only the accepted and edited ones are printed, edited ones marked.`, 8.5, 'italic', MUTED);
-    y += 1;
-    para(ai.line + '.', 10, 'bold');
-    if (ai.pending) para(`${ai.pending} item${ai.pending === 1 ? ' was' : 's were'} still pending when this PDF was made, and ${ai.pending === 1 ? 'is' : 'are'} left out. Finish the review in the app to include ${ai.pending === 1 ? 'it' : 'them'}.`, 9.5, 'bold', WARN);
-    if (!ai.items.length) para('No item was approved.', 10, 'italic', MUTED);
-    for (const it of ai.items) {
-      room(16);
-      y += 2;
-      para(`${it.label}${it.competency ? ` · ${it.competency}` : ''}${it.edited ? ' · edited by instructor' : ''}`, 9.5, 'bold', it.edited ? WARN : INK);
-      para(it.text, 10);
-    }
-  }
+  printApproved(rec.aiDebrief, { heading, para, room, gap: d => { y += d; } });
 
   heading('Instructor remarks');
   para(rec.remarks.trim() || 'No remarks.', 10, rec.remarks.trim() ? 'normal' : 'italic', rec.remarks.trim() ? INK : MUTED);
@@ -376,6 +386,11 @@ export function buildBriefPdf(b, o = {}) {
     y += h + 1;
   }
   para(`Built from a run of the session with no controller input: conflicts are not solved and no clearances are given. Load limit ${b.settings.loadLimit} flights a minute; near the peak: within ${b.settings.peakWindowMin} min.`, 8.5, 'italic', MUTED);
+
+  // the narrative drafted by Claude, as the instructor approved it; left out if the scenario changed since
+  printApproved(o.ai || null, { heading, para, room, gap: d => { y += d; } }, {
+    what: 'section', stale: o.ai && o.aiStale ? 'The AI-drafted narrative is left out: it was drafted for an earlier version of this scenario. Draft it again in the app.' : null
+  });
 
   heading(`Warnings: ${b.warnings.length || 'none'}`);
   if (!b.warnings.length) para('None.', 10, 'italic', MUTED);

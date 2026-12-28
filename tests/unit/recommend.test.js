@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import RO from '../../data/RO/index.js';
 import { loadCountry } from '../../src/country.js';
 import { TYPES, DIFF } from '../../src/sim.js';
-import { validateScenarioFile, DURATIONS } from '../../src/scenario.js';
+import { validateScenarioFile, DURATIONS, SCHEMA_VERSION as SCENARIO_VERSION } from '../../src/scenario.js';
 import { mulberry32 } from '../../src/geo.js';
 import { upgradeRecord, SCHEMA_VERSION } from '../../src/records.js';
 import { suggestScenario, sessionRate, difficultyStep, sectorNotRecent, overlapStats, placeInjects, RECOMMEND } from '../../src/recommend.js';
@@ -31,7 +31,7 @@ describe('every suggestion', () => {
     const s = suggestScenario(fixture, 'Ana Pop', countries);
     expect(s.ok).toBe(true);
     expect(validateScenarioFile(s.file, countries).ok).toBe(true);
-    expect(s.file).toMatchObject({ schemaVersion: 1, country: 'RO', title: 'Suggested for ANA POP: BACAU, intermediate' });
+    expect(s.file).toMatchObject({ schemaVersion: SCENARIO_VERSION, aiBrief: null, country: 'RO', title: 'Suggested for ANA POP: BACAU, intermediate' });
     expect(rules(s)).toEqual(['repeat', 'repeat', 'repeat', 'difficulty', 'sector']);
     expect(suggestScenario([...fixture].reverse(), 'ana pop', countries)).toEqual(s); // order and case do not matter
   });

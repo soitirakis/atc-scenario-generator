@@ -1,0 +1,22 @@
+{
+ "kind": "library",
+ "note": "The library scenario data/scenarios/ro-dinsi-weather.json.",
+ "injects": [
+  "I1 04:00 CB cell and deviations · DLH981",
+  "I2 10:00 Level request · LOT688",
+  "I3 16:00 Level bust · BAW627",
+  "I4 22:00 CB cell and deviations · AEE2682"
+ ],
+ "conflicts": [
+  "K1 DLH65 / LOT688",
+  "K2 BAW627 / UAE1378"
+ ],
+ "peak": "P1 07:00, 10 flights",
+ "mustMention": [
+  "I1",
+  "I2",
+  "I3",
+  "I4",
+  "P1"
+ ]
+}

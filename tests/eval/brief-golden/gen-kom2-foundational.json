@@ -1,0 +1,65 @@
+{
+ "schemaVersion": 2,
+ "title": "KOMAN 2: request handling under load with foundational traffic",
+ "country": "RO",
+ "sector": "KOM2",
+ "difficulty": "foundational",
+ "duration": 20,
+ "seed": 5001,
+ "objective": "Sector routine, requests and conflicts in a busy sector.",
+ "conflicts": 2,
+ "challenges": [
+  "2 built-in crossing conflicts inside KOMAN 2 that must be solved before STCA triggers",
+  "Level request while normal traffic keeps calling",
+  "Level bust overlapping with the first event"
+ ],
+ "criteria": [
+  "No loss of separation (5 NM / 1000 ft)",
+  "Every request answered within 60 s",
+  "Correct priority order: emergencies and STCA before routine requests",
+  "Every flight assumed before it enters and transferred at its agreed exit level"
+ ],
+ "wind": [
+  {
+   "fl": 50,
+   "dir": 234,
+   "kt": 19
+  },
+  {
+   "fl": 180,
+   "dir": 254,
+   "kt": 32
+  },
+  {
+   "fl": 340,
+   "dir": 264,
+   "kt": 63
+  },
+  {
+   "fl": 420,
+   "dir": 274,
+   "kt": 50
+  }
+ ],
+ "injects": [
+  {
+   "min": 3,
+   "type": "CLIMB_REQUEST",
+   "text": "An aircraft in sector requests a higher cruising level.",
+   "objective": "Answered within 60 s"
+  },
+  {
+   "min": 10,
+   "type": "LEVEL_BUST",
+   "text": "An aircraft passes its cleared level. Mode S selected level disagrees with the clearance.",
+   "objective": "Level re-cleared within 60 s"
+  },
+  {
+   "min": 17,
+   "type": "WEATHER_CELL",
+   "text": "A CB cell builds on a main flow. Aircraft ask for deviations.",
+   "objective": "Every deviation request from your aircraft near the cell answered before the aircraft deviates on its own (10 min); the cell is placed ahead of one flight, but any of them may ask"
+  }
+ ],
+ "aiBrief": null
+}

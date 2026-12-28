@@ -112,7 +112,22 @@ export async function runDebrief({ client, record, pseudonym, config = DEBRIEF, 
   const idle = idleReason(record);
   if (idle) return { ok: false, idle: true, errors: [idle], model: config.model, served: [], attempts: 0, turns: 0, retries: 0, shortens: 0, rejected: [], usage: { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 }, cost: 0 };
   const ctx = debriefContext(record, { pseudonym });
-  const messages = [{ role: 'user', content: `Session overview (JSON):\n${JSON.stringify(ctx.overview, null, 1)}\n\nDraft the debrief.` }];
+  return runAgent({
+    client, config, log, system: SYSTEM, tools: DEBRIEF_TOOLS, run: ctx.run, schema: DEBRIEF_SCHEMA, validate: d => validateDebrief(d, ctx),
+    first: `Session overview (JSON):\n${JSON.stringify(ctx.overview, null, 1)}\n\nDraft the debrief.`
+  });
+}
+
+/**
+ * The agent loop shared by the debrief and the exercise brief's narrative (src/brief-core.js): tool
+ * rounds, then an answer in `schema` that `validate` (an object -> { ok } or { ok: false, errors }) must
+ * pass, with config.retries retries and config.shortens attempts that only shorten, within config.turns
+ * requests and config.maxUsd. run(name, input) answers a tool call: { ok, content }.
+ * @returns as runDebrief
+ * noun: what the answer is called in the messages to the model and in the errors ('debrief').
+ */
+export async function runAgent({ client, config, system, tools, run, schema, validate, first, noun = 'debrief', log = () => {} }) {
+  const messages = [{ role: 'user', content: first }];
   const usage = { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 }, served = [];
   let attempts = 0, turns = 0, retries = 0, shortens = 0;
   const rejected = []; // every rejected answer with its errors, for <output>.rejected.json
@@ -128,9 +143,9 @@ export async function runDebrief({ client, record, pseudonym, config = DEBRIEF, 
     let res;
     try {
       res = await client.messages.create({
-        model: config.model, max_tokens: config.maxTokens, system: SYSTEM, tools: DEBRIEF_TOOLS, messages: [...messages],
+        model: config.model, max_tokens: config.maxTokens, system, tools, messages: [...messages],
         cache_control: { type: 'ephemeral' },
-        output_config: { effort: config.effort, format: { type: 'json_schema', schema: DEBRIEF_SCHEMA } }
+        output_config: { effort: config.effort, format: { type: 'json_schema', schema } }
       });
     } catch (error) {
       return done({ ok: false, error, errors: [`The API request failed: ${error.message}`] });
@@ -143,20 +158,20 @@ export async function runDebrief({ client, record, pseudonym, config = DEBRIEF, 
 
     if (res.stop_reason === 'refusal') {
       const why = res.stop_details && res.stop_details.category ? ` (category: ${res.stop_details.category})` : '';
-      return done({ ok: false, errors: [`Claude (${config.model}) declined to write this debrief${why}. No debrief was written, and no other model was tried.`] });
+      return done({ ok: false, errors: [`Claude (${config.model}) declined to write this ${noun}${why}. No ${noun} was written, and no other model was tried.`] });
     }
     if (res.stop_reason === 'max_tokens') return done({ ok: false, errors: ['The answer was cut off at the token limit.'] });
     messages.push({ role: 'assistant', content: res.content });
 
     const calls = res.content.filter(b => b.type === 'tool_use');
     if (calls.length) {
-      messages.push({ role: 'user', content: calls.map(c => { const r = ctx.run(c.name, c.input); log(`tool ${c.name} ${JSON.stringify(c.input)}`); return { type: 'tool_result', tool_use_id: c.id, content: r.content, ...(r.ok ? {} : { is_error: true }) }; }) });
+      messages.push({ role: 'user', content: calls.map(c => { const r = run(c.name, c.input); log(`tool ${c.name} ${JSON.stringify(c.input)}`); return { type: 'tool_result', tool_use_id: c.id, content: r.content, ...(r.ok ? {} : { is_error: true }) }; }) });
       continue;
     }
 
     attempts++;
     const text = res.content.filter(b => b.type === 'text').map(b => b.text).join('');
-    const p = parseDebrief(text), v = p.ok ? validateDebrief(p.value, ctx) : p;
+    const p = parseDebrief(text), v = p.ok ? validate(p.value) : p;
     if (v.ok) return done({ ok: true, debrief: p.value });
     log(`answer ${attempts} rejected: ${v.errors.join(' | ')}`);
     rejected.push({ answer: attempts, errors: v.errors, draft: p.ok ? p.value : text });
@@ -165,10 +180,10 @@ export async function runDebrief({ client, record, pseudonym, config = DEBRIEF, 
     const lengthOnly = v.errors.every(isLengthError);
     if (lengthOnly && shortens < config.shortens) {
       shortens++;
-      messages.push({ role: 'user', content: `Your debrief is accepted apart from its length. Shorten only these, and keep everything else as it is (the ids, the evidence, the numbers, the order):\n- ${v.errors.join('\n- ')}\nAnswer with the whole JSON object again.` });
+      messages.push({ role: 'user', content: `Your ${noun} is accepted apart from its length. Shorten only these, and keep everything else as it is (the ids, the evidence, the numbers, the order):\n- ${v.errors.join('\n- ')}\nAnswer with the whole JSON object again.` });
     } else if (retries < config.retries) {
       retries++;
-      messages.push({ role: 'user', content: `Your debrief was rejected:\n- ${v.errors.join('\n- ')}\nCorrect these and answer with the whole JSON object again.` });
+      messages.push({ role: 'user', content: `Your ${noun} was rejected:\n- ${v.errors.join('\n- ')}\nCorrect these and answer with the whole JSON object again.` });
     } else return done({ ok: false, errors: v.errors, draft: p.ok ? p.value : text });
   }
   return done({ ok: false, errors: [`No answer after ${config.turns} rounds of tool calls.`] });

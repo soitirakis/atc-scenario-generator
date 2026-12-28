@@ -1,0 +1,101 @@
+{
+ "schemaVersion": 2,
+ "title": "BUDOP: request handling under load with advanced traffic",
+ "country": "RO",
+ "sector": "BUD",
+ "difficulty": "advanced",
+ "duration": 45,
+ "seed": 4127,
+ "objective": "Sector routine, requests and conflicts in a busy sector.",
+ "conflicts": 5,
+ "challenges": [
+  "5 built-in crossing conflicts inside BUDOP that must be solved before STCA triggers",
+  "Level request while normal traffic keeps calling",
+  "CB cell and deviations overlapping with the first event"
+ ],
+ "criteria": [
+  "No loss of separation (5 NM / 1000 ft)",
+  "Every request answered within 60 s",
+  "Correct priority order: emergencies and STCA before routine requests",
+  "Every flight assumed before it enters and transferred at its agreed exit level"
+ ],
+ "wind": [
+  {
+   "fl": 50,
+   "dir": 211,
+   "kt": 17
+  },
+  {
+   "fl": 180,
+   "dir": 231,
+   "kt": 48
+  },
+  {
+   "fl": 340,
+   "dir": 241,
+   "kt": 95
+  },
+  {
+   "fl": 420,
+   "dir": 251,
+   "kt": 76
+  }
+ ],
+ "injects": [
+  {
+   "min": 3,
+   "type": "CLIMB_REQUEST",
+   "text": "An aircraft in sector requests a higher cruising level.",
+   "objective": "Answered within 60 s"
+  },
+  {
+   "min": 8,
+   "type": "WEATHER_CELL",
+   "text": "A CB cell builds on a main flow. Aircraft ask for deviations.",
+   "objective": "Every deviation request from your aircraft near the cell answered before the aircraft deviates on its own (10 min); the cell is placed ahead of one flight, but any of them may ask"
+  },
+  {
+   "min": 13,
+   "type": "LEVEL_BUST",
+   "text": "An aircraft passes its cleared level. Mode S selected level disagrees with the clearance.",
+   "objective": "Level re-cleared within 60 s"
+  },
+  {
+   "min": 18,
+   "type": "RADIO_FAILURE",
+   "text": "An aircraft in sector stops answering and squawks 7600.",
+   "objective": "No aircraft within 5 NM / 1000 ft of the 7600 track while it is silent"
+  },
+  {
+   "min": 23,
+   "type": "MILITARY_TSA",
+   "text": "A military area from ENR 5.2 becomes active in 5 minutes. Keep your traffic out of it.",
+   "objective": "None of your aircraft inside the active military area within its vertical limits (10 min after activation)"
+  },
+  {
+   "min": 27,
+   "type": "EMERGENCY_DESCENT",
+   "text": "Pressurisation failure: emergency descent to FL100, squawk 7700.",
+   "objective": "Acknowledged within 30 s, and no STCA with it in the descent to FL100"
+  },
+  {
+   "min": 32,
+   "type": "POPUP_TRAFFIC",
+   "text": "An aircraft enters the sector without prior coordination.",
+   "objective": "No STCA involving it in its first 3 min"
+  },
+  {
+   "min": 37,
+   "type": "COORD_REQUEST",
+   "text": "The next sector asks for a different exit level for an aircraft about to leave. Accept or refuse.",
+   "objective": "Answered within 60 s, and the aircraft leaves at the agreed level"
+  },
+  {
+   "min": 42,
+   "type": "LATE_TRANSFER",
+   "text": "An inbound aircraft reaches the sector without having been transferred. Coordinate and assume it.",
+   "objective": "Assumed within 30 s of its first call"
+  }
+ ],
+ "aiBrief": null
+}

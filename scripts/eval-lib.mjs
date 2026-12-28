@@ -341,8 +341,9 @@ export function totalsOf(records) {
  * The base name of a run's report files (eval/<name>.json and .md): report-<model>-<date>, with
  * -<record> for a --only run, and -2, -3... when a run of that model already has the name that day.
  */
-export function reportName({ model, date, only = null }, taken = () => false) {
-  const base = `report-${model}-${date.slice(0, 10)}${only ? `-${only}` : ''}`;
+// prefix: 'report' for the debrief's runs, 'brief-report' for the exercise brief's (scripts/eval-brief.mjs)
+export function reportName({ model, date, only = null }, taken = () => false, prefix = 'report') {
+  const base = `${prefix}-${model}-${date.slice(0, 10)}${only ? `-${only}` : ''}`;
   let name = base;
   for (let i = 2; taken(name); i++) name = `${base}-${i}`;
   return name;

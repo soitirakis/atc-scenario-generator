@@ -9,7 +9,9 @@ import { instructorNotes } from './regrade.js';
 import { EDIT_MAX, upgradeReview } from './ai-review-schema.js';
 
 export { ITEM_KINDS, ITEM_STATUS, EDIT_MAX, validateAiDebrief, upgradeReview, validatePreviousDrafts } from './ai-review-schema.js';
-const LABEL = { summary: 'Summary', observation: 'Observation', strength: 'Strength', next_focus: 'Next focus' };
+const LABEL = { summary: 'Summary', observation: 'Observation', strength: 'Strength', next_focus: 'Next focus', scenario: 'Scenario description', instructor_notes: 'Instructor notes', expected_actions: 'Expected trainee actions' };
+/** The sections of an exercise brief's narrative, in order: one item each. */
+export const BRIEF_KINDS = ['scenario', 'instructor_notes', 'expected_actions'];
 const ID = /\b[FECIS]\d+\b/g;
 
 const usageOf = u => ({ input: u.input || 0, cacheWrite: u.cacheWrite || 0, cacheRead: u.cacheRead || 0, output: u.output || 0 });
@@ -20,9 +22,12 @@ const usageOf = u => ({ input: u.input || 0, cacheWrite: u.cacheWrite || 0, cach
  * @param r   runDebrief's result; errors: the instructor's wording of an API error, if there was one
  * @param o   { model, date (ISO) }
  */
-export function reviewFromRun(r, { model, date, errors = null }) {
+export function reviewFromRun(r, { model, date, errors = null, basis = null }) {
   const items = [];
-  if (r.ok) {
+  if (r.ok && BRIEF_KINDS.every(k => r.debrief[k])) {
+    // an exercise brief's narrative (runBriefDraft): one item per section, id = the section
+    for (const k of BRIEF_KINDS) { const x = r.debrief[k]; items.push({ id: k, kind: k, text: x.text, original: x.text, evidence: [...x.evidence], status: 'pending', history: [] }); }
+  } else if (r.ok) {
     const d = r.debrief, add = (kind, k, x) => items.push({
       id: kind === 'summary' ? 'summary' : `${kind}-${k + 1}`, kind, text: x.text, original: x.text,
       ...(x.competency ? { competency: x.competency } : {}), evidence: x.evidence ? [...x.evidence] : [...new Set(x.text.match(ID) || [])], status: 'pending', history: []
@@ -37,7 +42,7 @@ export function reviewFromRun(r, { model, date, errors = null }) {
     requests: r.turns || 0, answers: r.attempts || 0, retry: (r.attempts || 0) > 1,
     usage: usageOf(r.usage || {}), cost: Number((r.cost || 0).toFixed(4)),
     validator: { ok: Boolean(r.ok), errors: r.ok ? [] : [...(errors || r.errors || [])] },
-    items, reviewedAt: null
+    items, reviewedAt: null, ...(basis ? { basis } : {})
   };
 }
 
@@ -164,7 +169,7 @@ export function approvedForTrainee(review) {
 }
 
 /** The label of an item: "Observation 2", "Next focus 1", "Summary". */
-export const itemLabel = item => (item.kind === 'summary' ? LABEL.summary : `${LABEL[item.kind]} ${item.id.split('-').pop()}`);
+export const itemLabel = item => (item.kind === 'summary' || BRIEF_KINDS.includes(item.kind) ? LABEL[item.kind] : `${LABEL[item.kind]} ${item.id.split('-').pop()}`);
 
 /** Where an evidence id points in the debrief: the list it is in (an STCA alert: the finding that rests on it). */
 export function evidenceTarget(record, id) {
