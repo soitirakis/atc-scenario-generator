@@ -57,7 +57,10 @@ The steps below use **Instructor** mode.
 
 ![Start overlay: scenario ready, optional trainee and instructor names](img/guide-start.png)
 
-1. Choose **Country**, **Training sector** and **Traffic** (foundational 7, intermediate 13, advanced 20 aircraft) in the top bar.
+1. Choose **Country**, **Training sector** and **Traffic** (foundational 7, intermediate 13, advanced 20 aircraft) in the top bar. The **?** left of **Traffic** explains each level: aircraft typically and at the peak in your training sector (counted over 5 sample sessions of your session length), the share climbing or descending, the injects per session length and the order they are picked in, built-in conflicts, military activity, weather, the injects Generate with Claude asks for, and what each level adds to the one before. Every number comes from the generator's own settings, so it always matches the traffic you get. Enter or Space opens it, Escape closes it.
+
+   ![Traffic levels: what each level means, counted in the training sector](img/guide-levels.png)
+
 2. On the **Scenario** tab, set the objective, session length (20, 30 or 45 min) and seed, then **Build scenario**. The same seed, sector and traffic level always give the same traffic.
 3. Type the trainee and instructor names on the start overlay (optional; they go into the session record) and press **Start session**.
 4. **Start** / **Freeze** stops and resumes the clock. **1× 2× 4× 8×** sets the speed. **Restart** runs the same scenario from 0.

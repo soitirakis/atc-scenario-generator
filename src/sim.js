@@ -31,6 +31,9 @@ export const TYPES = {
   TSA_EXTENSION: 'Short-notice military area extension'
 };
 
+/** Inject types that bring military activity into the sector. */
+export const MILITARY_TYPES = ['MILITARY_TSA', 'COMLOSS', 'OAT_FORMATION', 'TSA_EXTENSION'];
+
 export const DIFF = {
   foundational: { count: 7, conflicts: 1, label: 'Foundational' },
   intermediate: { count: 13, conflicts: 2, label: 'Intermediate' },
