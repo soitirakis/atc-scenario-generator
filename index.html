@@ -403,7 +403,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     <section id="rpBox" class="rp not-trainee" aria-label="Session replay" hidden>
       <div class="rp-head"><h4>Replay</h4><span class="note" id="rpState" aria-live="polite"></span><button class="btn sm" id="rpOpen" hidden>Watch replay</button></div>
       <div id="rpBody" hidden>
-        <div class="rp-stage"><canvas id="rpScope" aria-label="Replay radar, read-only"></canvas></div>
+        <div class="rp-main" id="rpMain">
+          <div class="rp-stage"><canvas id="rpScope" aria-label="Replay radar, read-only"></canvas></div>
+          <aside id="rpCmp" class="rp-cmp" aria-label="Comparison with the reference run" hidden></aside>
+        </div>
+        <div class="rp-ref" id="rpRef"></div>
         <div class="rp-bar">
           <button class="btn sm primary" id="rpPlay">Play</button>
           <div class="seg" id="rpSpeed" role="group" aria-label="Replay speed"></div>
