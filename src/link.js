@@ -7,6 +7,10 @@
 //   trainee -> instructor  cmd {id, name, args}  a controller action; answered by reply
 //   instructor -> trainee  reply {id, result}    { ok, msg } from the Sim
 //   instructor -> trainee  snap {snap}           what the trainee may see, about once a second
+//   trainee -> instructor  view {view}           the trainee's radar view when it changes, at most once a second
+//                                                (src/views.js; UI data the instructor logs with its sim time)
+
+import { isView } from './views.js';
 
 export const CHANNEL_NAME = 'atc-scenario-generator';
 export const PROTOCOL = 1;
@@ -25,7 +29,7 @@ export class Link {
     this.ch = channel; this.role = role; this.timeoutMs = timeoutMs; this.now = now;
     this.uid = Math.random().toString(36).slice(2, 8); this.seq = 0;
     this.pending = new Map();
-    this.handler = null; this.onSnapshot = null; this.onHello = null;
+    this.handler = null; this.onSnapshot = null; this.onHello = null; this.onView = null;
     this.lastSnapAt = null; this.lastHelloAt = null;
     channel.onmessage = e => this.receive(e && e.data);
   }
@@ -43,6 +47,7 @@ export class Link {
       return;
     }
     if (m.type === 'hello') { this.lastHelloAt = this.now(); if (this.onHello) this.onHello(); }
+    if (m.type === 'view' && isView(m.view)) { this.lastHelloAt = this.now(); if (this.onView) this.onView({ cx: m.view.cx, cy: m.view.cy, hw: m.view.hw, hh: m.view.hh }); }
     if (m.type === 'cmd') { this.lastHelloAt = this.now(); this.send({ type: 'reply', id: m.id, result: this.handle(m.name, m.args) }); }
   }
 
@@ -61,6 +66,8 @@ export class Link {
 
   /* ---------- trainee side ---------- */
   hello() { this.send({ type: 'hello' }); }
+  /** The trainee's radar view (src/views.js viewOf), for the instructor's record. */
+  sendView(view) { this.send({ type: 'view', view }); }
   /** Send a command; resolves with the Sim's { ok, msg }, or a failure if no instructor answers in time. */
   call(name, args = []) {
     return new Promise(resolve => {

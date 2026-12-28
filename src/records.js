@@ -1,7 +1,8 @@
 // Session records: what a finished session leaves for the history and the debrief. DOM-free like
 // sim.js: built from a Sim, checked by validateRecord, stored by src/store.js, rendered by main.js.
 import { exportScenario, validateScenarioFile } from './scenario.js';
-import { TYPES, START_ASSUME } from './sim.js';
+import { TYPES, START_ASSUME, REPLAY_OPS } from './sim.js';
+import { isViewEntry, VIEWS } from './views.js';
 import { bandText } from './country.js';
 import { fmtT } from './geo.js';
 import { validateAiDebrief, validatePreviousDrafts, upgradeReview } from './ai-review-schema.js';
@@ -20,7 +21,11 @@ import { validateAiDebrief, validatePreviousDrafts, upgradeReview } from './ai-r
 // (src/ai-review.js; null until one is drafted). Never the API key: only the fields validateAiDebrief
 // knows are allowed. Older records get aiDebrief null. aiDebriefPrevious, when there, keeps the earlier
 // drafts and failed attempts when the instructor drafts again: nothing is overwritten.
-export const SCHEMA_VERSION = 6;
+// Version 7 adds replay: what an exact replay needs besides the scenario (src/replay.js): the injects and
+// wind as loaded (the session's edits change the scenario) and every action from REPLAY_OPS with its
+// simulated second (sim.actions); and views: the trainee's view of the radar (src/views.js), UI data.
+// Older records get replay null (they cannot be replayed: instructor actions were not kept) and views [].
+export const SCHEMA_VERSION = 7;
 /** Whether a clearance entry is a controller action, not a system entry (START_ASSUME). */
 export const byTrainee = c => c.by !== 'system';
 export const KIND = 'atc-session-record';
@@ -73,6 +78,8 @@ export function buildRecord(sim, o) {
     aiDebrief: null,
     // an alert still open when the session ends gets end null
     alerts: withIds(sim.alerts.map(a => ({ a: a.a, b: a.b, t: a.t, predAt: a.predAt, losAt: a.losAt, end: a.end, minNM: r2(a.minNM), minFt: a.minFt === null ? null : Math.round(a.minFt), vminFt: a.vminFt, ours: a.ours, clearableAt: a.clearableAt })), ID_PREFIX.alerts),
+    replay: { injects: sim.replayStart.injects.map(i => ({ ...i })), wind: JSON.parse(JSON.stringify(sim.replayStart.wind)), actions: JSON.parse(JSON.stringify(sim.actions)) },
+    views: (o.views || []).slice(0, VIEWS.max).map(v => ({ t: v.t, cx: v.cx, cy: v.cy, hw: v.hw, hh: v.hh })),
     snapshots: (o.snapshots || []).slice(0, SNAPSHOT_MAX).map(s => ({ t: s.t, kind: s.kind, label: s.label, image: s.image, w: s.w, h: s.h, ...(s.marks ? { marks: s.marks.map(m => ({ cs: m.cs, x: m.x, y: m.y })) } : {}) })),
     remarks: String(o.remarks || '').slice(0, REMARKS_MAX)
   };
@@ -98,6 +105,7 @@ export function upgradeRecord(j) {
   if (j.schemaVersion === 3) j = { ...j, schemaVersion: 4, alerts: Array.isArray(j.alerts) ? j.alerts.map(a => ({ ...a, clearableAt: null })) : j.alerts };
   if (j.schemaVersion === 4) j = { ...j, schemaVersion: 5, startControl: 'not logged' };
   if (j.schemaVersion === 5) j = { ...j, schemaVersion: 6, aiDebrief: null };
+  if (j.schemaVersion === 6) j = { ...j, schemaVersion: 7, replay: null, views: [] };
   // a draft made before the edit history (upgradeReview)
   if (j.aiDebrief) { const a = upgradeReview(j.aiDebrief); if (a !== j.aiDebrief) j = { ...j, aiDebrief: a }; }
   if (Array.isArray(j.aiDebriefPrevious) && j.aiDebriefPrevious.some(x => upgradeReview(x) !== x)) j = { ...j, aiDebriefPrevious: j.aiDebriefPrevious.map(upgradeReview) };
@@ -140,7 +148,7 @@ export const debriefOf = r => ({ ...r.stats, injects: r.injects, timeline: r.tim
 /** Several records in one file (Export all). */
 export const bundle = records => ({ schemaVersion: SCHEMA_VERSION, kind: BUNDLE_KIND, records });
 /** Bundle versions Import reads: its records are checked one by one, and upgraded. */
-const BUNDLE_VERSIONS = [2, 3, 4, 5, 6];
+const BUNDLE_VERSIONS = [2, 3, 4, 5, 6, 7];
 
 const isNum = v => typeof v === 'number' && Number.isFinite(v);
 const isStr = v => typeof v === 'string';
@@ -201,6 +209,8 @@ export function validateRecord(j, countries) {
     else if (used.has(id)) errors.push(`${list} ${k + 1}: id ${id} is used twice.`);
     else used.add(id);
   });
+  errors.push(...replayErrors(j.replay));
+  if (!Array.isArray(j.views) || j.views.length > VIEWS.max || !j.views.every(isViewEntry) || j.views.some((v, k) => k && v.t <= j.views[k - 1].t)) errors.push(`views must be a list of at most ${VIEWS.max} { t, cx, cy, hw, hh }, in time order, one per second at most.`);
   if (!(j.sectorBand === null || isStr(j.sectorBand))) errors.push('sectorBand must be text or null.');
   if (!isStr(j.remarks) || j.remarks.length > REMARKS_MAX) errors.push(`remarks must be text of at most ${REMARKS_MAX} characters.`);
   if (!Array.isArray(j.snapshots) || j.snapshots.length > SNAPSHOT_MAX) errors.push(`snapshots must be a list of at most ${SNAPSHOT_MAX}.`);
@@ -211,6 +221,21 @@ export function validateRecord(j, countries) {
   });
   if (Array.isArray(j.snapshots) && j.snapshots.filter(s => s && s.kind === 'stca').length > SNAPSHOT_STCA) errors.push(`At most ${SNAPSHOT_STCA} snapshots are STCA alerts.`);
   return errors.length ? { ok: false, errors } : { ok: true, record: j };
+}
+
+/** The replay field: null, or the injects and wind as loaded and the actions, in time order. */
+function replayErrors(rp) {
+  if (rp === null) return [];
+  if (!rp || typeof rp !== 'object' || Array.isArray(rp)) return ['replay must be null or { injects, wind, actions }.'];
+  const errors = [];
+  if (!Array.isArray(rp.injects) || !rp.injects.every(i => i && TYPES[i.type] && Number.isInteger(i.min) && isStr(i.text))) errors.push('replay.injects must be a list of { min, type, text }.');
+  if (!Array.isArray(rp.wind)) errors.push('replay.wind must be a list.');
+  if (!Array.isArray(rp.actions)) return [...errors, 'replay.actions must be a list.'];
+  rp.actions.forEach((a, k) => {
+    if (!a || !Number.isInteger(a.t) || a.t < 0 || !REPLAY_OPS.includes(a.op) || !Array.isArray(a.args) || Object.keys(a).length !== 3) errors.push(`replay.actions ${k + 1} must be { t, op: one of the replayable actions, args: a list }.`);
+    else if (k && rp.actions[k - 1] && a.t < rp.actions[k - 1].t) errors.push(`replay.actions ${k + 1}: actions must be in time order.`);
+  });
+  return errors;
 }
 
 /**

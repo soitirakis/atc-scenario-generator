@@ -1,5 +1,5 @@
 {
- "schemaVersion": 6,
+ "schemaVersion": 7,
  "kind": "atc-session-record",
  "id": "2026-12-19T12:00:00.000Z-4127",
  "savedAt": "2026-12-19T12:00:00.000Z",
@@ -315,6 +315,49 @@
    "clearableAt": 386
   }
  ],
+ "replay": {
+  "injects": [
+   {
+    "min": 3,
+    "type": "CLIMB_REQUEST",
+    "text": "An aircraft in sector requests a higher cruising level."
+   },
+   {
+    "min": 10,
+    "type": "LEVEL_BUST",
+    "text": "An aircraft passes its cleared level. Mode S selected level disagrees with the clearance."
+   },
+   {
+    "min": 17,
+    "type": "WEATHER_CELL",
+    "text": "A CB cell builds on a main flow. Aircraft ask for deviations."
+   }
+  ],
+  "wind": [
+   {
+    "fl": 50,
+    "dir": 211,
+    "kt": 17
+   },
+   {
+    "fl": 180,
+    "dir": 231,
+    "kt": 48
+   },
+   {
+    "fl": 340,
+    "dir": 241,
+    "kt": 95
+   },
+   {
+    "fl": 420,
+    "dir": 251,
+    "kt": 76
+   }
+  ],
+  "actions": []
+ },
+ "views": [],
  "snapshots": [],
  "remarks": ""
 }

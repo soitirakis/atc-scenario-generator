@@ -1,5 +1,5 @@
 {
- "schemaVersion": 6,
+ "schemaVersion": 7,
  "kind": "atc-session-record",
  "id": "2026-12-19T12:00:00.000Z-5001",
  "savedAt": "2026-12-19T12:00:00.000Z",
@@ -366,6 +366,193 @@
    "clearableAt": 400
   }
  ],
+ "replay": {
+  "injects": [
+   {
+    "min": 3,
+    "type": "CLIMB_REQUEST",
+    "text": "An aircraft in sector requests a higher cruising level."
+   },
+   {
+    "min": 10,
+    "type": "LEVEL_BUST",
+    "text": "An aircraft passes its cleared level. Mode S selected level disagrees with the clearance."
+   },
+   {
+    "min": 17,
+    "type": "WEATHER_CELL",
+    "text": "A CB cell builds on a main flow. Aircraft ask for deviations."
+   }
+  ],
+  "wind": [
+   {
+    "fl": 50,
+    "dir": 234,
+    "kt": 19
+   },
+   {
+    "fl": 180,
+    "dir": 254,
+    "kt": 32
+   },
+   {
+    "fl": 340,
+    "dir": 264,
+    "kt": 63
+   },
+   {
+    "fl": 420,
+    "dir": 274,
+    "kt": 50
+   }
+  ],
+  "actions": [
+   {
+    "t": 0,
+    "op": "clearLevel",
+    "args": [
+     2,
+     330
+    ]
+   },
+   {
+    "t": 5,
+    "op": "assume",
+    "args": [
+     1
+    ]
+   },
+   {
+    "t": 8,
+    "op": "clearLevel",
+    "args": [
+     5,
+     340
+    ]
+   },
+   {
+    "t": 15,
+    "op": "clearLevel",
+    "args": [
+     6,
+     360
+    ]
+   },
+   {
+    "t": 75,
+    "op": "transfer",
+    "args": [
+     5
+    ]
+   },
+   {
+    "t": 80,
+    "op": "transfer",
+    "args": [
+     6
+    ]
+   },
+   {
+    "t": 140,
+    "op": "assume",
+    "args": [
+     4
+    ]
+   },
+   {
+    "t": 145,
+    "op": "assume",
+    "args": [
+     3
+    ]
+   },
+   {
+    "t": 188,
+    "op": "answer",
+    "args": [
+     2,
+     true
+    ]
+   },
+   {
+    "t": 198,
+    "op": "clearLevel",
+    "args": [
+     2,
+     330
+    ]
+   },
+   {
+    "t": 310,
+    "op": "transfer",
+    "args": [
+     2
+    ]
+   },
+   {
+    "t": 365,
+    "op": "transfer",
+    "args": [
+     1
+    ]
+   },
+   {
+    "t": 405,
+    "op": "clearLevel",
+    "args": [
+     3,
+     380
+    ]
+   },
+   {
+    "t": 495,
+    "op": "clearLevel",
+    "args": [
+     4,
+     370
+    ]
+   },
+   {
+    "t": 600,
+    "op": "clearLevel",
+    "args": [
+     3,
+     380
+    ]
+   },
+   {
+    "t": 705,
+    "op": "transfer",
+    "args": [
+     4
+    ]
+   },
+   {
+    "t": 870,
+    "op": "clearLevel",
+    "args": [
+     3,
+     360
+    ]
+   },
+   {
+    "t": 1099,
+    "op": "answer",
+    "args": [
+     3,
+     true
+    ]
+   },
+   {
+    "t": 1170,
+    "op": "transfer",
+    "args": [
+     3
+    ]
+   }
+  ]
+ },
+ "views": [],
  "snapshots": [],
  "remarks": ""
 }

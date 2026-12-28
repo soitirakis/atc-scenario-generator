@@ -154,7 +154,7 @@ test('a draft appears; accept, edit and delete; evidence jumps to its line; reop
   const file = info.outputPath('record.json'); await dl.saveAs(file);
   const text = fs.readFileSync(file, 'utf8'), rec = JSON.parse(text);
   expect(text).not.toContain(KEY);
-  expect(rec).toMatchObject({ schemaVersion: 6, aiDebrief: { model: 'claude-opus-5-5', ok: true, validator: { ok: true, errors: [] } } });
+  expect(rec).toMatchObject({ schemaVersion: 7, aiDebrief: { model: 'claude-opus-5-5', ok: true, validator: { ok: true, errors: [] } } });
   expect(rec.aiDebrief.items.find(x => x.id === 'summary').status).toBe('accepted');
   // and the PDF neither
   const [pdf] = await Promise.all([page.waitForEvent('download'), page.locator('#debPdf').click()]);

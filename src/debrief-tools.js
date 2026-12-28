@@ -1,7 +1,7 @@
 // AI debrief tools: what Claude may read from a session record, and nothing else. DOM-free, no
 // network; scripts/debrief.mjs sends DEBRIEF_TOOLS to the API and answers each call with run().
 // Never sent: the trainee's and instructor's names, the instructor remarks, the radar snapshots, the
-// scenario title, the record id and the date. Pseudonymisation is structural: the trainee field is the
+// replay's action log, the trainee's view log, the scenario title, the record id and the date. Pseudonymisation is structural: the trainee field is the
 // pseudonymous id, and ids, callsigns, numbers and times are never rewritten. Only the free text of the
 // objective and the criteria (typed by the instructor) is searched for a name, as a whole word.
 import { GRADING, TYPES, TARGETING, START_ASSUME } from './sim.js';

@@ -348,7 +348,7 @@ describe('storage in the session record (version 6), and where the key never goe
   it('a record saved now has aiDebrief null; older versions open with null', () => {
     expect([rec.schemaVersion, rec.aiDebrief]).toEqual([SCHEMA_VERSION, null]);
     const { aiDebrief, ...v5 } = { ...rec, schemaVersion: 5 };
-    expect(upgradeRecord(v5)).toMatchObject({ schemaVersion: 6, aiDebrief: null, savedVersion: 5 });
+    expect(upgradeRecord(v5)).toMatchObject({ schemaVersion: SCHEMA_VERSION, aiDebrief: null, savedVersion: 5 });
     expect(validateRecord(fixture, countries).record.aiDebrief).toBeNull();
   });
   it('the review is kept as it was left: through validation, export and import', () => {

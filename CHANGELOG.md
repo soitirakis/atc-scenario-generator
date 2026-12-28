@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Session replay
+- **Replay a recorded session in the debrief.** Session records version 7 keep what an exact replay needs: the injects and wind as loaded and every controller and instructor action with its simulated second (clearances, assumes, transfers, answers, injects fired, held, moved or edited by hand, pseudo-pilot actions, wind changes), logged at the Sim's public methods (`REPLAY_OPS`). The replay runs on a Sim of its own, never the live one, and is offered only once it reproduces the record exactly; older records and records the current version no longer reproduces say why. Read-only radar, play and pause, 1× to 16×, a slider with markers (injects, STCA, losses of separation, findings), the log as it happened, and "Replay from 30 s before" on findings and AI evidence.
+- **The trainee's view.** The trainee's radar view (centre and size) is logged when it changes, at most once per simulated second, in the record (`views`); the trainee window sends it to the instructor window. The replay draws it as a rectangle, with an option to follow it, a dwell summary per view width and per part of the sector, and, beside each STCA finding, how long each aircraft of the pair had been outside the view before the alert and before separation was lost (information, not a finding).
+- The generated golden records of the AI debrief eval are regenerated as version 7 (only `replay` and `views` added; findings unchanged). Traffic, grading and statistics are unchanged.
+
 ### Traffic levels
 - A **?** left of the Traffic selector explains Foundational, Intermediate and Advanced: aircraft typically and at the peak in the training sector (5 sample sessions of the chosen length, flown headless as for the exercise brief), the share climbing or descending, injects per session length and their order, built-in conflicts, military activity, weather, the injects Generate with Claude asks for, and a sentence on what each level adds. Every number comes from the generator's settings (`INJECT_POOL`, `injectCount`, `conflictsFor`, `CLAUDE_INJECTS`, now exported from `src/scenario.js`, and `DIFF`), checked against the builder in a unit test. Keyboard accessible; Space no longer starts the clock while focus is on a button that opens a panel or inside one. Traffic is unchanged.
 

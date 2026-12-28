@@ -1,5 +1,5 @@
 {
- "schemaVersion": 6,
+ "schemaVersion": 7,
  "kind": "atc-session-record",
  "id": "2026-12-19T12:00:00.000Z-4127",
  "savedAt": "2026-12-19T12:00:00.000Z",
@@ -529,6 +529,289 @@
    "clearableAt": 691
   }
  ],
+ "replay": {
+  "injects": [
+   {
+    "min": 3,
+    "type": "CLIMB_REQUEST",
+    "text": "An aircraft in sector requests a higher cruising level."
+   },
+   {
+    "min": 10,
+    "type": "WEATHER_CELL",
+    "text": "A CB cell builds on a main flow. Aircraft ask for deviations."
+   },
+   {
+    "min": 17,
+    "type": "LEVEL_BUST",
+    "text": "An aircraft passes its cleared level. Mode S selected level disagrees with the clearance."
+   }
+  ],
+  "wind": [
+   {
+    "fl": 50,
+    "dir": 211,
+    "kt": 17
+   },
+   {
+    "fl": 180,
+    "dir": 231,
+    "kt": 48
+   },
+   {
+    "fl": 340,
+    "dir": 241,
+    "kt": 95
+   },
+   {
+    "fl": 420,
+    "dir": 251,
+    "kt": 76
+   }
+  ],
+  "actions": [
+   {
+    "t": 0,
+    "op": "clearLevel",
+    "args": [
+     2,
+     360
+    ]
+   },
+   {
+    "t": 5,
+    "op": "assume",
+    "args": [
+     3
+    ]
+   },
+   {
+    "t": 5,
+    "op": "assume",
+    "args": [
+     4
+    ]
+   },
+   {
+    "t": 5,
+    "op": "assume",
+    "args": [
+     5
+    ]
+   },
+   {
+    "t": 5,
+    "op": "assume",
+    "args": [
+     6
+    ]
+   },
+   {
+    "t": 6,
+    "op": "clearLevel",
+    "args": [
+     9,
+     360
+    ]
+   },
+   {
+    "t": 25,
+    "op": "clearLevel",
+    "args": [
+     1,
+     380
+    ]
+   },
+   {
+    "t": 30,
+    "op": "transfer",
+    "args": [
+     12
+    ]
+   },
+   {
+    "t": 129,
+    "op": "answer",
+    "args": [
+     11,
+     true
+    ]
+   },
+   {
+    "t": 188,
+    "op": "answer",
+    "args": [
+     3,
+     true
+    ]
+   },
+   {
+    "t": 245,
+    "op": "transfer",
+    "args": [
+     2
+    ]
+   },
+   {
+    "t": 263,
+    "op": "assume",
+    "args": [
+     1
+    ]
+   },
+   {
+    "t": 270,
+    "op": "clearLevel",
+    "args": [
+     11,
+     250
+    ]
+   },
+   {
+    "t": 325,
+    "op": "transfer",
+    "args": [
+     9
+    ]
+   },
+   {
+    "t": 380,
+    "op": "transfer",
+    "args": [
+     7
+    ]
+   },
+   {
+    "t": 415,
+    "op": "assume",
+    "args": [
+     15
+    ]
+   },
+   {
+    "t": 455,
+    "op": "assume",
+    "args": [
+     14
+    ]
+   },
+   {
+    "t": 475,
+    "op": "clearLevel",
+    "args": [
+     5,
+     380
+    ]
+   },
+   {
+    "t": 555,
+    "op": "clearLevel",
+    "args": [
+     3,
+     360
+    ]
+   },
+   {
+    "t": 570,
+    "op": "transfer",
+    "args": [
+     8
+    ]
+   },
+   {
+    "t": 600,
+    "op": "transfer",
+    "args": [
+     1
+    ]
+   },
+   {
+    "t": 609,
+    "op": "answer",
+    "args": [
+     4,
+     true
+    ]
+   },
+   {
+    "t": 690,
+    "op": "clearLevel",
+    "args": [
+     5,
+     360
+    ]
+   },
+   {
+    "t": 700,
+    "op": "assume",
+    "args": [
+     16
+    ]
+   },
+   {
+    "t": 739,
+    "op": "answer",
+    "args": [
+     5,
+     true
+    ]
+   },
+   {
+    "t": 746,
+    "op": "clearLevel",
+    "args": [
+     16,
+     360
+    ]
+   },
+   {
+    "t": 783,
+    "op": "answer",
+    "args": [
+     16,
+     true
+    ]
+   },
+   {
+    "t": 825,
+    "op": "transfer",
+    "args": [
+     4
+    ]
+   },
+   {
+    "t": 1020,
+    "op": "clearLevel",
+    "args": [
+     14,
+     350
+    ]
+   },
+   {
+    "t": 1045,
+    "op": "transfer",
+    "args": [
+     5
+    ]
+   },
+   {
+    "t": 1060,
+    "op": "clearLevel",
+    "args": [
+     15,
+     350
+    ]
+   },
+   {
+    "t": 1080,
+    "op": "transfer",
+    "args": [
+     6
+    ]
+   }
+  ]
+ },
+ "views": [],
  "snapshots": [],
  "remarks": ""
 }

@@ -23,6 +23,7 @@ export class Renderer {
     this.layers = { sectors: true, mil: false, points: 'ex', navaids: true, airports: true, labels: true, vec: 2 };
     this.tools = { mode: null, first: null, rbl: [], sep: [] }; // owned by main.js; drawn here, never changed
     this.sel = null; this.col = {};
+    this.viewBox = null; // the replay's trainee view ({ cx, cy, hw, hh }, src/views.js), set by main.js; drawn here
     // label state per aircraft id: { slot, user: [dx, dy] | null, box: [x, y, w, h] | null }
     this.lab = new Map(); this.labSig = '';
     this.readColors(); this.resize();
@@ -427,6 +428,21 @@ export class Renderer {
       ctx.fillStyle = color; ctx.globalAlpha = 0.85; ctx.fillText(String(Math.round(a.gs / 10)).padStart(2, '0') + ' ' + a.type, lx, ly + 36); ctx.globalAlpha = 1;
     }
     this.drawTools();
+    if (this.viewBox) this.drawViewBox(this.viewBox);
+  }
+
+  /** The trainee's view in a replay: a dashed rectangle with its label. */
+  drawViewBox(v) {
+    const { ctx, col } = this, x = this.sx([v.cx - v.hw, 0]), y = this.sy([0, v.cy - v.hh]), w = 2 * v.hw * this.V.sc, h = 2 * v.hh * this.V.sc;
+    ctx.save();
+    ctx.strokeStyle = col.accent; ctx.lineWidth = 2; ctx.setLineDash([8, 5]);
+    ctx.strokeRect(x, y, w, h);
+    ctx.setLineDash([]);
+    ctx.font = `12px ${UI}`; const text = "Trainee's view", tw = ctx.measureText(text).width + 10;
+    const lx = Math.max(4, Math.min(this.V.w - tw - 4, x + 4)), ly = Math.max(4, Math.min(this.V.h - 20, y + 4));
+    ctx.fillStyle = 'rgba(9,14,20,0.85)'; ctx.fillRect(lx, ly, tw, 17);
+    ctx.fillStyle = col.accent; ctx.fillText(text, lx + 5, ly + 13);
+    ctx.restore();
   }
 
   /** Range-bearing lines and SEP pairs (state in this.tools, set by main.js). */

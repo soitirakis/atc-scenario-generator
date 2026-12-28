@@ -61,7 +61,7 @@ const copy = () => structuredClone(fixture);
 
 describe('the fixture record', () => {
   it('is a valid version 4 record, opened as the current version with its start control not logged', () => {
-    expect(validateRecord(fixture, countries)).toEqual({ ok: true, record: { ...fixture, schemaVersion: SCHEMA_VERSION, startControl: 'not logged', aiDebrief: null, savedVersion: 4 } });
+    expect(validateRecord(fixture, countries)).toEqual({ ok: true, record: { ...fixture, schemaVersion: SCHEMA_VERSION, startControl: 'not logged', aiDebrief: null, replay: null, views: [], savedVersion: 4 } });
     expect(fixture.schemaVersion).toBe(4);
   });
 });

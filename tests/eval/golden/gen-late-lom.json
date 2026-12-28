@@ -1,5 +1,5 @@
 {
- "schemaVersion": 6,
+ "schemaVersion": 7,
  "kind": "atc-session-record",
  "id": "2026-12-19T12:00:00.000Z-4127",
  "savedAt": "2026-12-19T12:00:00.000Z",
@@ -561,6 +561,599 @@
    "clearableAt": 691
   }
  ],
+ "replay": {
+  "injects": [
+   {
+    "min": 3,
+    "type": "CLIMB_REQUEST",
+    "text": "An aircraft in sector requests a higher cruising level."
+   },
+   {
+    "min": 10,
+    "type": "WEATHER_CELL",
+    "text": "A CB cell builds on a main flow. Aircraft ask for deviations."
+   },
+   {
+    "min": 17,
+    "type": "LEVEL_BUST",
+    "text": "An aircraft passes its cleared level. Mode S selected level disagrees with the clearance."
+   }
+  ],
+  "wind": [
+   {
+    "fl": 50,
+    "dir": 211,
+    "kt": 17
+   },
+   {
+    "fl": 180,
+    "dir": 231,
+    "kt": 48
+   },
+   {
+    "fl": 340,
+    "dir": 241,
+    "kt": 95
+   },
+   {
+    "fl": 420,
+    "dir": 251,
+    "kt": 76
+   }
+  ],
+  "actions": [
+   {
+    "t": 0,
+    "op": "clearLevel",
+    "args": [
+     2,
+     360
+    ]
+   },
+   {
+    "t": 0,
+    "op": "clearLevel",
+    "args": [
+     2,
+     360
+    ]
+   },
+   {
+    "t": 5,
+    "op": "assume",
+    "args": [
+     1
+    ]
+   },
+   {
+    "t": 5,
+    "op": "assume",
+    "args": [
+     3
+    ]
+   },
+   {
+    "t": 5,
+    "op": "assume",
+    "args": [
+     4
+    ]
+   },
+   {
+    "t": 5,
+    "op": "assume",
+    "args": [
+     5
+    ]
+   },
+   {
+    "t": 5,
+    "op": "assume",
+    "args": [
+     6
+    ]
+   },
+   {
+    "t": 6,
+    "op": "clearLevel",
+    "args": [
+     9,
+     360
+    ]
+   },
+   {
+    "t": 30,
+    "op": "transfer",
+    "args": [
+     12
+    ]
+   },
+   {
+    "t": 100,
+    "op": "clearLevel",
+    "args": [
+     1,
+     380
+    ]
+   },
+   {
+    "t": 196,
+    "op": "answer",
+    "args": [
+     11,
+     true
+    ]
+   },
+   {
+    "t": 245,
+    "op": "clearLevel",
+    "args": [
+     1,
+     360
+    ]
+   },
+   {
+    "t": 245,
+    "op": "transfer",
+    "args": [
+     2
+    ]
+   },
+   {
+    "t": 255,
+    "op": "answer",
+    "args": [
+     3,
+     true
+    ]
+   },
+   {
+    "t": 270,
+    "op": "clearLevel",
+    "args": [
+     11,
+     250
+    ]
+   },
+   {
+    "t": 325,
+    "op": "transfer",
+    "args": [
+     9
+    ]
+   },
+   {
+    "t": 380,
+    "op": "transfer",
+    "args": [
+     7
+    ]
+   },
+   {
+    "t": 415,
+    "op": "assume",
+    "args": [
+     15
+    ]
+   },
+   {
+    "t": 455,
+    "op": "assume",
+    "args": [
+     14
+    ]
+   },
+   {
+    "t": 550,
+    "op": "clearLevel",
+    "args": [
+     3,
+     360
+    ]
+   },
+   {
+    "t": 556,
+    "op": "clearLevel",
+    "args": [
+     5,
+     380
+    ]
+   },
+   {
+    "t": 570,
+    "op": "transfer",
+    "args": [
+     8
+    ]
+   },
+   {
+    "t": 605,
+    "op": "transfer",
+    "args": [
+     1
+    ]
+   },
+   {
+    "t": 615,
+    "op": "transfer",
+    "args": [
+     11
+    ]
+   },
+   {
+    "t": 676,
+    "op": "answer",
+    "args": [
+     1,
+     true
+    ]
+   },
+   {
+    "t": 676,
+    "op": "answer",
+    "args": [
+     4,
+     true
+    ]
+   },
+   {
+    "t": 679,
+    "op": "clearLevel",
+    "args": [
+     3,
+     360
+    ]
+   },
+   {
+    "t": 684,
+    "op": "answer",
+    "args": [
+     1,
+     true
+    ]
+   },
+   {
+    "t": 685,
+    "op": "answer",
+    "args": [
+     1,
+     true
+    ]
+   },
+   {
+    "t": 686,
+    "op": "answer",
+    "args": [
+     1,
+     true
+    ]
+   },
+   {
+    "t": 687,
+    "op": "answer",
+    "args": [
+     1,
+     true
+    ]
+   },
+   {
+    "t": 688,
+    "op": "answer",
+    "args": [
+     1,
+     true
+    ]
+   },
+   {
+    "t": 689,
+    "op": "answer",
+    "args": [
+     1,
+     true
+    ]
+   },
+   {
+    "t": 690,
+    "op": "answer",
+    "args": [
+     1,
+     true
+    ]
+   },
+   {
+    "t": 690,
+    "op": "clearLevel",
+    "args": [
+     5,
+     360
+    ]
+   },
+   {
+    "t": 690,
+    "op": "assume",
+    "args": [
+     16
+    ]
+   },
+   {
+    "t": 697,
+    "op": "answer",
+    "args": [
+     1,
+     true
+    ]
+   },
+   {
+    "t": 698,
+    "op": "answer",
+    "args": [
+     1,
+     true
+    ]
+   },
+   {
+    "t": 699,
+    "op": "answer",
+    "args": [
+     1,
+     true
+    ]
+   },
+   {
+    "t": 700,
+    "op": "answer",
+    "args": [
+     1,
+     true
+    ]
+   },
+   {
+    "t": 701,
+    "op": "answer",
+    "args": [
+     1,
+     true
+    ]
+   },
+   {
+    "t": 702,
+    "op": "answer",
+    "args": [
+     1,
+     true
+    ]
+   },
+   {
+    "t": 703,
+    "op": "answer",
+    "args": [
+     1,
+     true
+    ]
+   },
+   {
+    "t": 704,
+    "op": "answer",
+    "args": [
+     1,
+     true
+    ]
+   },
+   {
+    "t": 705,
+    "op": "answer",
+    "args": [
+     1,
+     true
+    ]
+   },
+   {
+    "t": 706,
+    "op": "answer",
+    "args": [
+     1,
+     true
+    ]
+   },
+   {
+    "t": 707,
+    "op": "answer",
+    "args": [
+     1,
+     true
+    ]
+   },
+   {
+    "t": 708,
+    "op": "answer",
+    "args": [
+     1,
+     true
+    ]
+   },
+   {
+    "t": 709,
+    "op": "answer",
+    "args": [
+     1,
+     true
+    ]
+   },
+   {
+    "t": 710,
+    "op": "answer",
+    "args": [
+     1,
+     true
+    ]
+   },
+   {
+    "t": 711,
+    "op": "answer",
+    "args": [
+     1,
+     true
+    ]
+   },
+   {
+    "t": 712,
+    "op": "answer",
+    "args": [
+     1,
+     true
+    ]
+   },
+   {
+    "t": 713,
+    "op": "answer",
+    "args": [
+     1,
+     true
+    ]
+   },
+   {
+    "t": 714,
+    "op": "answer",
+    "args": [
+     1,
+     true
+    ]
+   },
+   {
+    "t": 715,
+    "op": "answer",
+    "args": [
+     1,
+     true
+    ]
+   },
+   {
+    "t": 716,
+    "op": "answer",
+    "args": [
+     1,
+     true
+    ]
+   },
+   {
+    "t": 717,
+    "op": "answer",
+    "args": [
+     1,
+     true
+    ]
+   },
+   {
+    "t": 718,
+    "op": "answer",
+    "args": [
+     1,
+     true
+    ]
+   },
+   {
+    "t": 719,
+    "op": "answer",
+    "args": [
+     1,
+     true
+    ]
+   },
+   {
+    "t": 720,
+    "op": "answer",
+    "args": [
+     1,
+     true
+    ]
+   },
+   {
+    "t": 721,
+    "op": "answer",
+    "args": [
+     1,
+     true
+    ]
+   },
+   {
+    "t": 740,
+    "op": "clearLevel",
+    "args": [
+     16,
+     360
+    ]
+   },
+   {
+    "t": 808,
+    "op": "answer",
+    "args": [
+     5,
+     true
+    ]
+   },
+   {
+    "t": 815,
+    "op": "transfer",
+    "args": [
+     4
+    ]
+   },
+   {
+    "t": 839,
+    "op": "answer",
+    "args": [
+     16,
+     true
+    ]
+   },
+   {
+    "t": 905,
+    "op": "transfer",
+    "args": [
+     3
+    ]
+   },
+   {
+    "t": 1020,
+    "op": "clearLevel",
+    "args": [
+     14,
+     350
+    ]
+   },
+   {
+    "t": 1040,
+    "op": "transfer",
+    "args": [
+     5
+    ]
+   },
+   {
+    "t": 1060,
+    "op": "clearLevel",
+    "args": [
+     15,
+     350
+    ]
+   },
+   {
+    "t": 1067,
+    "op": "clearLevel",
+    "args": [
+     6,
+     360
+    ]
+   },
+   {
+    "t": 1080,
+    "op": "transfer",
+    "args": [
+     6
+    ]
+   }
+  ]
+ },
+ "views": [],
  "snapshots": [],
  "remarks": ""
 }
